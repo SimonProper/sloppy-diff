@@ -39,6 +39,8 @@
 		options: Option[];
 		value: T;
 		onchange: (value: T) => void;
+		/** an option pressed, before it's let go and picked */
+		onpress?: (value: T) => void;
 		/** height */
 		size?: Size;
 		/** label size, and the room around it */
@@ -59,6 +61,7 @@
 		options,
 		value,
 		onchange,
+		onpress,
 		size = 'md',
 		text = 'md',
 		label,
@@ -104,7 +107,10 @@
 				// before it's measured the active one has its own background
 				!pill && active && 'bg-subtle'
 			]}
-			onpointerdown={keepFocus ? (e) => e.preventDefault() : undefined}
+			onpointerdown={(e) => {
+				if (keepFocus) e.preventDefault();
+				onpress?.(option.value);
+			}}
 			onclick={() => onchange(option.value)}
 		>
 			{@render before?.(option)}

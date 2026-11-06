@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { goto, preloadCode, preloadData } from '$app/navigation';
 	import { page } from '$app/state';
 	import Button from '$lib/components/Button.svelte';
 	import SegmentedControl from '$lib/components/SegmentedControl.svelte';
@@ -74,13 +74,24 @@
 	);
 
 	/** The diff of the worktree picked here, compared the way the tab says. */
-	function compare(to: Tab) {
+	function compared(to: Tab) {
 		const params = new URLSearchParams({ repo: cwd });
 		if (to === 'branch' && tree?.branch) params.set('branch', tree.branch);
 		else if (to === 'range') (params.set('from', 'HEAD~1'), params.set('to', 'HEAD'));
 		else if (to === 'pr' && ownPr) params.set('pr', String(ownPr));
-		if (to !== 'agents') goto(`/?${params}`);
+		return to === 'agents' ? null : `/?${params}`;
 	}
+	// the diff page's code once here, its diff from pressing a mode until letting go: the
+	// uncommitted changes move on while an agent works, a preload made any earlier is stale
+	$effect(() => void preloadCode('/'));
+	const preload = (to: Tab) => {
+		const href = compared(to);
+		if (href) void preloadData(href);
+	};
+	const compare = (to: Tab) => {
+		const href = compared(to);
+		if (href) goto(href);
+	};
 
 	let failure = $state('');
 
@@ -377,6 +388,7 @@
 					options={modes(ownPr)}
 					value="agents"
 					onchange={compare}
+					onpress={preload}
 					label="Agents and comparisons"
 				/>
 			</div>
