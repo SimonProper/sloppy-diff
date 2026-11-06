@@ -1062,7 +1062,7 @@
 					: undefined}
 			/>
 		</div>
-	{:else if !ready || (loading.current && !keepPrList)}
+	{:else if loading.current && (!ready || !keepPrList)}
 		<!-- the next diff streaming in, once it takes long enough to notice -->
 		<DiffSkeleton
 			layout={shownLayout}
@@ -1070,6 +1070,8 @@
 			panelTop={HEADER}
 			toolbar={hasViewNavigation ? viewToolbar : undefined}
 		/>
+	{:else if !ready}
+		<!-- the first diff on arriving here, nothing until then rather than a skeleton gone at once -->
 	{:else if diff.error}
 		<div class="flex flex-col items-center px-4 py-24">
 			<div class="w-full max-w-md rounded-2xl border border-line bg-surface p-5">
