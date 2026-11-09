@@ -124,6 +124,16 @@
 	});
 	const arrived = (item: Item) => opened !== undefined && (order.get(item) ?? 0) >= opened;
 	const lastItem = $derived(session?.items.findLast((i) => !(i.type === 'user' && i.queued)));
+	/**
+	 * The run of steps being worked on: the turn's last thing shown while it runs. Not the last
+	 * item, between two tool calls that can be an empty thinking block, which would fold it away
+	 * until the next call opens it again
+	 */
+	const workingSteps = $derived.by(() => {
+		if (!running) return undefined;
+		const last = turns.at(-1)?.shown.findLast((s) => !(s.type === 'text' && !s.text.trim()));
+		return last?.type === 'steps' ? last.steps : undefined;
+	});
 
 	async function act(work: () => Promise<unknown>) {
 		failure = '';
@@ -364,7 +374,7 @@
 	{@const failed = list.filter((s) => s.type === 'tool' && s.failed).length}
 	<Steps
 		summary={summarize(list) + (failed ? ` · ${failed} failed` : '')}
-		working={running && list.some((step) => step === lastItem)}
+		working={list === workingSteps}
 		preferOpen={trailOpen}
 	>
 		{#each list as step, n (n)}

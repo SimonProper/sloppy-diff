@@ -1,5 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { slide } from 'svelte/transition';
+	import { cubicOut } from 'svelte/easing';
 	import ToolText from '../ToolText.svelte';
 
 	/**
@@ -22,6 +24,58 @@
 	/** set once the reader opens or folds this one themselves */
 	let chosen = $state<boolean | null>(null);
 	const open = $derived(chosen ?? (working || preferOpen));
+
+	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+	/** opened and folded, what's below moves with it, at once where motion is reduced */
+	const fold = (duration: number) => ({ duration: still() ? 0 : duration, easing: cubicOut });
+
+	/**
+	 * Its height eased to what it is now whenever its steps change it, a step added or a thought
+	 * growing, rather than jumping: from where it was, or where it's got to on the way there. A
+	 * step added fades in, not one drawn again, a tool call's row as its output comes in
+	 */
+	function grow(box: HTMLElement) {
+		const list = box.firstElementChild as HTMLElement;
+		const style = getComputedStyle(list);
+		/** the list's margins, inside the box */
+		const around = parseFloat(style.marginTop) + parseFloat(style.marginBottom);
+		let height = list.offsetHeight + around;
+		let easing: Animation | undefined;
+		const resized = new ResizeObserver(() => {
+			const to = list.offsetHeight + around;
+			if (to === height) return;
+			const from = easing?.playState === 'running' ? box.getBoundingClientRect().height : height;
+			height = to;
+			easing?.cancel();
+			if (still()) return;
+			easing = box.animate([{ height: `${from}px` }, { height: `${to}px` }], {
+				duration: 180,
+				easing: 'cubic-bezier(0.23, 1, 0.32, 1)'
+			});
+		});
+		resized.observe(list);
+
+		const fadeIn = (from: number) => {
+			if (still()) return;
+			for (const step of [...list.children].slice(from)) {
+				step.animate([{ opacity: 0, transform: 'translateY(-3px)' }, {}], {
+					duration: 200,
+					easing: 'ease-out'
+				});
+			}
+		};
+		fadeIn(0);
+		let count = list.children.length;
+		const added = new MutationObserver(() => {
+			if (list.children.length > count) fadeIn(count);
+			count = list.children.length;
+		});
+		added.observe(list, { childList: true });
+		return () => {
+			resized.disconnect();
+			added.disconnect();
+		};
+	}
 </script>
 
 <div class="mb-2.5">
@@ -44,22 +98,11 @@
 	</button>
 
 	{#if open}
-		<ol
-			class="unfold mt-1 mb-1 ml-[7px] flex flex-col gap-2 overflow-hidden border-l border-line pl-3.5"
-		>
-			{@render children()}
-		</ol>
+		<div in:slide={fold(180)} out:slide={fold(140)} class="overflow-hidden" {@attach grow}>
+			<ol class="steps mt-1 mb-1 ml-[7px] flex flex-col gap-2 border-l border-line pl-3.5">
+				{@render children()}
+			</ol>
+		</div>
 	{/if}
 </div>
 
-<style>
-	.unfold {
-		animation: unfold 0.15s ease-out;
-	}
-	@keyframes unfold {
-		from {
-			opacity: 0;
-			transform: translateY(-3px);
-		}
-	}
-</style>

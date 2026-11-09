@@ -289,16 +289,28 @@ html.modal-open {
 .prose table {
 	display: block;
 	overflow-x: auto;
+	/* as wide as its columns, its rounded border round them, scrolling past the column */
+	width: max-content;
+	max-width: 100%;
 	margin-top: 0.5em;
-	border-collapse: collapse;
+	/* rounded as a code block is: collapsed borders can't be, the cells draw the lines between */
+	border: 1px solid var(--line);
+	border-radius: var(--radius-lg);
+	border-spacing: 0;
 	font-size: 0.95em;
 }
 .prose th,
 .prose td {
 	padding: 0.25em 0.6em;
-	border: 1px solid var(--line);
 	text-align: left;
 	vertical-align: top;
+}
+.prose :is(th, td):not(:last-child) {
+	border-right: 1px solid var(--line);
+}
+.prose tr:not(:last-child) > :is(th, td),
+.prose thead tr > th {
+	border-bottom: 1px solid var(--line);
 }
 .prose th {
 	background: var(--subtle);

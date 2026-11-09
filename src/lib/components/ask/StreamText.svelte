@@ -22,6 +22,8 @@
 
 	/** how long a word takes to fade in */
 	const FADE = 240;
+	/** how long a block takes to ease in */
+	const BLOCK = 320;
 
 	const reduced =
 		typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -69,6 +71,8 @@
 	let base = 0;
 	/** how far the text reached on each update still fading in, and when */
 	let fresh: { end: number; time: number }[] = [];
+	/** when each block first showed, its words fade but a rule, a table's lines, don't */
+	let entered: number[] = [];
 
 	// New words fade in. The last block is rendered again with each word, so its words still
 	// fading are wrapped again each time, their fade picked up where it was. A finished
@@ -81,7 +85,15 @@
 		if (length < (fresh.at(-1)?.end ?? base)) {
 			base = 0;
 			fresh = [];
+			entered = [];
 		}
+		// a new block eases in, the last one rendered again with each word picking up where it was
+		[...box.children].forEach((el, i) => {
+			const since = now - (entered[i] ??= now);
+			if (since >= BLOCK) return;
+			(el as HTMLElement).classList.add('block-enter');
+			(el as HTMLElement).style.animationDelay = `${-since}ms`;
+		});
 		if (length > (fresh.at(-1)?.end ?? base)) fresh.push({ end: length, time: now });
 		while (fresh.length && now - fresh[0].time >= FADE) base = fresh.shift()!.end;
 		const last = box.lastElementChild;
@@ -128,6 +140,15 @@
 <style>
 	.answer :global(.word-enter) {
 		animation: word-enter 240ms ease-out both;
+	}
+	.answer :global(.block-enter) {
+		animation: block-enter 320ms cubic-bezier(0.23, 1, 0.32, 1) both;
+	}
+	@keyframes block-enter {
+		from {
+			opacity: 0;
+			transform: translateY(4px);
+		}
 	}
 	@keyframes word-enter {
 		from {
