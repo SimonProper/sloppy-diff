@@ -219,6 +219,30 @@ describe('asking about lines', () => {
 		await deleteThread(fixture.root, source.scope, thread.id);
 	});
 
+	test('the model and effort picked are asked with, and kept for the follow-ups', async () => {
+		stub('answer');
+		const source = await sourceFor(fixture.root, from, to);
+		const thread = await ask(source, { text: 'First?', span, model: 'opus', effort: 'high' });
+		await finished(thread);
+		await ask(source, { text: 'And then?', thread: thread.id });
+		await finished(thread);
+		await ask(source, { text: 'Lighter?', thread: thread.id, effort: 'default' });
+		await finished(thread);
+
+		const flag = (n: number, name: string) => {
+			const { args } = run(n);
+			return args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
+		};
+		expect([flag(0, '--model'), flag(0, '--effort')]).toEqual(['opus', 'high']);
+		expect([flag(1, '--model'), flag(1, '--effort')]).toEqual(['opus', 'high']);
+		expect([flag(2, '--model'), flag(2, '--effort')]).toEqual(['opus', undefined]);
+		await expect(ask(source, { text: 'x', span, effort: 'huge' as never })).rejects.toThrow(
+			'Not an effort level'
+		);
+
+		await deleteThread(fixture.root, source.scope, thread.id);
+	});
+
 	test("a follow-up's added lines are saved with it and read by the agent", async () => {
 		stub('answer');
 		const source = await sourceFor(fixture.root, from, to);

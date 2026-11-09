@@ -35,7 +35,17 @@
 	import WorktreeStrip from '$lib/components/WorktreeStrip.svelte';
 	import { HEADER, modes, type Tab } from '$lib/tabs';
 	import { checkoutPr, followWorktrees } from '$lib/agents/agents.remote';
-	import { linkedPr, loudest, signal, worktreeOfPr, type Place } from '$lib/agents/places';
+	import {
+		LAST_SESSION_KEY,
+		linkedPr,
+		loudest,
+		signal,
+		worktreeOfPr,
+		type Place
+	} from '$lib/agents/places';
+	import SessionView from '$lib/components/agents/SessionView.svelte';
+	import ChatHeader from '$lib/components/chat/ChatHeader.svelte';
+	import { readJson, writeJson } from '$lib/storage';
 	import { checkedOut } from '$lib/agents/tabs.svelte';
 	import { errorText } from '$lib/errors';
 	import RepoList from '$lib/components/RepoList.svelte';
@@ -43,6 +53,9 @@
 	import SidebarLayout, { PANEL_DEFAULT, PANEL_KEY } from '$lib/components/SidebarLayout.svelte';
 	import AskLens from '$lib/components/ask/AskLens.svelte';
 	import { revealAnchor } from '$lib/ask/rows';
+	import { withPicked } from '$lib/ask/span';
+	import type { Anchor } from '$lib/ask/types';
+	import AddedLines from '$lib/components/ask/AddedLines.svelte';
 	import { peopleOn, setMentions } from '$lib/ask/mentions';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
 	import { displayPath } from '$lib/diff/path';
@@ -230,11 +243,41 @@
 	/** a pull request read without a worktree: nothing to run, no modes but its own */
 	const readOnly = $derived(place.kind === 'pr' && ownPr !== place.number);
 
+	/** the worktree the diff is in, where its agents run */
+	const tree = $derived(
+		place.kind !== 'prs' && !readOnly ? trees?.find((t) => t.path === data.repo) : undefined
+	);
 	/** the worktree's session that needs you, works, or is done unread */
-	const speaking = $derived.by(() => {
-		const tree =
-			place.kind !== 'prs' && !readOnly ? trees?.find((t) => t.path === data.repo) : null;
-		return tree ? loudest(tree.sessions) : null;
+	const speaking = $derived(tree ? loudest(tree.sessions) : null);
+	/** the session followed last in each worktree, here or on the Agents page */
+	let lastSessions = $state(readJson<Record<string, string>>(LAST_SESSION_KEY, {}));
+	function follow(id: string) {
+		lastSessions = { ...readJson<Record<string, string>>(LAST_SESSION_KEY, {}), [data.repo]: id };
+		writeJson(LAST_SESSION_KEY, lastSessions);
+	}
+	/** the worktree's sessions to pick from in the agent panel */
+	const openSessions = $derived(tree?.sessions.filter((s) => s.open) ?? []);
+	/** the agent panel's session: the one followed last in the worktree, else the one speaking */
+	const followed = $derived(
+		openSessions.find((s) => s.id === lastSessions[data.repo]) ??
+			speaking ??
+			openSessions[0] ??
+			null
+	);
+	/** Shows lines, or a file, in the diff, from the files view when another is on screen. */
+	const showInDiff = (anchor: Anchor) =>
+		view === 'files' || view === 'guide'
+			? revealAnchor(anchor)
+			: switchView('files', () => revealAnchor(anchor));
+	/** the agent panel on the session, else on the chats about this diff */
+	let inSession = $state(true);
+	// a chat opened leaves the session, lines picked go to whichever the panel shows
+	$effect(() => {
+		if (threads.open) inSession = false;
+	});
+	const docking = $derived(inSession ? followed : null);
+	$effect(() => {
+		threads.into = docking ? `session:${docking.id}` : null;
 	});
 
 	const worktreeName = (number: number) => worktreeOfPr(number, trees, prs)?.branch ?? null;
@@ -998,16 +1041,73 @@
 	{/snippet}
 
 	{#snippet askPanel()}
-		{#if asking}
+		{#if asking && docking}
+			<!-- the worktree's session, as on the Agents page, back to it and the chats as a chat's -->
+			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+			<aside
+				data-ask-dock
+				class="flex min-h-0 flex-1 flex-col"
+				aria-label="Agent"
+				onkeydown={(event) => {
+					if (event.key !== 'Escape') return;
+					event.preventDefault();
+					const field = (event.target as HTMLElement).closest('[contenteditable]');
+					if (field) (field as HTMLElement).blur();
+					else threads.close();
+				}}
+			>
+				<ChatHeader
+					title={docking.title}
+					detail={[tree?.branch, signal(docking).title].filter(Boolean).join(' · ')}
+					onback={() => {
+						inSession = false;
+						threads.back();
+					}}
+					expand={{
+						title: 'Open it on the Agents page',
+						href: `/agents?${new URLSearchParams({ repo: main, cwd: data.repo, session: docking.id })}`
+					}}
+					onclose={() => threads.close()}
+				/>
+				{#key docking.id}
+					<SessionView
+						docked
+						repo={main}
+						id={docking.id}
+						branch={tree?.branch ?? data.repo}
+						review=""
+						attach={(text) => {
+							const key = `session:${docking.id}`;
+							const message = withPicked(diff.files, threads.attached[key] ?? [], text);
+							delete threads.attached[key];
+							return message;
+						}}
+						onfork={follow}
+						onjump={showInDiff}
+					>
+						{#snippet attached()}
+							<AddedLines threads={asking} id="session:{docking.id}" onjump={showInDiff} />
+						{/snippet}
+					</SessionView>
+				{/key}
+			</aside>
+		{:else if asking}
 			<AskLens
 				threads={asking}
 				files={diff.files}
 				guide={view === 'guide' ? diff.guide : null}
 				docked
-				onshow={(anchor) =>
-					view === 'files' || view === 'guide'
-						? revealAnchor(anchor)
-						: switchView('files', () => revealAnchor(anchor))}
+				sessions={openSessions.map((s) => ({
+					id: s.id,
+					title: s.title,
+					status: signal(s).title,
+					dot: signal(s).glyph === 'check' ? 'bg-accent' : signal(s).class
+				}))}
+				onsession={(id) => {
+					follow(id);
+					inSession = true;
+				}}
+				onshow={showInDiff}
 			/>
 		{/if}
 	{/snippet}

@@ -25,6 +25,17 @@ export const EFFORTS: { value: Effort; label: string; title: string }[] = [
 	{ value: 'max', label: 'Max', title: 'Thinks most, for this session only' }
 ];
 
+export const checkEffort = (effort: unknown): Effort => {
+	if (!EFFORTS.some((e) => e.value === effort)) throw new Error('Not an effort level');
+	return effort as Effort;
+};
+
+// an alias or a model id, Claude Code says whether it knows it
+export const checkModel = (model: unknown): string => {
+	if (typeof model !== 'string' || !/^[\w.\-[\]]+$/.test(model)) throw new Error('Not a model');
+	return model;
+};
+
 /**
  * The mode after this one for ⇧⇥, as Claude Code cycles them: never on to Bypass, a mode that
  * asks nothing is picked on purpose.

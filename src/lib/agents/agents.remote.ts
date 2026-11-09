@@ -43,7 +43,8 @@ import { listen, notify, Watchers } from '$lib/server/watch';
 import { badRequestOnError } from '$lib/server/requests';
 import { closeTerminal, listTerminals, loadScripts, openTerminal } from '$lib/server/terminals';
 import {
-	EFFORTS,
+	checkEffort,
+	checkModel,
 	MODES,
 	type AgentSettings,
 	type Effort,
@@ -56,17 +57,6 @@ type Ref = { repo: string; id: string };
 const checkMode = (mode: unknown): Mode => {
 	if (!MODES.some((m) => m.value === mode)) throw new Error('Not a permission mode');
 	return mode as Mode;
-};
-
-const checkEffort = (effort: unknown): Effort => {
-	if (!EFFORTS.some((e) => e.value === effort)) throw new Error('Not an effort level');
-	return effort as Effort;
-};
-
-// an alias or a model id, Claude Code says whether it knows it
-const checkModel = (model: unknown): string => {
-	if (typeof model !== 'string' || !/^[\w.\-[\]]+$/.test(model)) throw new Error('Not a model');
-	return model;
 };
 
 /** The repo's worktrees, where each stands and the agent sessions in each, and its last fetch. */

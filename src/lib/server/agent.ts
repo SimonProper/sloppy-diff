@@ -43,6 +43,8 @@ interface AgentOptions {
 	input: string;
 	system?: string;
 	model?: string;
+	/** Claude's effort level, its default without */
+	effort?: string;
 	resume?: string;
 	schema?: Record<string, unknown>;
 	thinking?: boolean;
@@ -116,6 +118,7 @@ function runClaudeAgent(options: AgentOptions): AgentRun {
 	if (options.system) args.push('--append-system-prompt', options.system);
 	if (options.thinking) args.push('--thinking-display', 'summarized');
 	if (options.model) args.push('--model', options.model);
+	if (options.effort) args.push('--effort', options.effort);
 	if (options.resume) args.push('--resume', options.resume);
 	if (options.schema) args.push('--json-schema', JSON.stringify(options.schema));
 	const run = runClaude({

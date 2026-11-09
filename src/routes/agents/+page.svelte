@@ -5,7 +5,7 @@
 	import SegmentedControl from '$lib/components/SegmentedControl.svelte';
 	import WorktreeStrip from '$lib/components/WorktreeStrip.svelte';
 	import { HEADER, modes, type Tab } from '$lib/tabs';
-	import { linkedPr, signal } from '$lib/agents/places';
+	import { LAST_SESSION_KEY, linkedPr, signal } from '$lib/agents/places';
 	import { getPullRequests } from '$lib/pr/pr.remote';
 	import AskField from '$lib/components/ask/AskField.svelte';
 	import SessionView from '$lib/components/agents/SessionView.svelte';
@@ -98,17 +98,19 @@
 
 	let failure = $state('');
 
-	/** the session last followed in each worktree, to come back to from the diff */
-	const LAST_KEY = 'agents-last-session';
+	// the session last followed in each worktree, to come back to, and shown beside its diff
 	$effect(() => {
 		if (!sessionId) return;
-		writeJson(LAST_KEY, { ...readJson<Record<string, string>>(LAST_KEY, {}), [cwd]: sessionId });
+		writeJson(LAST_SESSION_KEY, {
+			...readJson<Record<string, string>>(LAST_SESSION_KEY, {}),
+			[cwd]: sessionId
+		});
 	});
 	let restored = false;
 	$effect(() => {
 		if (restored || sessionId || fresh || !trees.current) return;
 		restored = true;
-		const last = readJson<Record<string, string>>(LAST_KEY, {})[cwd];
+		const last = readJson<Record<string, string>>(LAST_SESSION_KEY, {})[cwd];
 		if (last && tree?.sessions.some((s) => s.id === last && s.open)) open({ cwd, session: last });
 	});
 

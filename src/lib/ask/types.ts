@@ -1,4 +1,5 @@
 import type { AgentProvider } from '$lib/agent';
+import type { Effort } from '$lib/agents/types';
 
 /** Which side of a split diff a selection was made on. */
 export type Side = 'old' | 'new';
@@ -82,6 +83,9 @@ export interface Thread {
 	outdated?: boolean;
 	/** asks for the blast radius of its lines, found by the language's compiler first */
 	blast?: true;
+	/** picked in the chat, as a session's are: what Claude answers with, its default without */
+	model?: string;
+	effort?: Effort;
 }
 
 /**

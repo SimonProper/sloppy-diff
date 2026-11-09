@@ -12,6 +12,7 @@ import {
 	type Step,
 	type Thread
 } from '$lib/ask/types';
+import { checkEffort, checkModel, type Effort } from '$lib/agents/types';
 import { findHunk, lineStats } from '$lib/diff/hunks';
 import { parseDiff } from '$lib/diff/parse';
 import type { DiffFile } from '$lib/diff/types';
@@ -92,6 +93,9 @@ export interface Question {
 	retry?: boolean;
 	/** a new thread about the blast radius of its lines, `text` left out */
 	blast?: boolean;
+	/** what Claude answers with from now on, as in a session: a model, and an effort level */
+	model?: string;
+	effort?: Effort;
 }
 
 /** what a blast radius thread asks, as it shows in the thread */
@@ -147,6 +151,12 @@ export async function ask(
 			createdAt: new Date().toISOString(),
 			...(blast && { blast: true as const })
 		};
+	}
+
+	// Claude's own flags, Codex is asked as it's set up
+	if (thread.provider !== 'codex') {
+		if (question.model !== undefined) thread = { ...thread, model: checkModel(question.model) };
+		if (question.effort !== undefined) thread = { ...thread, effort: checkEffort(question.effort) };
 	}
 
 	// for the suggestions in the answers, checked against the diff as it is now
@@ -264,7 +274,17 @@ async function answer(
 			const prompt = resume ? question : await fresh();
 			// stopped while the language server looked
 			if (job.finished) break;
-			outcome = await attempt(job, { provider, root, cwd, prompt, resume, thinking, dirs });
+			outcome = await attempt(job, {
+				provider,
+				root,
+				cwd,
+				prompt,
+				resume,
+				thinking,
+				dirs,
+				model: thread.model,
+				effort: thread.effort
+			});
 			if (outcome.kind === 'result' || job.finished) break;
 			if (
 				provider === 'claude' &&
@@ -403,6 +423,9 @@ async function attempt(
 		thinking: boolean;
 		/** more folders to read, besides the repo */
 		dirs: string[];
+		/** picked in the chat, 'default' or none for what's set up */
+		model?: string;
+		effort?: Effort;
 	}
 ): Promise<Outcome> {
 	if (job.finished) return { kind: 'failed', stderr: 'Cancelled', code: null, answered: false };
@@ -414,7 +437,11 @@ async function attempt(
 		// sessions are kept apart from the repo's own, so they don't crowd its /resume list
 		cwd: options.cwd,
 		system: SYSTEM,
-		model: modelFor(options.provider, 'ask'),
+		model:
+			options.model && options.model !== 'default'
+				? options.model
+				: modelFor(options.provider, 'ask'),
+		effort: options.effort && options.effort !== 'default' ? options.effort : undefined,
 		resume: options.resume,
 		thinking: options.thinking,
 		signal: job.stop.signal,

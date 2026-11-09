@@ -6,6 +6,7 @@ import { errorText } from '$lib/errors';
 import { commentOnReview } from '$lib/pr/pr.remote';
 import type { Replying } from '$lib/pr/types';
 import { refresh } from '$lib/pr/refresh';
+import type { Effort } from '$lib/agents/types';
 import { readJson, writeJson, writeText } from '$lib/storage';
 import { startAnswer, type Answer } from './answer';
 import { askClaude, followAnswer, removeThread, stopAnswer } from './ask.remote';
@@ -133,6 +134,19 @@ export class Threads {
 
 	/** the agent panel is open, on the chat in `open` or else on the list of chats */
 	panel = $state(false);
+	/** what a new chat asks Claude with, as last picked in this browser */
+	model = $state(readJson<string>('sloppy-diff:ask-model', 'default'));
+	effort = $state(readJson<Effort>('sloppy-diff:ask-effort', 'default'));
+	/** a chat's model and effort picked since its last question, for its next one */
+	tuned = $state<Record<string, { model?: string; effort?: Effort }>>({});
+
+	/** Picks what new chats ask Claude with, remembered in this browser. */
+	pickNew({ model, effort }: { model?: string; effort?: Effort }) {
+		if (model !== undefined) writeJson('sloppy-diff:ask-model', (this.model = model));
+		if (effort !== undefined) writeJson('sloppy-diff:ask-effort', (this.effort = effort));
+	}
+	/** where lines picked go instead of a chat: the agent session the panel shows */
+	into = $state<string | null>(null);
 	/** the chat open in the panel or the lens */
 	open = $state<string | null>(null);
 	/** a new chat about the whole change, being typed under the list */
@@ -290,7 +304,7 @@ export class Threads {
 
 	/** what the panel's chat, or the new one under its list, will be sent with its next question */
 	get adding(): Added[] {
-		return this.attached[this.get(this.open) ? this.open! : ''] ?? [];
+		return this.attached[this.into ?? (this.get(this.open) ? this.open! : '')] ?? [];
 	}
 
 	/** A whole file, to the agent panel or to comment on, its comment under the button `at`. */
@@ -320,8 +334,8 @@ export class Threads {
 		} else if (path) added = { path, label: 'whole file', code: '', section };
 		else return;
 
-		if (fresh || !this.get(this.open)) this.back();
-		const id = this.open ?? '';
+		if (!this.into && (fresh || !this.get(this.open))) this.back();
+		const id = this.into ?? this.open ?? '';
 		const before = this.attached[id] ?? [];
 		const same = (a: Added) =>
 			a.path === added.path &&
@@ -432,6 +446,7 @@ export class Threads {
 			pr,
 			branch,
 			text,
+			...(thread ? this.tuned[thread] : { model: this.model, effort: this.effort }),
 			...(thread
 				? {
 						thread,
@@ -452,6 +467,7 @@ export class Threads {
 		delete this.lost[saved.id];
 		if (thread) {
 			delete this.replies[thread];
+			delete this.tuned[thread];
 			// a retry asks the last question again, the lines added since wait for the next one
 			if (!options.retry) delete this.attached[thread];
 		} else {

@@ -8,18 +8,22 @@
 	import type { Anchor, Elsewhere, Thread } from '$lib/ask/types';
 	import { firstLine as titleOf } from '$lib/markdown';
 	import { timeAgo } from '$lib/refs';
+	import ChatHeader from '../chat/ChatHeader.svelte';
 
 	interface Props {
 		threads: Threads;
 		/** the chats, last asked or answered in first, see groupThreads */
 		grouped: Group[];
-		/** buttons at the end of the header, in place of the j k hint */
-		actions?: Snippet;
+		/** docked: closes the panel, its button in place of the j k hint */
+		onclose?: () => void;
+		/** the worktree's agent sessions, over the chats: `dot` its status's colour */
+		sessions?: { id: string; title: string; status: string; dot: string }[];
+		onsession?: (id: string) => void;
 		/** under the list, the docked panel's new chat */
 		children?: Snippet;
 	}
 
-	let { threads, grouped, actions, children }: Props = $props();
+	let { threads, grouped, onclose, sessions = [], onsession, children }: Props = $props();
 
 	const firstLine = (t: Thread) => titleOf(t.messages.find((m) => m.role === 'user')?.text ?? '');
 
@@ -44,21 +48,51 @@
 	}
 </script>
 
-<section class="flex min-h-0 min-w-0 flex-col bg-canvas">
-	<header
-		class="flex h-11 shrink-0 items-center justify-between gap-2.5 border-b border-line px-3 text-[12px] font-medium shadow-strip"
-	>
-		<span>Chats <span class="font-normal text-faint tabular-nums">{threads.list.length}</span></span
+<section class="flex min-h-0 min-w-0 flex-col">
+	<ChatHeader {onclose}>
+		<span class="font-medium"
+			>{sessions.length ? 'Conversations' : 'Chats'}
+			<span class="font-normal text-faint tabular-nums"
+				>{sessions.length + threads.list.length}</span
+			></span
 		>
-		{#if actions}
-			<span class="flex items-center gap-1">{@render actions()}</span>
-		{:else}
-			<span class="flex items-center gap-1 font-normal text-faint">
-				<kbd class="font-mono text-[10.5px]">j</kbd><kbd class="font-mono text-[10.5px]">k</kbd>
-			</span>
-		{/if}
-	</header>
+		{#snippet actions()}
+			{#if !onclose}
+				<span class="flex items-center gap-1 text-faint">
+					<kbd class="font-mono text-[10.5px]">j</kbd><kbd class="font-mono text-[10.5px]">k</kbd>
+				</span>
+			{/if}
+		{/snippet}
+	</ChatHeader>
 	<div class="min-h-0 flex-1 overflow-y-auto p-2">
+		{#if sessions.length}
+			<!-- the agents working in this worktree, the same row as a chat's -->
+			<p
+				class="truncate px-2 pt-1 pb-1 text-[10.5px] font-medium tracking-wide text-faint uppercase"
+			>
+				Sessions
+			</p>
+			{#each sessions as session (session.id)}
+				<button
+					type="button"
+					class="flex w-full items-start gap-[9px] rounded-[calc(var(--radius-2xl)-8px)] px-2 py-[7px] text-left hover:bg-subtle"
+					onclick={() => onsession?.(session.id)}
+				>
+					<span class={['mt-[5px] size-[7px] shrink-0 rounded-full', session.dot]}></span>
+					<span class="min-w-0">
+						<span class="line-clamp-2 text-[12.5px] leading-[1.35]">{session.title}</span>
+						<span class="mt-0.5 block truncate text-[10.5px] text-faint">{session.status}</span>
+					</span>
+				</button>
+			{/each}
+			{#if threads.list.length}
+				<p
+					class="truncate px-2 pt-3 pb-1 text-[10.5px] font-medium tracking-wide text-faint uppercase"
+				>
+					Chats
+				</p>
+			{/if}
+		{/if}
 		{#each grouped as group (group.key)}
 			{#if group.label}
 				<p

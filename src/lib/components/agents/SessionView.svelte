@@ -1,9 +1,15 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import Button from '$lib/components/Button.svelte';
 	import AskField from '$lib/components/ask/AskField.svelte';
 	import StreamText from '$lib/components/ask/StreamText.svelte';
 	import AgentPickers from './AgentPickers.svelte';
-	import RainOrb from '$lib/components/rain-orb/RainOrb.svelte';
+	import Composer from '$lib/components/chat/Composer.svelte';
+	import StepRow from '$lib/components/chat/Step.svelte';
+	import Steps from '$lib/components/chat/Steps.svelte';
+	import TurnMeta from '$lib/components/chat/TurnMeta.svelte';
+	import UserMessage from '$lib/components/chat/UserMessage.svelte';
+	import Working, { workedFor } from '$lib/components/chat/Working.svelte';
 	import Subagent from './Subagent.svelte';
 	import Band from './Band.svelte';
 	import {
@@ -20,14 +26,15 @@
 	} from '$lib/agents/agents.remote';
 	import { untrack } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
-	import { fly } from 'svelte/transition';
-	import { cubicIn, cubicOut } from 'svelte/easing';
 	import { buttonClass } from '$lib/components/Button.svelte';
 	import { drafts } from '$lib/agents/drafts.svelte';
 	import { foldSteps, summarize, type Step } from '$lib/agents/steps';
 	import { cyclesMode, nextMode, type Item, type Task } from '$lib/agents/types';
 	import { errorText } from '$lib/errors';
 	import { createMarkdown } from '$lib/markdown';
+	import { splitPicked } from '$lib/ask/span';
+	import type { Anchor } from '$lib/ask/types';
+	import { readJson } from '$lib/storage';
 
 	interface Props {
 		repo: string;
@@ -37,9 +44,27 @@
 		review: string;
 		/** a fork of the session was made to carry on in */
 		onfork: (id: string) => void;
+		/** in the diff's panel: it scrolls by itself under the panel's header, not with the page */
+		docked?: boolean;
+		/** docked: the lines picked in the diff for the next message, over the field */
+		attached?: Snippet;
+		/** the message with what was picked in the diff ahead of it, which it clears */
+		attach?: (text: string) => string;
+		/** shows lines a message was sent with in the diff */
+		onjump?: (anchor: Anchor) => void;
 	}
 
-	let { repo, id, branch, review, onfork }: Props = $props();
+	let {
+		repo,
+		id,
+		branch,
+		review,
+		onfork,
+		docked = false,
+		attached,
+		attach = (text) => text,
+		onjump
+	}: Props = $props();
 
 	const markdown = createMarkdown();
 	let failure = $state('');
@@ -224,32 +249,42 @@
 	}
 
 	const seconds = (ms?: number) => `${Math.max(1, Math.round((ms ?? 0) / 1000))}s`;
-	/** the detail's swap, none where motion is reduced */
-	const swap =
-		typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-			? 0
-			: 180;
-
-	/** "12s", "2m 5s", as t3code times a turn */
-	const elapsed = (ms: number) => {
-		const s = Math.max(1, Math.floor(ms / 1000));
-		return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
-	};
 	const money = (usd: number) => (usd < 0.001 ? '<$0.001' : `$${usd.toFixed(usd < 0.1 ? 3 : 2)}`);
 	const tokens = (n: number) => (n < 1000 ? `${n}` : `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)}k`);
+	/** done runs of steps start open or folded, as the diff's chats do */
+	const trailOpen = readJson<boolean>('sloppy-diff:ask-trail', false);
+	/** a tool call as the chats' steps name it, a read with its file */
+	const stepText = (item: Extract<Item, { type: 'tool' }>) => {
+		const doing = taskOf(item.id)?.doing;
+		const verb =
+			item.name === 'Read' ? 'Reading' : /^(Grep|Glob)$/.test(item.name) ? 'Searching' : item.name;
+		return `${verb} ${item.title}`.trim() + (doing ? ` · ${doing}` : '');
+	};
 
 	// the page follows the end while the reader is there, scrolling up stops that until they're back
 	let following = true;
-	const atEnd = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 24;
+	/** docked, what scrolls: the panel's column instead of the page */
+	let scroller = $state<HTMLElement>();
+	const atEnd = () =>
+		docked && scroller
+			? scroller.clientHeight + scroller.scrollTop >= scroller.scrollHeight - 24
+			: innerHeight + scrollY >= document.documentElement.scrollHeight - 24;
+	const toEnd = () =>
+		docked && scroller
+			? scroller.scrollTo({ top: scroller.scrollHeight })
+			: scrollTo({ top: document.documentElement.scrollHeight });
 	// it opens at its end: after SvelteKit's own scroll to the top on the way here, which would
 	// otherwise read as the reader leaving the end. What comes in later is followed from there
 	afterNavigate(() => {
 		following = true;
-		scrollTo({ top: document.documentElement.scrollHeight });
+		toEnd();
 	});
 </script>
 
-<svelte:window {onkeydown} onscroll={() => (following = atEnd())} />
+<svelte:window
+	onkeydown={docked ? undefined : onkeydown}
+	onscroll={docked ? undefined : () => (following = atEnd())}
+/>
 
 {#snippet diffLines(text: string)}
 	<pre
@@ -265,6 +300,17 @@
 			>{/each}</pre>
 {/snippet}
 
+<!-- a message sent, the lines it was sent with from the diff as the chats show them -->
+{#snippet sent(text: string, first: boolean)}
+	{@const message = splitPicked(text)}
+	<UserMessage
+		html={message.text ? markdown.render(message.text) : undefined}
+		context={message.picked}
+		{onjump}
+		{first}
+	/>
+{/snippet}
+
 {#snippet stopButton(task: Task)}
 	<button
 		type="button"
@@ -276,104 +322,59 @@
 {/snippet}
 
 {#snippet tool(item: Extract<Item, { type: 'tool' }>)}
-	{@const task = taskOf(item.id)}
 	{@const agent = item.name === 'Agent' || item.name === 'Task'}
-	<details
-		class="group rounded-lg border border-line bg-surface text-[12px]"
-		ontoggle={(event) => {
+	{@const pre =
+		'max-h-72 overflow-auto rounded-md bg-subtle px-2 py-1.5 text-[11px] leading-normal whitespace-pre-wrap'}
+	<StepRow
+		kind="tool"
+		text={stepText(item)}
+		latest={!item.done}
+		failed={item.failed}
+		detail={item.detail || item.output || agent ? toolDetail : undefined}
+		ontoggle={(isOpen) => {
 			if (!agent) return;
 			// closed, it stops following the subagent
 			const others = openAgents.filter((t) => t !== item.id);
-			openAgents = event.currentTarget.open ? [...others, item.id] : others;
+			openAgents = isOpen ? [...others, item.id] : others;
 		}}
-	>
-		<summary class="flex h-8 cursor-pointer list-none items-center gap-2 px-2.5 select-none">
-			{#if !item.done}
-				<span
-					class="spin size-3 shrink-0 rounded-full border-[1.5px] border-ink-soft/40 border-t-ink"
-				></span>
+	/>
+	{#snippet toolDetail()}
+		{#if item.detail}
+			{#if item.name === 'Edit'}
+				<div class="max-h-72 overflow-auto rounded-md bg-subtle py-1">
+					{@render diffLines(item.detail)}
+				</div>
 			{:else}
-				<span class={['size-1.5 shrink-0 rounded-full', item.failed ? 'bg-del' : 'bg-add']}></span>
+				<pre class={[pre, agent && 'max-h-48']}>{item.detail}</pre>
 			{/if}
-			<span class="shrink-0 font-medium">{item.name}</span>
-			<span class="min-w-0 truncate font-mono text-[11.5px] text-muted" title={item.title}
-				>{item.title}</span
-			>
-			<!-- a subagent's, while it runs: its summary, else its last tool -->
-			{#if task?.doing}
-				<span class="min-w-0 shrink-[2] truncate text-faint" title={task.doing}>· {task.doing}</span
-				>
-			{/if}
-			<svg
-				viewBox="0 0 16 16"
-				class="ml-auto size-3 shrink-0 text-faint transition-transform group-open:rotate-90"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.75"
-				stroke-linecap="round"
-				stroke-linejoin="round"><path d="m6 3.5 4.5 4.5L6 12.5" /></svg
-			>
-		</summary>
-		<div class="flex flex-col gap-2 border-t border-line py-2">
-			{#if item.detail}
-				{#if item.name === 'Edit'}
-					<div class="max-h-72 overflow-auto">{@render diffLines(item.detail)}</div>
-				{:else}
-					<pre
-						class={[
-							'overflow-x-auto px-2.5 font-mono text-[11.5px] leading-[1.55] whitespace-pre-wrap',
-							agent && 'max-h-48 overflow-y-auto'
-						]}>{item.detail}</pre>
-				{/if}
-			{/if}
-			<!-- read once opened, and followed while it's open -->
-			{#if agent && openAgents.includes(item.id)}
-				<Subagent {repo} {id} toolUseId={item.id} {steps} />
-			{/if}
-			{#if item.output}
-				<pre
-					class={[
-						'max-h-72 overflow-auto px-2.5 font-mono text-[11.5px] leading-[1.55] whitespace-pre-wrap',
-						item.failed ? 'text-del' : 'text-muted'
-					]}>{item.output}</pre>
-			{:else if item.done && !item.detail}
-				<p class="px-2.5 text-faint">No output</p>
-			{/if}
-		</div>
-	</details>
+		{/if}
+		<!-- read once opened, and followed while it's open -->
+		{#if agent && openAgents.includes(item.id)}
+			<Subagent {repo} {id} toolUseId={item.id} {steps} />
+		{/if}
+		{#if item.output}
+			<pre class={[pre, item.failed && 'text-del']}>{item.output}</pre>
+		{/if}
+	{/snippet}
 {/snippet}
 
-<!-- a run of tool calls and thinking as one line: what it's on while it works, what it did
-     once it's done, open for each step -->
-<!-- what it's on now is in the working row, the group only sums up -->
+<!-- a run of tool calls and thinking as one line, the chats' own, open for each step. What it's
+     on now is in the working row, the run only sums up -->
 {#snippet steps(list: Step[])}
 	{@const failed = list.filter((s) => s.type === 'tool' && s.failed).length}
-	<details class="group/steps text-[12px]">
-		<summary
-			class="flex h-7 max-w-full cursor-pointer list-none items-center gap-2 text-muted select-none hover:text-fg"
-		>
-			<svg
-				viewBox="0 0 16 16"
-				class="size-3 shrink-0 transition-transform group-open/steps:rotate-90"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.75"
-				stroke-linecap="round"
-				stroke-linejoin="round"><path d="m6 3.5 4.5 4.5L6 12.5" /></svg
-			>
-			<span class="min-w-0 truncate">{summarize(list)}</span>
-			{#if failed}<span class="shrink-0 text-del">· {failed} failed</span>{/if}
-		</summary>
-		<div class="mt-1 mb-1 ml-1.5 flex flex-col gap-1.5 border-l-2 border-line pl-3">
-			{#each list as step, n (n)}
-				{#if step.type === 'tool'}
-					{@render tool(step)}
-				{:else}
-					<p class="text-[12px] whitespace-pre-wrap text-muted italic">{step.text}</p>
-				{/if}
-			{/each}
-		</div>
-	</details>
+	<Steps
+		summary={summarize(list) + (failed ? ` · ${failed} failed` : '')}
+		working={running && list.some((step) => step === lastItem)}
+		preferOpen={trailOpen}
+	>
+		{#each list as step, n (n)}
+			{#if step.type === 'tool'}
+				{@render tool(step)}
+			{:else}
+				<StepRow kind="thinking" text={step.text} latest={running && step === lastItem} />
+			{/if}
+		{/each}
+	</Steps>
 {/snippet}
 
 {#snippet approval(item: Extract<Item, { type: 'approval' }>)}
@@ -448,40 +449,45 @@
 	</div>
 {/snippet}
 
-<!-- as tall as the page under its header, the field at its foot when there's little above it -->
-<section class="flex min-h-[calc(100dvh-92px)] flex-col">
-	<Band>
-		<div class="flex min-w-0 flex-col text-[12px]">
-			<span class="truncate leading-4 font-medium">{session?.title ?? '…'}</span>
-			<span class="truncate font-mono text-[11px] leading-4 text-muted">{branch}</span>
-		</div>
-		<span class="flex-1"></span>
-		{#if session}
-			{#if session.contextTokens || session.cost}
-				<span class="shrink-0 text-[11px] text-muted tabular-nums"
-					>{[
-						session.contextTokens && `${tokens(session.contextTokens)} tokens`,
-						session.cost && money(session.cost)
-					]
-						.filter(Boolean)
-						.join(' · ')}</span
+<!-- as tall as the page under its header, the field at its foot when there's little above it.
+     Docked, as tall as the panel, ⌘. stopping it only from in there: the diff has its own -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<section
+	class={['flex flex-col', docked ? 'min-h-0 flex-1' : 'min-h-[calc(100dvh-92px)]']}
+	onkeydown={docked ? onkeydown : undefined}
+>
+	{#if !docked}
+		<Band>
+			<div class="flex min-w-0 flex-col text-[12px]">
+				<span class="truncate leading-4 font-medium">{session?.title ?? '…'}</span>
+				<span class="truncate font-mono text-[11px] leading-4 text-muted">{branch}</span>
+			</div>
+			<span class="flex-1"></span>
+			{#if session}
+				<a
+					class={buttonClass({ size: 'sm' })}
+					href={review}
+					title="Review what the agent changed in this worktree">Review changes</a
 				>
 			{/if}
-			<a
-				class={buttonClass({ size: 'sm' })}
-				href={review}
-				title="Review what the agent changed in this worktree">Review changes</a
-			>
-		{/if}
-	</Band>
+		</Band>
+	{/if}
 
-	<div class="flex-1">
+	<div
+		class={['flex-1', docked && 'min-h-0 overflow-y-auto']}
+		bind:this={scroller}
+		onscroll={docked ? () => (following = atEnd()) : undefined}
+	>
 		<div
-			class="page-column flex flex-col gap-2 px-3 pt-4 pb-6"
-			style:--cap="48rem"
+			class={[
+				'flex flex-col gap-2 px-3 pt-4 pb-6',
+				// docked, centred in the panel as a chat is, the page's column otherwise
+				docked ? 'mx-auto max-w-[48rem]' : 'page-column'
+			]}
+			style:--cap={docked ? undefined : '48rem'}
 			{@attach (el) => {
 				const observer = new ResizeObserver(() => {
-					if (following) scrollTo({ top: document.documentElement.scrollHeight });
+					if (following) toEnd();
 				});
 				observer.observe(el);
 				return () => observer.disconnect();
@@ -489,14 +495,7 @@
 		>
 			{#each turns as turn, t (turn.user?.id ?? t)}
 				{#if turn.user}
-					<div
-						class={[
-							'prose ml-auto w-fit max-w-[85%] rounded-[calc(var(--radius)*1.25)] bg-subtle px-3 py-2 text-[13px] break-words',
-							t > 0 && 'mt-5'
-						]}
-					>
-						{@html markdown.render(turn.user.text)}
-					</div>
+					{@render sent(turn.user.text, t === 0)}
 				{/if}
 				{#each turn.shown as item, i (i)}
 					{#if item.type === 'steps'}
@@ -512,60 +511,35 @@
 					{:else if item.type === 'approval'}
 						{@render approval(item)}
 					{:else if item.type === 'turn'}
-						<p class="flex items-center gap-2 text-[11px] text-faint tabular-nums">
-							{#if item.error}<span class="text-del">{item.error}</span> ·{/if}
-							{seconds(item.durationMs)}{#if item.cost}
-								· {money(item.cost)}{/if}
-						</p>
+						<TurnMeta
+							parts={[seconds(item.durationMs), !!item.cost && money(item.cost)]}
+							error={item.error}
+							copy={turn.shown
+								.flatMap((i) => (i.type === 'text' && i.text.trim() ? [i.text] : []))
+								.join('\n\n') || undefined}
+						/>
 					{:else if item.type === 'notice'}
 						<p class="text-center text-[11.5px] text-muted">{item.text}</p>
 					{/if}
 				{/each}
 			{/each}
 			{#if outgoing !== null && !running}
-				<div
-					class="prose mt-5 ml-auto w-fit max-w-[85%] rounded-[calc(var(--radius)*1.25)] bg-subtle px-3 py-2 text-[13px] break-words"
-				>
-					{@html markdown.render(outgoing)}
-				</div>
+				{@render sent(outgoing, !turns.length)}
 			{/if}
 			{#if working}
 				<!-- one row from the send to the turn's end, what it's on changing in place -->
-				<p class="mt-1 flex h-6 items-center gap-2 text-[12px] text-muted" aria-live="polite">
-					{#if activity === null}
-						<span class="size-1.5 shrink-0 rounded-full bg-mod"></span>
-						<span>Waiting for you</span>
-					{:else}
-						<!-- the rain orb at its inline size, in the row's colour, drawn in a worker -->
-						<RainOrb
-							size={20}
-							label={activity ? `Working: ${activity}` : 'Working'}
-							class="-ml-1 text-fg"
-						/>
-						<span class="shrink-0 tabular-nums"
-							>{running || outgoing !== null
-								? `Working for ${elapsed(now - startedAt)}`
-								: tasks.length === 1
-									? 'An agent in the background'
-									: `${tasks.length} agents in the background`}</span
-						>
-						<!-- the old one up and out as the new one comes up from below, in the same place:
-						     a grid cell both share while they pass -->
-						<span class="grid min-w-0 overflow-hidden text-faint">
-							{#key activity}
-								<span
-									class="truncate [grid-area:1/1]"
-									in:fly={{ y: 8, duration: swap, easing: cubicOut }}
-									out:fly={{ y: -8, duration: swap, easing: cubicIn }}
-									>{activity ? `· ${activity}` : ''}</span
-								>
-							{/key}
-						</span>
-						{#if background && tasks.length === 1}
-							{@render stopButton(tasks[0])}
-						{/if}
+				<Working
+					label={running || outgoing !== null
+						? `Working for ${workedFor(now - startedAt)}`
+						: tasks.length === 1
+							? 'An agent in the background'
+							: `${tasks.length} agents in the background`}
+					{activity}
+				>
+					{#if background && tasks.length === 1}
+						{@render stopButton(tasks[0])}
 					{/if}
-				</p>
+				</Working>
 				{#if background && tasks.length > 1}
 					<ul class="mb-1 ml-1.5 flex flex-col border-l-2 border-line pl-3 text-[12px] text-muted">
 						{#each tasks as task (task.id)}
@@ -580,99 +554,100 @@
 		</div>
 	</div>
 
-	<!-- the field floats at the foot of the page, what scrolls under it fading out above it -->
-	<div class="sticky bottom-0 z-[16] bg-linear-to-t from-canvas from-70% to-transparent pt-6">
-		<div class="page-column px-3 pb-2" style:--cap="48rem">
-			{#if busy !== null}
-				{@const minutes = Math.round(busy / 60_000)}
-				<div class="mb-2 rounded-xl border border-mod/40 bg-mod/8 p-3 text-[12.5px]" role="alert">
-					<p>
-						This session was used in another Claude Code {minutes < 1
-							? 'less than a minute'
-							: `${minutes} min`} ago and may still be open there. Sending from both would make them lose
-						track of each other.
-					</p>
-					<div class="mt-2 flex items-center gap-2">
-						<Button variant="solid" size="sm" disabled={sending} onclick={fork}
-							>Fork and send</Button
-						>
-						<Button size="sm" disabled={sending} onclick={() => send(draft.trim(), true)}
-							>It's closed, send</Button
-						>
-						<button
-							type="button"
-							class="ml-auto text-[11.5px] text-muted hover:text-fg"
-							onclick={() => (busy = null)}>Cancel</button
-						>
-					</div>
-				</div>
-			{/if}
-			{#if queued.length}
-				<!-- sent while it works, taken up once its turn is over -->
-				<ul class="mb-2 flex flex-col gap-1">
-					{#each queued as item (item.id)}
-						<li
-							class="ml-auto flex max-w-[85%] items-start gap-2 rounded-[calc(var(--radius)*1.25)] border border-dashed border-line px-3 py-1.5 text-[12.5px] text-muted"
-						>
-							<span class="shrink-0 text-[11px] font-medium">Queued</span>
-							<span class="min-w-0 truncate">{item.text}</span>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-			<!-- a card floating over the page, as the diff's question composer is. ⇧⇥ in its text
-			     cycles the mode, as in Claude Code -->
-			<!-- svelte-ignore a11y_no_static_element_interactions -->
-			<div
-				class="rounded-2xl border border-line bg-surface p-1.5 shadow-float"
-				onkeydown={(event) => {
-					if (!session || !cyclesMode(event)) return;
-					event.preventDefault();
-					const mode = nextMode(session.mode);
-					act(() => changeMode({ repo, id, mode }));
-				}}
-			>
-				<AskField
-					bare
-					autofocus
-					bind:value={draft}
-					placeholder={running ? 'Queue a message for the agent' : 'Reply'}
-					hints={['', running ? '⌘↵ to queue' : '⌘↵ to send']}
-					action="Send"
-					busy={sending}
-					onsend={send}
-					onstop={running && !draft.trim() ? stop : undefined}
-				/>
-				<!-- how the agent works, under the field it is told what to do in -->
-				<div class="mt-1 flex items-center justify-between gap-1.5 px-1.5 pb-0.5">
-					{#if session}
-						<AgentPickers
-							{repo}
-							shortcut
-							mode={session.mode}
-							model={session.model ?? 'default'}
-							onmode={(mode) => act(() => changeMode({ repo, id, mode }))}
-							effort={session.effort ?? 'default'}
-							onmodel={(model) => act(() => changeModel({ repo, id, model }))}
-							oneffort={(effort) => act(() => changeEffort({ repo, id, effort }))}
-						/>
-					{/if}
+	{#snippet waiting()}
+		{#if busy !== null}
+			{@const minutes = Math.round(busy / 60_000)}
+			<div class="mb-2 rounded-xl border border-mod/40 bg-mod/8 p-3 text-[12.5px]" role="alert">
+				<p>
+					This session was used in another Claude Code {minutes < 1
+						? 'less than a minute'
+						: `${minutes} min`} ago and may still be open there. Sending from both would make them lose
+					track of each other.
+				</p>
+				<div class="mt-2 flex items-center gap-2">
+					<Button variant="solid" size="sm" disabled={sending} onclick={fork}>Fork and send</Button>
+					<Button size="sm" disabled={sending} onclick={() => send(draft.trim(), true)}
+						>It's closed, send</Button
+					>
+					<button
+						type="button"
+						class="ml-auto text-[11.5px] text-muted hover:text-fg"
+						onclick={() => (busy = null)}>Cancel</button
+					>
 				</div>
 			</div>
-			{#if failure}
-				<p class="px-2.5 pt-1.5 text-[12px] text-del">{failure}</p>
-			{/if}
+		{/if}
+		{#if queued.length}
+			<!-- sent while it works, taken up once its turn is over -->
+			<ul class="mb-2 flex flex-col gap-1">
+				{#each queued as item (item.id)}
+					<li
+						class="ml-auto flex max-w-[85%] items-start gap-2 rounded-[calc(var(--radius)*1.25)] border border-dashed border-line px-3 py-1.5 text-[12.5px] text-muted"
+					>
+						<span class="shrink-0 text-[11px] font-medium">Queued</span>
+						<span class="min-w-0 truncate">{item.text}</span>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	{/snippet}
+	<!-- the field floats at the foot of the page, what scrolls under it fading out above it.
+	     Docked, at the panel's foot under what scrolls, in a column of its own as a chat's -->
+	{#snippet field()}
+		<!-- the chats' own field. ⇧⇥ in its text cycles the mode, as in Claude Code -->
+		<Composer
+			column={docked}
+			error={failure}
+			notices={waiting}
+			above={attached}
+			spent={session
+				? [
+						session.contextTokens && `${tokens(session.contextTokens)} tokens`,
+						session.cost && money(session.cost)
+					]
+						.filter(Boolean)
+						.join(' · ')
+				: undefined}
+			onkeydown={(event) => {
+				if (!session || !cyclesMode(event)) return;
+				event.preventDefault();
+				const mode = nextMode(session.mode);
+				act(() => changeMode({ repo, id, mode }));
+			}}
+		>
+			<AskField
+				bare
+				autofocus
+				bind:value={draft}
+				placeholder={running ? 'Queue a message for the agent' : 'Reply'}
+				hints={['', running ? '⌘↵ to queue' : '⌘↵ to send']}
+				action="Send"
+				busy={sending}
+				onsend={(text) => send(attach(text))}
+				onstop={running && !draft.trim() ? stop : undefined}
+			/>
+			{#snippet below()}
+				<!-- how the agent works, under the field it is told what to do in -->
+				{#if session}
+					<AgentPickers
+						{repo}
+						shortcut
+						mode={session.mode}
+						model={session.model ?? 'default'}
+						onmode={(mode) => act(() => changeMode({ repo, id, mode }))}
+						effort={session.effort ?? 'default'}
+						onmodel={(model) => act(() => changeModel({ repo, id, model }))}
+						oneffort={(effort) => act(() => changeEffort({ repo, id, effort }))}
+					/>
+				{/if}
+			{/snippet}
+		</Composer>
+	{/snippet}
+	{#if docked}
+		{@render field()}
+	{:else}
+		<div class="sticky bottom-0 z-[16] bg-linear-to-t from-canvas from-70% to-transparent pt-6">
+			<div class="page-column px-3 pb-2" style:--cap="48rem">{@render field()}</div>
 		</div>
-	</div>
+	{/if}
 </section>
-
-<style>
-	.spin {
-		animation: spin 0.8s linear infinite;
-	}
-	@keyframes spin {
-		to {
-			transform: rotate(360deg);
-		}
-	}
-</style>

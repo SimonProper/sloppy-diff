@@ -55,6 +55,9 @@ export function signal(s: SessionSummary) {
 	return SIGNALS.find((x) => x.is(s))!;
 }
 
+/** The session followed last in each worktree, kept by its path, there again on coming back. */
+export const LAST_SESSION_KEY = 'agents-last-session';
+
 /** The open session in a worktree that says most about it, none when they're all idle. */
 export function loudest(sessions: SessionSummary[]): SessionSummary | null {
 	const rank = (s: SessionSummary) => SIGNALS.findIndex((x) => x.is(s));

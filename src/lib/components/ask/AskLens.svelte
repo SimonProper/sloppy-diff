@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { modal } from '$lib/modal';
 	import Button from '$lib/components/Button.svelte';
-	import { tick } from 'svelte';
+	import { tick, type ComponentProps } from 'svelte';
 	import { groupThreads, sectionLabel } from '$lib/ask/groups';
 	import { revealAnchor } from '$lib/ask/rows';
 	import { linesOf, type Anchor } from '$lib/ask/types';
@@ -11,6 +11,9 @@
 	import { errorText } from '$lib/errors';
 	import { extensionOf } from '$lib/ask/editor';
 	import AskField from './AskField.svelte';
+	import Composer from '../chat/Composer.svelte';
+	import AgentPickers from '../agents/AgentPickers.svelte';
+	import { getAgentProvider } from '$lib/agent.remote';
 	import Conversation from './Conversation.svelte';
 	import AddedLines from './AddedLines.svelte';
 	import HunkExcerpt from './HunkExcerpt.svelte';
@@ -25,11 +28,24 @@
 		docked?: boolean;
 		/** shows lines or a file in the diff, where the page isn't on one. Otherwise they're scrolled to where they are */
 		onshow?: (anchor: Anchor) => void;
+		/** docked: the worktree's agent sessions, listed over the chats */
+		sessions?: ComponentProps<typeof QuestionList>['sessions'];
+		onsession?: (id: string) => void;
 	}
 
-	let { threads, files, guide, docked = false, onshow = revealAnchor }: Props = $props();
+	let {
+		threads,
+		files,
+		guide,
+		docked = false,
+		onshow = revealAnchor,
+		sessions,
+		onsession
+	}: Props = $props();
 
 	const thread = $derived(threads.get(threads.open));
+	/** who a new chat is asked of, as picked in the header */
+	const provider = getAgentProvider();
 	const grouped = $derived(groupThreads(threads.list));
 	const order = $derived(grouped.flatMap((g) => g.threads));
 	const lines = $derived(thread && linesOf(thread.anchor));
@@ -108,8 +124,8 @@
 		if (threads.expanded && (event.key === 'j' || event.key === 'k')) {
 			step(event.key === 'j' ? 1 : -1);
 		} else if (event.key === 'r') {
-			document
-				.querySelector<HTMLElement>('[data-followup] [contenteditable]')
+			(event.currentTarget as HTMLElement)
+				.querySelector<HTMLElement>('[data-ask-field] [contenteditable]')
 				?.focus({ preventScroll: true });
 		} else if (event.key === 't') {
 			threads.toggleTrail();
@@ -133,25 +149,6 @@
 	>
 {/snippet}
 
-{#snippet closeButton()}
-	<Button
-		variant="ghost"
-		icon
-		title="Close  esc"
-		aria-label="Close the agent panel"
-		onclick={() => threads.close()}
-	>
-		<svg
-			viewBox="0 0 16 16"
-			class="size-3.5"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="1.5"
-			stroke-linecap="round"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg
-		>
-	</Button>
-{/snippet}
-
 {#if docked && !threads.expanded}
 	<!-- a column beside the diff, which stands in for the excerpt and stays usable around it -->
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -165,56 +162,21 @@
 					{detail}
 					onreveal={thread.outdated || !thread.anchor.path ? undefined : showInDiff}
 					onjump={jumpTo}
-				>
-					{#snippet leading()}
-						<Button
-							variant="ghost"
-							icon
-							class="-ml-1.5"
-							title="All chats"
-							aria-label="Back to all chats"
-							onclick={() => threads.back()}
-						>
-							<svg
-								viewBox="0 0 16 16"
-								class="size-3.5"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.75"
-								stroke-linecap="round"
-								stroke-linejoin="round"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg
-							>
-						</Button>
-					{/snippet}
-					{#snippet actions()}
-						<Button
-							variant="ghost"
-							icon
-							title="Every chat, with the lines beside it  e"
-							aria-label="Open the chats view"
-							onclick={() => (threads.expanded = true)}
-						>
-							<svg
-								viewBox="0 0 16 16"
-								class="size-3.5"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.5"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								><path d="M9.5 3H13v3.5M6.5 13H3V9.5M13 3 9 7M3 13l4-4" /></svg
-							>
-						</Button>
-						{@render closeButton()}
-					{/snippet}
-				</Conversation>
+					onback={() => threads.back()}
+					expand={{
+						title: 'Every chat, with the lines beside it  e',
+						onclick: () => (threads.expanded = true)
+					}}
+					onclose={() => threads.close()}
+				/>
 			{/key}
 		{:else}
-			<QuestionList {threads} {grouped} actions={closeButton}>
+			<QuestionList {threads} {grouped} {sessions} {onsession} onclose={() => threads.close()}>
 				<!-- a new chat, about lines picked in the diff or the whole change -->
-				<div class="shrink-0 px-2 pt-1 pb-2" data-ask-field>
-					<AddedLines {threads} id="" onjump={jumpTo} />
+				<Composer error={failure}>
+					{#snippet above()}<AddedLines {threads} id="" onjump={jumpTo} />{/snippet}
 					<AskField
+						bare
 						bind:value={threads.newChat}
 						placeholder={adding.length ? 'Ask about these' : 'Ask about the whole change'}
 						hints={['', '⌘↵ to ask']}
@@ -226,10 +188,20 @@
 							: undefined}
 						onsend={(text) => startChat(text)}
 					/>
-					{#if failure}
-						<p class="px-2.5 pt-1.5 text-[12px] text-del">{failure}</p>
-					{/if}
-				</div>
+					{#snippet below()}
+						<!-- what the new chat asks with: Claude's model and effort, as a session's -->
+						{#if provider.current}
+							<AgentPickers
+								repo={threads.where.repo}
+								provider={provider.current}
+								model={threads.model}
+								effort={threads.effort}
+								onmodel={(model) => threads.pickNew({ model })}
+								oneffort={(effort) => threads.pickNew({ effort })}
+							/>
+						{/if}
+					{/snippet}
+				</Composer>
 			</QuestionList>
 		{/if}
 	</aside>
