@@ -29,7 +29,9 @@
 		setAgentSettings,
 		abortWorktree,
 		fetchRepo,
+		deleteWorktree,
 		pullWorktree,
+		pushWorktree,
 		rebaseWorktree,
 		setSessionOpen,
 		startSession
@@ -44,6 +46,7 @@
 		WorktreeStatus
 	} from '$lib/agents/types';
 	import { errorText } from '$lib/errors';
+	import { modal } from '$lib/modal';
 	import { repoName } from '$lib/repos';
 
 	let { data } = $props();
@@ -124,14 +127,24 @@
 
 	/**
 	 * The one thing to do about where the worktree stands, t3code's quick action: pull when it's
-	 * only behind its upstream, rebase when it's behind the base. Why not, when it can't now.
+	 * only behind its upstream, push what it has that its upstream doesn't, or a branch never
+	 * pushed, then rebase when it's behind the base. Why not, when it can't now.
 	 */
 	function action(
 		t: WorktreeStatus
-	): { kind: 'pull' | 'rebase'; label: string; why?: string } | null {
-		const kind = t.behind && !t.ahead ? 'pull' : t.behindBase ? 'rebase' : null;
+	): { kind: 'pull' | 'push' | 'rebase'; label: string; why?: string } | null {
+		const unpushed = unpushedIn(t);
+		const kind =
+			t.behind && !t.ahead
+				? 'pull'
+				: t.branch && unpushed
+					? 'push'
+					: t.behindBase
+						? 'rebase'
+						: null;
 		if (!kind || t.conflicts) return null;
-		const label = kind === 'pull' ? `Pull ${t.behind}` : `Rebase onto ${t.base}`;
+		const label =
+			kind === 'pull' ? `Pull ${t.behind}` : kind === 'push' ? 'Push' : `Rebase onto ${t.base}`;
 		// uncommitted work is stashed and put back, as lazygit does
 		const why = busy(t) ? "Wait for the agent's turn to end" : undefined;
 		return { kind, label, why };
@@ -163,14 +176,27 @@
 
 	/** the worktrees a pull or rebase is running in, its button waiting meanwhile */
 	let syncing = $state<Record<string, boolean>>({});
-	async function sync(t: WorktreeStatus, kind: 'pull' | 'rebase') {
+	async function sync(t: WorktreeStatus, kind: 'pull' | 'push' | 'rebase') {
 		syncing[t.path] = true;
-		await act(() =>
-			kind === 'pull'
-				? pullWorktree({ repo: data.repo, cwd: t.path })
-				: rebaseWorktree({ repo: data.repo, cwd: t.path })
-		);
+		const run = { pull: pullWorktree, push: pushWorktree, rebase: rebaseWorktree }[kind];
+		await act(() => run({ repo: data.repo, cwd: t.path }));
 		delete syncing[t.path];
+	}
+
+	/** Commits on the worktree's branch its upstream doesn't have, or the base when never pushed. */
+	const unpushedIn = (t: WorktreeStatus) => t.ahead ?? (t.main ? 0 : (t.aheadBase ?? 0));
+
+	/** the worktree asked about removing, in a dialog */
+	let removing = $state<WorktreeStatus | null>(null);
+
+	/** Removes the worktree and its branch: what's uncommitted or unpushed in it is lost. */
+	async function remove(t: WorktreeStatus) {
+		removing = null;
+		const main = trees.current?.find((m) => m.main);
+		await act(async () => {
+			await deleteWorktree({ repo: data.repo, cwd: t.path, force: t.dirty });
+			if (cwd === t.path && main) open({ cwd: main.path });
+		});
 	}
 
 	const files = (n: number, one: string, many: string) => `${n || 'its'} ${n === 1 ? one : many}`;
@@ -365,6 +391,33 @@
 
 <svelte:window {onkeydown} />
 
+{#if removing}
+	{@const t = removing}
+	<dialog
+		{@attach modal}
+		onclose={() => (removing = null)}
+		onclick={(e) => e.target === e.currentTarget && (removing = null)}
+		class="m-auto w-[24rem] max-w-[calc(100vw-2rem)] rounded-2xl border border-line bg-surface p-4 text-fg shadow-float backdrop:bg-black/25"
+		aria-labelledby="remove-title"
+	>
+		<h2 id="remove-title" class="text-[14px] font-semibold">
+			Remove <span class="font-mono">{label(t)}</span>?
+		</h2>
+		<p class="mt-1.5 text-[12.5px] text-muted">
+			The worktree's folder and its branch are deleted.
+			{#if unpushedIn(t)}<span class="text-del"
+					>{unpushedIn(t)}
+					{unpushedIn(t) === 1 ? "commit isn't" : "commits aren't"} pushed and will be lost.</span
+				>{/if}
+			{#if t.dirty}<span class="text-del">Its uncommitted changes are lost.</span>{/if}
+		</p>
+		<div class="mt-4 flex justify-end gap-2">
+			<Button onclick={() => (removing = null)}>Cancel</Button>
+			<Button variant="danger" onclick={() => remove(t)}>Remove</Button>
+		</div>
+	</dialog>
+{/if}
+
 {#if finding}
 	<CommandPalette
 		sessions={everything}
@@ -474,22 +527,43 @@
 							{/if}
 						</button>
 						<div class="flex shrink-0 flex-col items-end">
-							<button
-								type="button"
-								class="hidden size-5 place-items-center rounded-full text-muted group-focus-within/tree:grid group-hover/tree:grid hover:bg-canvas hover:text-fg"
-								title="New session in {label(t)}  ⌘N"
-								aria-label="New session in {label(t)}"
-								onclick={() => newSession(t.path)}
-							>
-								<svg
-									viewBox="0 0 16 16"
-									class="size-3.5"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.75"
-									stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg
+							<div class="flex">
+								<button
+									type="button"
+									class="hidden size-5 place-items-center rounded-full text-muted group-focus-within/tree:grid group-hover/tree:grid hover:bg-canvas hover:text-fg"
+									title="New session in {label(t)}  ⌘N"
+									aria-label="New session in {label(t)}"
+									onclick={() => newSession(t.path)}
 								>
-							</button>
+									<svg
+										viewBox="0 0 16 16"
+										class="size-3.5"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="1.75"
+										stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg
+									>
+								</button>
+								{#if !t.main}
+									<button
+										type="button"
+										class="hidden size-5 place-items-center rounded-full text-muted group-focus-within/tree:grid group-hover/tree:grid hover:bg-canvas hover:text-del disabled:opacity-50"
+										title={busy(t) ? "Wait for the agent's turn to end" : `Remove ${label(t)}`}
+										aria-label="Remove {label(t)}"
+										disabled={busy(t)}
+										onclick={() => (removing = t)}
+									>
+										<svg
+											viewBox="0 0 16 16"
+											class="size-3"
+											fill="none"
+											stroke="currentColor"
+											stroke-width="1.75"
+											stroke-linecap="round"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg
+										>
+									</button>
+								{/if}
+							</div>
 							{#if action(t)}
 								{@const next = action(t)!}
 								<!-- under the +, by the counts that call for it -->
@@ -504,12 +578,22 @@
 									title={next.why ??
 										(next.kind === 'pull'
 											? `Fast-forwards to its upstream${t.dirty ? ', its uncommitted changes stashed and put back' : ''}`
-											: `git rebase ${t.base}${t.dirty ? ', its uncommitted changes stashed and put back' : ''}, conflicts are left for the agent`)}
+											: next.kind === 'push'
+												? t.behind
+													? `Diverged from its upstream, a rebase rewrote it: git push --force-with-lease --force-if-includes, refused if the remote has commits you haven't pulled`
+													: `git push${t.ahead === undefined ? ' --set-upstream origin' : ''}${t.main ? '' : ' --force-with-lease'}`
+												: `git rebase ${t.base}${t.dirty ? ', its uncommitted changes stashed and put back' : ''}, conflicts are left for the agent`)}
 									disabled={!!next.why || syncing[t.path]}
 									onclick={() => sync(t, next.kind)}
 									>{#if syncing[t.path]}<span
 											class="size-2 animate-spin rounded-full border-[1.5px] border-current border-t-transparent"
-										></span>{/if}{next.kind === 'pull' ? 'Pull' : 'Rebase'}</button
+										></span>{/if}{next.kind === 'pull'
+										? 'Pull'
+										: next.kind === 'push'
+											? t.behind
+												? 'Force push'
+												: 'Push'
+											: 'Rebase'}</button
 								>
 							{/if}
 						</div>

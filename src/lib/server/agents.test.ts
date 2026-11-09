@@ -11,11 +11,12 @@ import {
 	followTask,
 	fresh,
 	fromTranscript,
+	removeWorktree,
 	stitch,
 	wrapperArgs
 } from './agents';
 import type { Session } from '$lib/agents/types';
-import { abortOperation, pull, rebase, syncOf } from './sync';
+import { abortOperation, pull, push, rebase, syncOf } from './sync';
 
 describe('wrapperArgs', () => {
 	it('fills in the worktree and repo, keeping quoted words together', () => {
@@ -347,5 +348,65 @@ describe('a worktree', () => {
 		git('checkout', '-q', 'feature');
 		git('branch', '-q', '--set-upstream-to', 'main');
 		await expect(pull(repo)).rejects.toThrow();
+	});
+});
+
+describe('pushing a worktree', () => {
+	const dir = realpathSync(mkdtempSync(join(tmpdir(), 'sloppy-diff-push-test-')));
+	const [origin, repo, other] = ['origin', 'repo', 'other'].map((d) => join(dir, d));
+	const git = (cwd: string, ...args: string[]) =>
+		execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args])
+			.toString()
+			.trim();
+	const commit = (cwd: string, file: string) => {
+		writeFileSync(join(cwd, file), file);
+		git(cwd, 'add', file);
+		git(cwd, 'commit', '-qm', file);
+	};
+	execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
+	execFileSync('git', ['clone', '-q', origin, repo]);
+	commit(repo, 'a');
+	git(repo, 'push', '-q', 'origin', 'main');
+	git(repo, 'checkout', '-q', '-b', 'feature');
+	afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+	it('pushes a branch the first time, made its upstream', async () => {
+		commit(repo, 'b');
+		await push(repo, 'origin/main');
+		expect(git(repo, 'rev-parse', '--abbrev-ref', '@{upstream}')).toBe('origin/feature');
+		expect(git(origin, 'rev-parse', 'feature')).toBe(git(repo, 'rev-parse', 'HEAD'));
+	});
+
+	it('force pushes it once a rebase rewrote it', async () => {
+		execFileSync('git', ['clone', '-q', origin, other]);
+		commit(other, 'c');
+		git(other, 'push', '-q', 'origin', 'main');
+		git(repo, 'fetch', '-q');
+		git(repo, 'rebase', '-q', 'origin/main');
+		expect(await syncOf(repo, 'origin/main')).toMatchObject({ ahead: 2, behind: 1 });
+		await push(repo, 'origin/main');
+		expect(git(origin, 'rev-parse', 'feature')).toBe(git(repo, 'rev-parse', 'HEAD'));
+	});
+
+	it("refuses to force over a commit pushed by someone else, though it's been fetched", async () => {
+		git(other, 'fetch', '-q');
+		git(other, 'checkout', '-q', 'feature');
+		commit(other, 'd');
+		git(other, 'push', '-q', 'origin', 'feature');
+		git(repo, 'fetch', '-q');
+		git(repo, 'commit', '-q', '--amend', '-m', 'b, amended');
+		await expect(push(repo, 'origin/main')).rejects.toThrow();
+		expect(git(origin, 'log', '-1', '--format=%s', 'feature')).toBe('d');
+	});
+
+	it('takes its branch with it when removed, but not the default branch', async () => {
+		const tree = join(dir, 'tree');
+		git(repo, 'worktree', 'add', '-q', '-b', 'gone', tree);
+		commit(tree, 'e');
+		await removeWorktree(repo, tree, false);
+		expect(git(repo, 'branch', '--list', 'gone')).toBe('');
+		git(repo, 'worktree', 'add', '-q', tree, 'main');
+		await removeWorktree(repo, tree, false);
+		expect(git(repo, 'branch', '--list', 'main')).not.toBe('');
 	});
 });

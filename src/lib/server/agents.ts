@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { watch, type FSWatcher } from 'node:fs';
-import { access, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join, relative } from 'node:path';
 import {
@@ -40,7 +40,7 @@ import { checkPrNumber, checkoutPullRequest } from './gh';
 import { git } from './git';
 import { repoDir } from './guides';
 import { log } from './log';
-import { fetchNow, run } from './sync';
+import { baseRef, fetchNow, run } from './sync';
 import { notify } from './watch';
 
 // ---- worktrees
@@ -134,6 +134,25 @@ export async function addPrWorktree(repo: string, number: number): Promise<strin
 		throw e;
 	}
 	return path;
+}
+
+/**
+ * Takes the worktree away, and its branch, pushed or not: the dialog asking said what's lost.
+ * One with uncommitted work in it only when `force`d. The default branch is kept.
+ */
+export async function removeWorktree(repo: string, path: string, force: boolean) {
+	const main = await mainCheckout(repo);
+	if (path === main) throw new Error("The main checkout isn't removed");
+	const tree = (await listWorktrees(main)).find((w) => w.path === path);
+	if (!tree) throw new Error(`${path} isn't a worktree of ${repo}`);
+	await git(main, ['worktree', 'remove', ...(force ? ['--force'] : []), path]).catch(async (e) => {
+		// git unregisters it even when the folder won't go, something writing into it as it's
+		// deleted, a shell's process or Finder's .DS_Store: what's left is finished here
+		if ((await listWorktrees(main)).some((w) => w.path === path)) throw e;
+		await rm(path, { recursive: true, force: true, maxRetries: 5 });
+	});
+	const base = (await baseRef(main))?.replace(/^[^/]+\//, '');
+	if (tree.branch && tree.branch !== base) await git(main, ['branch', '-D', tree.branch]);
 }
 
 const worktreesDir = () => env.WORKTREES_DIR || join(homedir(), '.sloppy-diff', 'worktrees');

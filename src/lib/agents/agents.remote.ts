@@ -17,6 +17,7 @@ import {
 	loadSettings,
 	mainCheckout,
 	markSeen,
+	removeWorktree,
 	openClaudeSession,
 	saveSettings,
 	send,
@@ -34,12 +35,13 @@ import {
 	fetchNow,
 	fetchState,
 	pull,
+	push,
 	rebase,
 	syncOf
 } from '$lib/server/sync';
 import { listen, notify, Watchers } from '$lib/server/watch';
 import { badRequestOnError } from '$lib/server/requests';
-import { loadScripts, openTerminal } from '$lib/server/terminals';
+import { closeTerminal, listTerminals, loadScripts, openTerminal } from '$lib/server/terminals';
 import {
 	EFFORTS,
 	MODES,
@@ -181,6 +183,28 @@ export const rebaseWorktree = command('unchecked', ({ repo, cwd }: { repo: strin
 		notify(await mainCheckout(repo));
 		return done;
 	})
+);
+
+/** Pushes the worktree's branch, forced with a lease after a rebase. */
+export const pushWorktree = command('unchecked', ({ repo, cwd }: { repo: string; cwd: string }) =>
+	badRequestOnError(async () => {
+		const path = await idle(repo, cwd);
+		await push(path, await baseRef(await mainCheckout(repo)));
+		notify(await mainCheckout(repo));
+	})
+);
+
+/** Removes the worktree, its branch, and the terminals open in it. Its sessions are kept. */
+export const deleteWorktree = command(
+	'unchecked',
+	({ repo, cwd, force }: { repo: string; cwd: string; force: boolean }) =>
+		badRequestOnError(async () => {
+			const path = await idle(repo, cwd);
+			// first: a dev server running in one writes into the folder as it's deleted
+			for (const t of listTerminals(path)) closeTerminal(t.id);
+			await removeWorktree(repo, path, force === true);
+			notify(await mainCheckout(repo));
+		})
 );
 
 /** Gives up on the rebase, merge, cherry-pick or revert the worktree is stopped in. */

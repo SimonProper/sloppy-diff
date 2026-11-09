@@ -255,3 +255,22 @@ export async function abortOperation(path: string) {
 	if (!operation) throw new Error('Nothing is in progress to abort');
 	await run(path, [operation, '--abort']);
 }
+
+/**
+ * Pushes the branch to its upstream, or the first time to one of its name on origin, made its
+ * upstream. Forced with a lease, a rebase rewrites what was pushed, but only over what's been
+ * pulled into it: the minute's fetch moves the lease on, --force-if-includes holds it to the
+ * branch's own history. The default branch is never forced.
+ */
+export async function push(path: string, base: string | null) {
+	const branch = (await quiet(path, ['symbolic-ref', '--quiet', '--short', 'HEAD'])).trim();
+	if (!branch) throw new Error('A detached HEAD has no branch to push');
+	const upstream = (await quiet(path, ['rev-parse', '--abbrev-ref', '@{upstream}'])).trim();
+	const force =
+		base && branch !== base.replace(/^[^/]+\//, '')
+			? ['--force-with-lease', '--force-if-includes']
+			: [];
+	// a branch made off origin/main may track it, its own is made then
+	const to = upstream && upstream !== base ? [] : ['--set-upstream', 'origin', 'HEAD'];
+	await run(path, ['push', '--quiet', ...force, ...to]);
+}
