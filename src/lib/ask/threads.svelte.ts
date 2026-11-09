@@ -178,6 +178,12 @@ export class Threads {
 		return `sloppy-diff:ask-typed:${repo}:${scope}`;
 	});
 
+	/** where the diff's new side is read from, for the files an answer points at outside it */
+	get source() {
+		const { repo, to } = this.#config();
+		return { repo, rev: to };
+	}
+
 	constructor(config: () => Config) {
 		this.#config = config;
 		let restored = '';

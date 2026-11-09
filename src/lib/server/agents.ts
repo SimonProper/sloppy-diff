@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { watch, type FSWatcher } from 'node:fs';
 import { access, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, join, relative } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 import {
 	forkSession,
 	getSessionInfo,
@@ -24,6 +24,7 @@ import {
 } from '@anthropic-ai/claude-agent-sdk';
 import { env } from '$env/dynamic/private';
 import { firstLine } from '$lib/markdown';
+import { parseRef, REFS_PROMPT, refsIn, saveRefs } from '$lib/ask/refs';
 import { slugOf } from '$lib/agents/branch';
 import type {
 	AgentSettings,
@@ -40,6 +41,7 @@ import { checkPrNumber, checkoutPullRequest } from './gh';
 import { git } from './git';
 import { repoDir } from './guides';
 import { log } from './log';
+import { markdown } from './markdown';
 import { baseRef, fetchNow, run } from './sync';
 import { notify } from './watch';
 
@@ -481,7 +483,8 @@ export function fromTranscript(messages: SessionMessage[], cwd: string): Item[] 
 		} else if (type === 'assistant') {
 			for (const block of blocks) {
 				if (block.type === 'text' && String(block.text).trim()) {
-					items.push({ type: 'text', text: String(block.text) });
+					const text = String(block.text);
+					items.push({ type: 'text', text, html: markdown.render(text) });
 				} else if (block.type === 'thinking' && String(block.thinking ?? '').trim()) {
 					items.push({ type: 'thinking', text: String(block.thinking) });
 				} else if (block.type === 'tool_use') {
@@ -978,7 +981,7 @@ async function baseOptions(cwd: string, repo: string): Promise<Options> {
 	const wrapper = wrapperArgs(settings.wrapper, cwd, repo);
 	return {
 		cwd,
-		systemPrompt: { type: 'preset', preset: 'claude_code' },
+		systemPrompt: { type: 'preset', preset: 'claude_code', append: REFS_PROMPT },
 		settingSources: ['user', 'project', 'local'],
 		// the user's own install and sign-in, never the SDK's bundled copy
 		pathToClaudeCodeExecutable: env.CLAUDE_BIN || 'claude',
@@ -1107,6 +1110,29 @@ export function followBackground(entry: Live, message: SDKBackgroundTasksChanged
 	rest(entry);
 }
 
+/**
+ * The lines a reply's refs point at as the files in `cwd` read now, to find them again once
+ * the session has moved them. Files outside it are left out.
+ */
+async function savedRefs(text: string, cwd: string) {
+	const files = new Map<string, string[] | null>();
+	for (const key of refsIn(text)) {
+		const path = resolve(cwd, parseRef(key)!.path);
+		if (!path.startsWith(cwd + sep) || files.has(path)) continue;
+		files.set(
+			path,
+			await readFile(path, 'utf8').then(
+				(t) => t.split('\n'),
+				() => null
+			)
+		);
+	}
+	return saveRefs(
+		text,
+		(ref) => files.get(resolve(cwd, ref.path))?.slice(ref.start - 1, ref.end) ?? null
+	);
+}
+
 /** Reads the process's messages into the session until it ends. */
 async function pump(entry: Live, q: Query) {
 	const { session } = entry;
@@ -1152,7 +1178,14 @@ async function pump(entry: Live, q: Query) {
 				} else if (event.type === 'content_block_delta' && open) {
 					if (event.delta.type === 'text_delta') open.text += event.delta.text;
 					else if (event.delta.type === 'thinking_delta') open.text += event.delta.thinking;
-				} else if (event.type === 'content_block_stop') open = null;
+				} else if (event.type === 'content_block_stop') {
+					const block = open;
+					open = null;
+					if (block?.type === 'text') {
+						block.html = markdown.render(block.text);
+						block.refs = await savedRefs(block.text, session.cwd);
+					}
+				}
 			} else if (message.type === 'assistant') {
 				// text and thinking came streamed, the tool calls come whole here
 				for (const block of message.message.content) {

@@ -1,5 +1,6 @@
 import type { AgentProvider } from '$lib/agent';
 import type { Effort } from '$lib/agents/types';
+import type { SavedRefs } from './refs';
 
 /** Which side of a split diff a selection was made on. */
 export type Side = 'old' | 'new';
@@ -49,6 +50,8 @@ export interface Message {
 	createdAt: string;
 	/** rendered answer, filled in when the thread is loaded */
 	html?: string;
+	/** assistant: the lines its `path:line` refs point at, as the diff had them then */
+	refs?: SavedRefs;
 	/** assistant: the comments it suggests, filled in with html, their blocks left out of it */
 	suggestions?: ShownSuggestion[];
 	/** assistant: thinking and tool calls, in order */

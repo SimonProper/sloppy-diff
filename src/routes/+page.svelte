@@ -1084,6 +1084,7 @@
 						}}
 						onfork={follow}
 						onjump={showInDiff}
+						files={diff.files}
 					>
 						{#snippet attached()}
 							<AddedLines threads={asking} id="session:{docking.id}" onjump={showInDiff} />

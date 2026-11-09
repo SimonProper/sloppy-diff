@@ -38,7 +38,7 @@
 				{@render steps(item.steps)}
 			{:else if item.type === 'text' && item.text.trim()}
 				<div class="prose text-[12.5px] leading-relaxed break-words">
-					{@html markdown.render(item.text)}
+					{@html item.html ?? markdown.render(item.text)}
 				</div>
 			{:else if item.type === 'notice'}
 				<p class="text-center text-[11px] text-muted">{item.text}</p>

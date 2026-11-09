@@ -162,6 +162,7 @@
 					{detail}
 					onreveal={thread.outdated || !thread.anchor.path ? undefined : showInDiff}
 					onjump={jumpTo}
+					{files}
 					onback={() => threads.back()}
 					expand={{
 						title: 'Every chat, with the lines beside it  e',
@@ -232,7 +233,7 @@
 			</div>
 			<div class="pane conversation">
 				{#key thread.id}
-					<Conversation {threads} {thread} {title} onjump={jumpTo} />
+					<Conversation {threads} {thread} {title} onjump={jumpTo} {files} />
 				{/key}
 			</div>
 		</div>

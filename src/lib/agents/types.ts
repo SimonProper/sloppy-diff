@@ -1,3 +1,5 @@
+import type { SavedRefs } from '$lib/ask/refs';
+
 /** How the agent asks before it acts, Claude Code's permission modes. */
 export type Mode = 'default' | 'acceptEdits' | 'auto' | 'plan' | 'bypassPermissions';
 
@@ -57,7 +59,11 @@ export type Item =
 	/** `queued`: sent while it worked, not taken up by Claude Code yet, sent again if it stops first */
 	| { type: 'user'; id: string; text: string; at: string; queued?: true }
 	| { type: 'thinking'; text: string }
-	| { type: 'text'; text: string }
+	/**
+	 * `html`: rendered on the server once it's all in, its code highlighted. `refs`: the lines
+	 * its `path:line` refs point at, as they read then
+	 */
+	| { type: 'text'; text: string; html?: string; refs?: SavedRefs }
 	| {
 			type: 'tool';
 			id: string;

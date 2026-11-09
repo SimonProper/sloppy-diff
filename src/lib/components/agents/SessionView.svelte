@@ -3,6 +3,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import AskField from '$lib/components/ask/AskField.svelte';
 	import StreamText from '$lib/components/ask/StreamText.svelte';
+	import Refs from '$lib/components/ask/Refs.svelte';
 	import AgentPickers from './AgentPickers.svelte';
 	import Composer from '$lib/components/chat/Composer.svelte';
 	import StepRow from '$lib/components/chat/Step.svelte';
@@ -34,6 +35,7 @@
 	import { createMarkdown } from '$lib/markdown';
 	import { splitPicked } from '$lib/ask/span';
 	import type { Anchor } from '$lib/ask/types';
+	import type { DiffFile } from '$lib/diff/types';
 	import { readJson } from '$lib/storage';
 
 	interface Props {
@@ -52,6 +54,8 @@
 		attach?: (text: string) => string;
 		/** shows lines a message was sent with in the diff */
 		onjump?: (anchor: Anchor) => void;
+		/** the diff it's docked beside, for the lines its answers point at */
+		files?: DiffFile[];
 	}
 
 	let {
@@ -63,7 +67,8 @@
 		docked = false,
 		attached,
 		attach = (text) => text,
-		onjump
+		onjump,
+		files
 	}: Props = $props();
 
 	const markdown = createMarkdown();
@@ -512,11 +517,19 @@
 						{@render steps(item.steps)}
 					{:else if item.type === 'text' && item.text.trim()}
 						<div class="text-[13.5px] leading-relaxed">
-							<StreamText
-								text={item.text}
-								streaming={running && item === lastItem}
-								fresh={arrived(item)}
-							/>
+							<Refs
+								{files}
+								source={session ? { repo: session.cwd, rev: '' } : undefined}
+								saved={item.refs}
+								{onjump}
+							>
+								<StreamText
+									text={item.text}
+									streaming={running && item === lastItem}
+									html={item.html}
+									fresh={arrived(item)}
+								/>
+							</Refs>
 						</div>
 					{:else if item.type === 'approval'}
 						{@render approval(item)}

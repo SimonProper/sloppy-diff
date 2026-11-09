@@ -74,7 +74,7 @@ describe('fromTranscript', () => {
 		);
 		expect(items.map((i) => i.type)).toEqual(['user', 'thinking', 'tool', 'text']);
 		expect(items[2]).toMatchObject({ name: 'Read', title: 'a.ts', output: 'code', failed: false });
-		expect(items[3]).toEqual({ type: 'text', text: 'Fixed.' });
+		expect(items[3]).toEqual({ type: 'text', text: 'Fixed.', html: '<p>Fixed.</p>\n' });
 	});
 });
 

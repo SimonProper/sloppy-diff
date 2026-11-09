@@ -2,6 +2,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import { tick, untrack, type ComponentProps } from 'svelte';
 	import type { Live, Threads } from '$lib/ask/threads.svelte';
+	import type { DiffFile } from '$lib/diff/types';
 	import type { Anchor, Message, ShownSuggestion, Thread } from '$lib/ask/types';
 	import { errorText } from '$lib/errors';
 	import { createMarkdown } from '$lib/markdown';
@@ -9,6 +10,7 @@
 	import { extensionOf } from '$lib/ask/editor';
 	import AskField from './AskField.svelte';
 	import StreamText from './StreamText.svelte';
+	import Refs from './Refs.svelte';
 	import Trail from './Trail.svelte';
 	import Composer from '../chat/Composer.svelte';
 	import ChatHeader from '../chat/ChatHeader.svelte';
@@ -32,9 +34,11 @@
 		onback?: () => void;
 		expand?: ComponentProps<typeof ChatHeader>['expand'];
 		onclose?: () => void;
+		/** the diff, for the lines an answer points at */
+		files?: DiffFile[];
 	}
 
-	let { threads, thread, title, detail, onreveal, onjump, onback, expand, onclose }: Props =
+	let { threads, thread, title, detail, onreveal, onjump, onback, expand, onclose, files }: Props =
 		$props();
 
 	const markdown = createMarkdown();
@@ -283,117 +287,121 @@
 									</TurnMeta>
 								{:else}
 									<!-- the answer being written stays this element when its message comes in -->
-									<StreamText text={message.text} streaming={!!message.live} html={message.html}>
-										{#snippet after(settled: boolean)}
-											{#if settled}
-												{#if message.suggestions}
-													<ol class="mt-3 flex flex-col gap-2">
-														{#each message.suggestions as suggestion, n (n)}
-															{@const key = `${i}.${n}`}
-															<li
-																class="rounded-[calc(var(--radius)*1.25)] border border-line px-3 pt-2 pb-2.5"
-															>
-																<p class="flex items-center gap-2 text-[11px] text-faint">
-																	<span class="tabular-nums">#{n + 1}</span>
-																	{#if suggestion.kind === 'review' && onjump}
-																		<button
-																			type="button"
-																			class="-ml-1 flex min-w-0 items-center gap-2 rounded-md px-1 hover:bg-subtle hover:text-fg"
-																			title="Show {suggestion.path} in the diff"
-																			onclick={() =>
-																				onjump({
-																					path: suggestion.path,
-																					label: where(suggestion),
-																					code: '',
-																					...suggestion.span
-																				})}
-																		>
-																			<span class="min-w-0 truncate font-medium text-fg"
-																				>{suggestion.path}</span
-																			>
-																			<span class="shrink-0 tabular-nums">{where(suggestion)}</span>
-																		</button>
-																	{:else}
-																		{#if suggestion.kind === 'review'}
-																			<span
-																				class="min-w-0 truncate font-medium text-fg"
-																				title={suggestion.path}>{suggestion.path}</span
-																			>
-																		{/if}
-																		<span class="shrink-0 tabular-nums">{where(suggestion)}</span>
-																	{/if}
-																</p>
-																<div class="prose mt-1.5 text-[13px] leading-relaxed">
-																	{@html suggestion.html}
-																</div>
-																<!-- the actions after the suggestion, the review the safe one so it leads -->
-																<div
-																	class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-faint"
+									<Refs {files} source={threads.source} saved={message.refs} {onjump}>
+										<StreamText text={message.text} streaming={!!message.live} html={message.html}>
+											{#snippet after(settled: boolean)}
+												{#if settled}
+													{#if message.suggestions}
+														<ol class="mt-3 flex flex-col gap-2">
+															{#each message.suggestions as suggestion, n (n)}
+																{@const key = `${i}.${n}`}
+																<li
+																	class="rounded-[calc(var(--radius)*1.25)] border border-line px-3 pt-2 pb-2.5"
 																>
-																	<button
-																		type="button"
-																		class="hover:text-fg"
-																		onclick={() => copy(copyText(suggestion), key)}
-																		>{copied === key ? 'Copied' : 'Copy'}</button
-																	>
-																	<span class="flex-1"></span>
-																	{#if threads.review}
-																		{@const drafting = drafted[key]}
-																		<span class="flex h-6 items-center gap-3" aria-live="polite">
-																			{#if typeof drafting === 'string'}
-																				{#if drafting === 'sending'}
-																					Sending…
-																				{:else}
-																					<span class="flex items-center gap-1.5 text-muted">
-																						{#if drafting === 'added'}<span
-																								class="size-1.5 rounded-full bg-accent"
-																							></span>{/if}
-																						{drafting === 'posted' ? 'Posted' : 'In your review'}
-																					</span>
-																				{/if}
-																			{:else}
-																				{#if !threads.review.pending}
-																					<button
-																						type="button"
-																						class="hover:text-fg"
-																						title="Posts it on GitHub now"
-																						onclick={() => draft(suggestion, key, true)}
-																						>Comment</button
-																					>
-																				{/if}
-																				<Button
-																					size="sm"
-																					title="Adds it to your pending review, only you see it until you finish the review"
-																					onclick={() => draft(suggestion, key, false)}
-																					>{threads.review.pending
-																						? 'Add to review'
-																						: 'Start a review'}</Button
+																	<p class="flex items-center gap-2 text-[11px] text-faint">
+																		<span class="tabular-nums">#{n + 1}</span>
+																		{#if suggestion.kind === 'review' && onjump}
+																			<button
+																				type="button"
+																				class="-ml-1 flex min-w-0 items-center gap-2 rounded-md px-1 hover:bg-subtle hover:text-fg"
+																				title="Show {suggestion.path} in the diff"
+																				onclick={() =>
+																					onjump({
+																						path: suggestion.path,
+																						label: where(suggestion),
+																						code: '',
+																						...suggestion.span
+																					})}
+																			>
+																				<span class="min-w-0 truncate font-medium text-fg"
+																					>{suggestion.path}</span
+																				>
+																				<span class="shrink-0 tabular-nums"
+																					>{where(suggestion)}</span
+																				>
+																			</button>
+																		{:else}
+																			{#if suggestion.kind === 'review'}
+																				<span
+																					class="min-w-0 truncate font-medium text-fg"
+																					title={suggestion.path}>{suggestion.path}</span
 																				>
 																			{/if}
-																		</span>
+																			<span class="shrink-0 tabular-nums">{where(suggestion)}</span>
+																		{/if}
+																	</p>
+																	<div class="prose mt-1.5 text-[13px] leading-relaxed">
+																		{@html suggestion.html}
+																	</div>
+																	<!-- the actions after the suggestion, the review the safe one so it leads -->
+																	<div
+																		class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-faint"
+																	>
+																		<button
+																			type="button"
+																			class="hover:text-fg"
+																			onclick={() => copy(copyText(suggestion), key)}
+																			>{copied === key ? 'Copied' : 'Copy'}</button
+																		>
+																		<span class="flex-1"></span>
+																		{#if threads.review}
+																			{@const drafting = drafted[key]}
+																			<span class="flex h-6 items-center gap-3" aria-live="polite">
+																				{#if typeof drafting === 'string'}
+																					{#if drafting === 'sending'}
+																						Sending…
+																					{:else}
+																						<span class="flex items-center gap-1.5 text-muted">
+																							{#if drafting === 'added'}<span
+																									class="size-1.5 rounded-full bg-accent"
+																								></span>{/if}
+																							{drafting === 'posted' ? 'Posted' : 'In your review'}
+																						</span>
+																					{/if}
+																				{:else}
+																					{#if !threads.review.pending}
+																						<button
+																							type="button"
+																							class="hover:text-fg"
+																							title="Posts it on GitHub now"
+																							onclick={() => draft(suggestion, key, true)}
+																							>Comment</button
+																						>
+																					{/if}
+																					<Button
+																						size="sm"
+																						title="Adds it to your pending review, only you see it until you finish the review"
+																						onclick={() => draft(suggestion, key, false)}
+																						>{threads.review.pending
+																							? 'Add to review'
+																							: 'Start a review'}</Button
+																					>
+																				{/if}
+																			</span>
+																		{/if}
+																	</div>
+																	{#if typeof drafted[key] === 'object'}
+																		<p class="mt-1.5 text-[11px] text-del">{drafted[key].error}</p>
 																	{/if}
-																</div>
-																{#if typeof drafted[key] === 'object'}
-																	<p class="mt-1.5 text-[11px] text-del">{drafted[key].error}</p>
-																{/if}
-															</li>
-														{/each}
-													</ol>
+																</li>
+															{/each}
+														</ol>
+													{/if}
+													<TurnMeta parts={meta(message)} copy={message.text}>
+														{#if i === firstAnswer}{@render deleting()}{/if}
+													</TurnMeta>
+												{:else if message.live}
+													<!-- the meta line's place, what it's on until the answer is in -->
+													<Working
+														label="Working for {workedFor(now - message.live.startedAt)}"
+														{activity}
+													/>
+												{:else}
+													<p class="mt-2.5 h-4"></p>
 												{/if}
-												<TurnMeta parts={meta(message)} copy={message.text}>
-													{#if i === firstAnswer}{@render deleting()}{/if}
-												</TurnMeta>
-											{:else if message.live}
-												<!-- the meta line's place, what it's on until the answer is in -->
-												<Working
-													label="Working for {workedFor(now - message.live.startedAt)}"
-													{activity}
-												/>
-											{:else}
-												<p class="mt-2.5 h-4"></p>
-											{/if}
-										{/snippet}
-									</StreamText>
+											{/snippet}
+										</StreamText>
+									</Refs>
 								{/if}
 							</div>
 						{/if}
