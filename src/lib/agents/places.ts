@@ -40,7 +40,7 @@ const working = (s: SessionSummary) => s.status === 'running' || s.status === 's
 /** Who has to act next on a session, loudest first: you (an approval), it (working), you again. */
 const SIGNALS = [
 	{ is: (s) => s.waiting, class: 'bg-mod', title: 'Needs you' },
-	{ is: working, class: 'bg-accent animate-pulse', title: 'Working' },
+	{ is: working, class: 'bg-fg animate-pulse', title: 'Working' },
 	{
 		is: (s) => s.unread && !!s.failed,
 		class: 'bg-del',
