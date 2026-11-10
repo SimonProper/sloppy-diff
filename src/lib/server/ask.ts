@@ -1,6 +1,7 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { linesInDiff, REFS_PROMPT, saveRefs } from '$lib/ask/refs';
+import { checkImageName, imagePath, imageUrl, keepImage } from './images';
 import { providerLabel, type AgentProvider } from '$lib/agent';
 import {
 	branchScope,
@@ -57,6 +58,16 @@ const MAX_PR_CONVERSATION_CHARS = 10_000;
 
 const jobs = jobQueue<AskEvent>('ask');
 
+/** Images pasted into the repo's chats, one folder for all, a new chat having no thread yet */
+const askImages = (root: string) => join(repoDir(root), 'ask-images');
+
+/** An image pasted for a chat's next question: its name. */
+export const saveAskImage = (root: string, type: string, data: string) =>
+	keepImage(askImages(root), type, data);
+
+/** An image of the repo's chats, as a data URL. */
+export const readAskImage = (root: string, name: string) => imageUrl(askImages(root), name);
+
 const jobKey = (root: string, scope: Scope, thread: string) => `${root}\0${scope}\0${thread}`;
 
 export function getAskJob(root: string, scope: Scope, thread: string) {
@@ -97,6 +108,8 @@ export interface Question {
 	/** what Claude answers with from now on, as in a session: a model, and an effort level */
 	model?: string;
 	effort?: Effort;
+	/** pasted with it, by the names uploadImage gave them */
+	images?: string[];
 }
 
 /** what a blast radius thread asks, as it shows in the thread */
@@ -115,7 +128,8 @@ export async function ask(
 	const blast = question.blast === true && !question.thread;
 	if (blast && !question.span) throw new Error('Select lines to find the blast radius of');
 	let text = blast ? BLAST_QUESTION : question.text.trim();
-	if (!text && !question.retry) throw new Error('Ask a question first');
+	let images = blast ? [] : (question.images ?? []).map(checkImageName);
+	if (!text && !images.length && !question.retry) throw new Error('Ask a question first');
 
 	let thread: Thread | undefined;
 	let files: DiffFile[] | undefined;
@@ -138,6 +152,7 @@ export async function ask(
 			if (last?.role !== 'user') throw new Error('There is no question to ask again');
 			text = last.text;
 			context = last.context;
+			images = last.images ?? [];
 			thread = { ...thread, messages };
 		}
 	} else if (question.retry) {
@@ -173,6 +188,7 @@ export async function ask(
 		role: 'user',
 		text,
 		...(context && { context }),
+		...(images.length && { images }),
 		createdAt: new Date().toISOString()
 	};
 	const before = thread;
@@ -283,6 +299,7 @@ async function answer(
 				resume,
 				thinking,
 				dirs,
+				images: (thread.messages.at(-1)!.images ?? []).map((n) => imagePath(askImages(root), n)),
 				model: thread.model,
 				effort: thread.effort
 			});
@@ -426,6 +443,8 @@ async function attempt(
 		thinking: boolean;
 		/** more folders to read, besides the repo */
 		dirs: string[];
+		/** pasted with the question, by their paths */
+		images: string[];
 		/** picked in the chat, 'default' or none for what's set up */
 		model?: string;
 		effort?: Effort;
@@ -437,6 +456,7 @@ async function attempt(
 		root: options.root,
 		dirs: options.dirs,
 		input: options.prompt,
+		images: options.images,
 		// sessions are kept apart from the repo's own, so they don't crowd its /resume list
 		cwd: options.cwd,
 		system: SYSTEM,

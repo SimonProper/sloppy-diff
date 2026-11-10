@@ -1,6 +1,14 @@
 import { command, getRequestEvent, query } from '$app/server';
 import { error } from '@sveltejs/kit';
-import { ask, cancelAsk, getAskJob, sourceFor, type Question } from '$lib/server/ask';
+import {
+	ask,
+	cancelAsk,
+	getAskJob,
+	readAskImage,
+	saveAskImage,
+	sourceFor,
+	type Question
+} from '$lib/server/ask';
 import { watchJob } from '$lib/server/jobs';
 import { requestProvider } from '$lib/server/provider-request';
 import { badRequestOnError } from '$lib/server/requests';
@@ -74,3 +82,15 @@ export const codeTokens = query('unchecked', ({ lang, text }: { lang: string; te
 		return [];
 	}
 });
+
+/** Keeps an image pasted for a chat's next question, base64 `data` of `type`: its name. */
+export const uploadAskImage = command(
+	'unchecked',
+	({ repo, type, data }: { repo: string; type: string; data: string }) =>
+		badRequestOnError(async () => saveAskImage(await repoRoot(repo), String(type), String(data)))
+);
+
+/** An image of the repo's chats, as a data URL. */
+export const askImage = query('unchecked', ({ repo, name }: { repo: string; name: string }) =>
+	badRequestOnError(async () => readAskImage(await repoRoot(repo), String(name)))
+);

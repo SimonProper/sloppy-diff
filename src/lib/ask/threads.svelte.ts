@@ -9,7 +9,8 @@ import { refresh } from '$lib/pr/refresh';
 import type { Effort } from '$lib/agents/types';
 import { readJson, writeJson, writeText } from '$lib/storage';
 import { startAnswer, type Answer } from './answer';
-import { askClaude, followAnswer, removeThread, stopAnswer } from './ask.remote';
+import { askClaude, followAnswer, removeThread, stopAnswer, uploadAskImage } from './ask.remote';
+import { shrink, type Pasted } from '$lib/agents/images';
 import { spanLabel } from './span';
 import {
 	linesOf,
@@ -129,6 +130,10 @@ export class Threads {
 	replies = $state<Record<string, string>>({});
 	/** lines added to a chat from the diff, by thread, sent with its next question. '' the new chat's */
 	attached = $state<Record<string, Added[]>>({});
+	/** images pasted into a chat, by thread, uploaded already, sent with its next question */
+	images = $state<Record<string, Pasted[]>>({});
+	/** images pasted into a chat and on their way up, by thread */
+	uploading = $state<Record<string, number>>({});
 	/** threads whose answer was running when the page loaded, and has gone since */
 	lost = $state<Record<string, boolean>>({});
 
@@ -452,6 +457,7 @@ export class Threads {
 			pr,
 			branch,
 			text,
+			images: options.retry ? [] : (this.images[thread ?? ''] ?? []).map((i) => i.name),
 			...(thread ? this.tuned[thread] : { model: this.model, effort: this.effort }),
 			...(thread
 				? {
@@ -475,13 +481,35 @@ export class Threads {
 			delete this.replies[thread];
 			delete this.tuned[thread];
 			// a retry asks the last question again, the lines added since wait for the next one
-			if (!options.retry) delete this.attached[thread];
+			if (!options.retry) {
+				delete this.attached[thread];
+				delete this.images[thread];
+			}
 		} else {
 			this.newChat = '';
 			delete this.attached[''];
+			delete this.images[''];
 		}
 		this.follow(saved.id, scope);
 		return saved.id;
+	}
+
+	/** Uploads images pasted into a chat, '' the new one, for its next question. */
+	async addImages(thread: string, files: File[]) {
+		const { repo } = this.#config();
+		this.uploading[thread] = (this.uploading[thread] ?? 0) + files.length;
+		let failed: unknown;
+		for (const file of files) {
+			try {
+				const { type, data, url } = await shrink(file);
+				const name = await uploadAskImage({ repo, type, data });
+				this.images[thread] = [...(this.images[thread] ?? []), { name, url }];
+			} catch (e) {
+				failed = e;
+			}
+			this.uploading[thread]--;
+		}
+		if (failed) throw failed;
 	}
 
 	/** Asks a thread's last question again, after it failed, stopped or got lost. */

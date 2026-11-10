@@ -11,7 +11,9 @@ import {
 	followTask,
 	fresh,
 	fromTranscript,
+	readImage,
 	removeWorktree,
+	saveImage,
 	stitch,
 	wrapperArgs
 } from './agents';
@@ -408,5 +410,14 @@ describe('pushing a worktree', () => {
 		git(repo, 'worktree', 'add', '-q', tree, 'main');
 		await removeWorktree(repo, tree, false);
 		expect(git(repo, 'branch', '--list', 'main')).not.toBe('');
+	});
+});
+
+describe('pasted images', () => {
+	it('takes only what Claude reads, up to its size, and reads back only names it gave', async () => {
+		await expect(saveImage('/r', 'a', 'image/svg+xml', '')).rejects.toThrow('PNG, JPEG');
+		const big = Buffer.alloc(5 * 1024 * 1024 + 1).toString('base64');
+		await expect(saveImage('/r', 'a', 'image/png', big)).rejects.toThrow('over 5 MB');
+		await expect(readImage('/r', 'a', '../../etc/passwd')).rejects.toThrow('Not an image');
 	});
 });

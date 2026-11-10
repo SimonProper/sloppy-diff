@@ -56,8 +56,11 @@ export const cyclesMode = (event: KeyboardEvent) =>
 
 /** One thing in a session, in the order it happened. */
 export type Item =
-	/** `queued`: sent while it worked, not taken up by Claude Code yet, sent again if it stops first */
-	| { type: 'user'; id: string; text: string; at: string; queued?: true }
+	/**
+	 * `queued`: sent while it worked, not taken up by Claude Code yet, sent again if it stops
+	 * first. `images`: pasted with it, by their names among the session's images
+	 */
+	| { type: 'user'; id: string; text: string; images?: string[]; at: string; queued?: true }
 	| { type: 'thinking'; text: string }
 	/**
 	 * `html`: rendered on the server once it's all in, its code highlighted. `refs`: the lines

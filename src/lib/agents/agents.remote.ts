@@ -19,6 +19,8 @@ import {
 	markSeen,
 	removeWorktree,
 	openClaudeSession,
+	readImage,
+	saveImage,
 	saveSettings,
 	send,
 	setMode,
@@ -297,14 +299,39 @@ export const followSubagent = query.live(
 	}
 );
 
-/** Sends, unless another Claude Code may have the session open and it isn't `force`d. */
+/**
+ * Sends, with images uploaded for it by their names, unless another Claude Code may have the
+ * session open and it isn't `force`d.
+ */
 export const sendMessage = command(
 	'unchecked',
-	({ repo, id, text, force }: Ref & { text: string; force?: boolean }) =>
+	({
+		repo,
+		id,
+		text,
+		force,
+		images = []
+	}: Ref & { text: string; force?: boolean; images?: string[] }) =>
 		badRequestOnError(async () => {
-			if (!text.trim()) throw new Error('Say something first');
-			return send(await mainCheckout(repo), checkSessionId(id), text, force === true);
+			if (!text.trim() && !images.length) throw new Error('Say something first');
+			return send(await mainCheckout(repo), checkSessionId(id), text, force === true, images);
 		})
+);
+
+/** Keeps an image pasted for a session's next message, base64 `data` of `type`: its name. */
+export const uploadImage = command(
+	'unchecked',
+	({ repo, id, type, data }: Ref & { type: string; data: string }) =>
+		badRequestOnError(async () =>
+			saveImage(await mainCheckout(repo), checkSessionId(id), String(type), String(data))
+		)
+);
+
+/** An image of a session's, as a data URL. */
+export const sessionImage = query('unchecked', ({ repo, id, name }: Ref & { name: string }) =>
+	badRequestOnError(async () =>
+		readImage(await mainCheckout(repo), checkSessionId(id), String(name))
+	)
 );
 
 /** Sends in a copy of the session, the fork's id. */

@@ -457,3 +457,31 @@ describe('Claude adapter', () => {
 		await run.exited;
 	});
 });
+
+describe('pasted images', () => {
+	test('go to Claude as image blocks ahead of the text, and to Codex by path', async () => {
+		const image = join(directory, 'pasted.png');
+		writeFileSync(image, 'png bytes');
+		const claude = await runAgent({ ...options(), provider: 'claude', images: [image] });
+		await collect(claude.events);
+		await claude.exited;
+		const sent = record();
+		expect(sent.args).toEqual(expect.arrayContaining(['--input-format', 'stream-json']));
+		expect(JSON.parse(sent.input).message.content).toEqual([
+			{
+				type: 'image',
+				source: {
+					type: 'base64',
+					media_type: 'image/png',
+					data: Buffer.from('png bytes').toString('base64')
+				}
+			},
+			{ type: 'text', text: 'Explain the change.' }
+		]);
+
+		const codex = await runAgent({ ...options(), images: [image] });
+		await collect(codex.events);
+		await codex.exited;
+		expect(record().args).toEqual(expect.arrayContaining(['--image', image]));
+	});
+});

@@ -11,6 +11,8 @@
 	import AskField from './AskField.svelte';
 	import StreamText from './StreamText.svelte';
 	import Refs from './Refs.svelte';
+	import PastedImages from '../chat/PastedImages.svelte';
+	import { askImage } from '$lib/ask/ask.remote';
 	import Trail from './Trail.svelte';
 	import Composer from '../chat/Composer.svelte';
 	import ChatHeader from '../chat/ChatHeader.svelte';
@@ -77,6 +79,15 @@
 			failure = errorText(e);
 		} finally {
 			sending = false;
+		}
+	}
+
+	async function paste(id: string, files: File[]) {
+		failure = '';
+		try {
+			await threads.addImages(id, files);
+		} catch (e) {
+			failure = errorText(e);
 		}
 	}
 
@@ -259,6 +270,9 @@
 							<UserMessage
 								html={message.text ? markdown.render(message.text) : undefined}
 								context={message.context}
+								images={(message.images ?? []).flatMap(
+									(name) => askImage({ repo: threads.source.repo, name }).current ?? []
+								)}
 								{onjump}
 								first={i === 0}
 							/>
@@ -445,9 +459,20 @@
 			placeholder="Follow up"
 			hints={['', '⌘↵ to send']}
 			language={extensionOf(thread.anchor.path)}
-			busy={sending || !!live}
+			busy={sending || !!live || !!threads.uploading[thread.id]}
 			onsend={(text) => send(text)}
 			onstop={live ? () => threads.cancel(thread.id) : undefined}
-		/>
+			onimages={(files) => paste(thread.id, files)}
+			attached={!!threads.images[thread.id]?.length}
+		>
+			{#snippet attachments()}
+				<PastedImages
+					images={threads.images[thread.id] ?? []}
+					uploading={threads.uploading[thread.id]}
+					onremove={(image) =>
+						(threads.images[thread.id] = threads.images[thread.id].filter((i) => i !== image))}
+				/>
+			{/snippet}
+		</AskField>
 	</Composer>
 </section>

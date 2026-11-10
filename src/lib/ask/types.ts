@@ -47,6 +47,8 @@ export interface Message {
 	text: string;
 	/** user: lines added to the conversation from the diff, asked about with this question */
 	context?: Anchor[];
+	/** user: images pasted with it, by their names among the repo's chat images */
+	images?: string[];
 	createdAt: string;
 	/** rendered answer, filled in when the thread is loaded */
 	html?: string;

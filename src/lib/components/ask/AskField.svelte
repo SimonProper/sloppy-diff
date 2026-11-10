@@ -30,6 +30,12 @@
 		trailing?: Snippet;
 		/** The agent is answering: send becomes stop */
 		onstop?: () => void;
+		/** images pasted or dropped, the field takes none without it */
+		onimages?: (files: File[]) => void;
+		/** over the text: what's attached to it, e.g. images */
+		attachments?: Snippet;
+		/** something's attached, it can be sent without text */
+		attached?: boolean;
 	}
 
 	let {
@@ -47,10 +53,13 @@
 		autofocus = false,
 		bare = false,
 		trailing,
-		onstop
+		onstop,
+		onimages,
+		attachments,
+		attached = false
 	}: Props = $props();
 
-	const typed = $derived(value.trim().length > 0);
+	const typed = $derived(value.trim().length > 0 || attached);
 </script>
 
 <!-- the text on top, and under it a row inside the box: what it's about and the hint on
@@ -61,6 +70,7 @@
 		bare ? 'border border-transparent' : 'framed border'
 	]}
 >
+	{@render attachments?.()}
 	<!-- one line until the text wraps, growing to half the window, then scrolling -->
 	<Editor
 		bind:value
@@ -68,6 +78,7 @@
 		{language}
 		{people}
 		{autofocus}
+		{onimages}
 		{onescape}
 		{ontab}
 		onsend={() => typed && !busy && onsend(value.trim())}

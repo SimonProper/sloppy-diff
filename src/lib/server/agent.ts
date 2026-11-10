@@ -7,6 +7,7 @@ import { env } from '$env/dynamic/private';
 import type { AgentProvider } from '$lib/agent';
 import { describeTool, runClaude, type ClaudeMessage } from './claude';
 import { log } from './log';
+import { imageBlock } from './images';
 
 type ContentBlock = { type: 'thinking' | 'text' | 'tool'; text: string };
 
@@ -41,6 +42,8 @@ interface AgentOptions {
 	root: string;
 	dirs?: string[];
 	input: string;
+	/** images to read with the input, by their paths */
+	images?: string[];
 	system?: string;
 	model?: string;
 	/** Claude's effort level, its default without */
@@ -93,7 +96,7 @@ async function* logEvents(scope: string, events: AsyncIterable<AgentEvent>) {
 	}
 }
 
-function runClaudeAgent(options: AgentOptions): AgentRun {
+async function runClaudeAgent(options: AgentOptions): Promise<AgentRun> {
 	const tools = 'Read,Grep,Glob';
 	const args = [
 		'-p',
@@ -121,9 +124,19 @@ function runClaudeAgent(options: AgentOptions): AgentRun {
 	if (options.effort) args.push('--effort', options.effort);
 	if (options.resume) args.push('--resume', options.resume);
 	if (options.schema) args.push('--json-schema', JSON.stringify(options.schema));
+	// images go in as a message of blocks, the text read as one alone can't carry them
+	let input = options.input;
+	if (options.images?.length) {
+		args.push('--input-format', 'stream-json');
+		const content = [
+			...(await Promise.all(options.images.map(imageBlock))),
+			{ type: 'text', text: options.input }
+		];
+		input = JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n';
+	}
 	const run = runClaude({
 		args,
-		input: options.input,
+		input,
 		cwd: options.cwd,
 		env: { CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD: '1' },
 		onSpawnError: options.onSpawnError
@@ -241,6 +254,7 @@ async function runCodex(options: AgentOptions): Promise<AgentRun> {
 			await writeFile(schemaPath, JSON.stringify(options.schema), { flag: 'wx' });
 			args.push('--output-schema', schemaPath);
 		}
+		for (const image of options.images ?? []) args.push('--image', image);
 		if (options.resume) args.push(options.resume);
 		args.push('-');
 		checkCancelled(options.signal);

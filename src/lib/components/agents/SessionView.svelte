@@ -22,6 +22,8 @@
 		seeSession,
 		forkAndSendMessage,
 		sendMessage,
+		sessionImage,
+		uploadImage,
 		stopAgent,
 		stopTurn
 	} from '$lib/agents/agents.remote';
@@ -34,6 +36,8 @@
 	import { errorText } from '$lib/errors';
 	import { createMarkdown } from '$lib/markdown';
 	import { splitPicked } from '$lib/ask/span';
+	import { shrink, type Pasted } from '$lib/agents/images';
+	import PastedImages from '$lib/components/chat/PastedImages.svelte';
 	import type { Anchor } from '$lib/ask/types';
 	import type { DiffFile } from '$lib/diff/types';
 	import { readJson } from '$lib/storage';
@@ -153,25 +157,56 @@
 	let busy = $state<number | null>(null);
 
 	/** a message sent, shown at once rather than when the server has it, t3code's way */
-	let outgoing = $state<string | null>(null);
+	let outgoing = $state<{ text: string; images: string[] } | null>(null);
+
+	/** images pasted for the next message, uploaded already, drawn from here till it's sent */
+	let images = $state<Pasted[]>([]);
+	/** pasted and on their way up */
+	let uploading = $state(0);
+
+	async function addImages(files: File[]) {
+		uploading += files.length;
+		for (const file of files) {
+			await act(async () => {
+				const { type, data, url } = await shrink(file);
+				const name = await uploadImage({ repo, id, type, data });
+				images = [...images, { name, url }];
+			});
+			uploading--;
+		}
+	}
 
 	async function send(text: string, force = false) {
 		sending = true;
+		const attached = images;
 		// a new turn's message shows straight away, one queued mid-turn goes above the field
 		if (!running) {
-			outgoing = text;
+			outgoing = { text, images: attached.map((i) => i.url) };
 			sentAt = now = Date.now();
 		}
 		draft = '';
+		images = [];
 		await act(async () => {
-			const sent = await sendMessage({ repo, id, text, force });
+			const sent = await sendMessage({
+				repo,
+				id,
+				text,
+				force,
+				images: attached.map((i) => i.name)
+			});
 			busy = sent.busy ?? null;
-			if (busy !== null) draft = text;
 		});
-		if (failure) draft = text;
-		if (failure || busy !== null) outgoing = null;
+		if (failure || busy !== null) {
+			draft = text;
+			images = attached;
+			outgoing = null;
+		}
 		sending = false;
 	}
+
+	/** a sent message's images, as they're read back from the server */
+	const urlsOf = (names: string[] = []) =>
+		names.flatMap((name) => sessionImage({ repo, id, name }).current ?? []);
 	// the server's copy of it is in once the turn is under way
 	$effect(() => {
 		if (outgoing !== null && running) outgoing = null;
@@ -316,11 +351,12 @@
 {/snippet}
 
 <!-- a message sent, the lines it was sent with from the diff as the chats show them -->
-{#snippet sent(text: string, first: boolean)}
+{#snippet sent(text: string, first: boolean, images: string[])}
 	{@const message = splitPicked(text)}
 	<UserMessage
 		html={message.text ? markdown.render(message.text) : undefined}
 		context={message.picked}
+		{images}
 		{onjump}
 		{first}
 	/>
@@ -510,7 +546,7 @@
 		>
 			{#each turns as turn, t (turn.user?.id ?? t)}
 				{#if turn.user}
-					{@render sent(turn.user.text, t === 0)}
+					{@render sent(turn.user.text, t === 0, urlsOf(turn.user.images))}
 				{/if}
 				{#each turn.shown as item, i (i)}
 					{#if item.type === 'steps'}
@@ -547,7 +583,7 @@
 				{/each}
 			{/each}
 			{#if outgoing !== null && !running}
-				{@render sent(outgoing, !turns.length)}
+				{@render sent(outgoing.text, !turns.length, outgoing.images)}
 			{/if}
 			{#if working}
 				<!-- one row from the send to the turn's end, what it's on changing in place -->
@@ -608,7 +644,14 @@
 						class="ml-auto flex max-w-[85%] items-start gap-2 rounded-[calc(var(--radius)*1.25)] border border-dashed border-line px-3 py-1.5 text-[12.5px] text-muted"
 					>
 						<span class="shrink-0 text-[11px] font-medium">Queued</span>
-						<span class="min-w-0 truncate">{item.text}</span>
+						<span class="min-w-0 truncate"
+							>{item.text}{#if item.images?.length}
+								<span class="text-faint"
+									>{item.text ? ' · ' : ''}{item.images.length === 1
+										? 'an image'
+										: `${item.images.length} images`}</span
+								>{/if}</span
+						>
 					</li>
 				{/each}
 			</ul>
@@ -645,10 +688,20 @@
 				placeholder={running ? 'Queue a message for the agent' : 'Reply'}
 				hints={['', running ? '⌘↵ to queue' : '⌘↵ to send']}
 				action="Send"
-				busy={sending}
+				busy={sending || uploading > 0}
 				onsend={(text) => send(attach(text))}
-				onstop={running && !draft.trim() ? stop : undefined}
-			/>
+				onstop={running && !draft.trim() && !images.length ? stop : undefined}
+				onimages={addImages}
+				attached={images.length > 0}
+			>
+				{#snippet attachments()}
+					<PastedImages
+						{images}
+						{uploading}
+						onremove={(image) => (images = images.filter((i) => i !== image))}
+					/>
+				{/snippet}
+			</AskField>
 			{#snippet below()}
 				<!-- how the agent works, under the field it is told what to do in -->
 				{#if session}

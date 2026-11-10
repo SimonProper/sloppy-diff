@@ -8,6 +8,7 @@
 	import { getMentions, insertMention, mentionAt, mentionsFor } from '$lib/ask/mentions';
 	import { modeOf, setVim, vimEscape } from '$lib/ask/vim';
 	import { vimKeys } from '$lib/vim.svelte';
+	import { imagesIn } from '$lib/agents/images';
 
 	interface Props {
 		/** markdown, what's sent */
@@ -24,6 +25,8 @@
 		/** `@` offers the pull request's people as well as the diff's files: a comment on it */
 		people?: boolean;
 		autofocus?: boolean;
+		/** images pasted or dropped, the field takes none without it */
+		onimages?: (files: File[]) => void;
 		class?: string;
 	}
 
@@ -36,6 +39,7 @@
 		onescape,
 		people = false,
 		autofocus = false,
+		onimages,
 		class: className = ''
 	}: Props = $props();
 
@@ -103,6 +107,13 @@
 		return true;
 	}
 
+	function takeImages(data: DataTransfer | null) {
+		const images = imagesIn(data);
+		if (!onimages || !images.length) return false;
+		onimages(images);
+		return true;
+	}
+
 	$effect(() => {
 		view?.setProps({ attributes: { 'data-placeholder': placeholder, 'aria-label': placeholder } });
 	});
@@ -154,6 +165,9 @@
 					onescape();
 					return true;
 				},
+				// images go beside the text, ahead of the text's own paste
+				handlePaste: (_editor, event) => takeImages(event.clipboardData),
+				handleDrop: (_editor, event) => takeImages(event.dataTransfer),
 				dispatchTransaction(tr) {
 					editor.updateState(editor.state.apply(tr));
 					if (tr.docChanged) value = written = serialize(editor.state.doc);

@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { watch, type FSWatcher } from 'node:fs';
+import { readFileSync, watch, type FSWatcher } from 'node:fs';
 import { access, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join, relative, resolve, sep } from 'node:path';
@@ -42,6 +42,7 @@ import { git } from './git';
 import { repoDir } from './guides';
 import { log } from './log';
 import { markdown } from './markdown';
+import { checkImageName, imagePath, imageUrl, keepImage, typeOfImage } from './images';
 import { baseRef, fetchNow, run } from './sync';
 import { notify } from './watch';
 
@@ -274,6 +275,16 @@ const sessions = (store.__agentSessions ??= new Map<string, Live>());
 
 const sessionsDir = (repo: string) => join(repoDir(repo), 'agent-sessions');
 const sessionPath = (repo: string, id: string) => join(sessionsDir(repo), `${id}.json`);
+
+/** Images pasted into a session's messages, a folder a session, apart from the sessions' own */
+const imagesDir = (repo: string, id: string) => join(repoDir(repo), 'agent-images', id);
+/** An image pasted for a session's next message, kept beside its others: its name. */
+export const saveImage = (repo: string, id: string, type: string, data: string) =>
+	keepImage(imagesDir(repo, id), type, data);
+
+/** An image of a session's, as a data URL. */
+export const readImage = (repo: string, id: string, name: string) =>
+	imageUrl(imagesDir(repo, id), name);
 
 export function checkSessionId(id: string): string {
 	if (!/^[a-f0-9-]{36}$/.test(id)) throw new Error('Not a session id');
@@ -687,8 +698,10 @@ export async function send(
 	repo: string,
 	id: string,
 	text: string,
-	force = false
+	force = false,
+	images: string[] = []
 ): Promise<{ busy?: number }> {
+	images.forEach(checkImageName);
 	const entry = await live(repo, id);
 	const { session } = entry;
 	await catchUp(entry);
@@ -700,6 +713,7 @@ export async function send(
 		type: 'user',
 		id: randomUUID(),
 		text,
+		...(images.length && { images }),
 		at: new Date().toISOString(),
 		// mid-turn it waits for the turn to end, shown as queued until Claude Code takes it up
 		...(entry.query && session.status === 'running' && { queued: true as const })
@@ -721,10 +735,26 @@ function deliver(entry: Live, item: Extract<Item, { type: 'user' }>) {
 	entry.inbox!.push({
 		type: 'user',
 		uuid: item.id,
-		message: { role: 'user', content: item.text },
+		message: { role: 'user', content: contentOf(entry.session, item) },
 		parent_tool_use_id: null,
 		origin: { kind: 'human' }
 	} as SDKUserMessage);
+}
+
+/** What Claude Code's sent of a message: its images ahead of its text, or the text alone. */
+function contentOf(session: Session, item: Extract<Item, { type: 'user' }>) {
+	if (!item.images?.length) return item.text;
+	return [
+		...item.images.map((name) => ({
+			type: 'image' as const,
+			source: {
+				type: 'base64' as const,
+				media_type: typeOfImage(name) as 'image/png',
+				data: readFileSync(imagePath(imagesDir(session.repo, session.id), name)).toString('base64')
+			}
+		})),
+		...(item.text ? [{ type: 'text' as const, text: item.text }] : [])
+	];
 }
 
 /** Messages Claude Code took up: no longer queued, in the chat where their turn starts. */

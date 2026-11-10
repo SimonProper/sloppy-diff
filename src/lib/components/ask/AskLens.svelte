@@ -17,6 +17,7 @@
 	import Conversation from './Conversation.svelte';
 	import AddedLines from './AddedLines.svelte';
 	import HunkExcerpt from './HunkExcerpt.svelte';
+	import PastedImages from '../chat/PastedImages.svelte';
 	import QuestionList from './QuestionList.svelte';
 
 	interface Props {
@@ -181,14 +182,34 @@
 						bind:value={threads.newChat}
 						placeholder={adding.length ? 'Ask about these' : 'Ask about the whole change'}
 						hints={['', '⌘↵ to ask']}
-						busy={starting}
+						busy={starting || !!threads.uploading['']}
 						autofocus
 						language={extensionOf(adding[0]?.path)}
-						trailing={adding[0]?.hunk !== undefined && !threads.newChat.trim()
+						trailing={adding[0]?.hunk !== undefined &&
+						!threads.newChat.trim() &&
+						!threads.images['']?.length
 							? blastRadius
 							: undefined}
 						onsend={(text) => startChat(text)}
-					/>
+						onimages={async (files) => {
+							failure = '';
+							try {
+								await threads.addImages('', files);
+							} catch (e) {
+								failure = errorText(e);
+							}
+						}}
+						attached={!!threads.images['']?.length}
+					>
+						{#snippet attachments()}
+							<PastedImages
+								images={threads.images[''] ?? []}
+								uploading={threads.uploading['']}
+								onremove={(image) =>
+									(threads.images[''] = threads.images[''].filter((i) => i !== image))}
+							/>
+						{/snippet}
+					</AskField>
 					{#snippet below()}
 						<!-- what the new chat asks with: Claude's model and effort, as a session's -->
 						{#if provider.current}
