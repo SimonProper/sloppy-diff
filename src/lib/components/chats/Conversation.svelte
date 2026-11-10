@@ -277,6 +277,9 @@
 									)}
 									{onjump}
 									first={i === 0}
+									at={threads.asked?.thread === thread.id && threads.asked.message === i
+										? threads.asked.at
+										: undefined}
 								/>
 							</Refs>
 						{:else}

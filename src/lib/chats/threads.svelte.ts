@@ -155,6 +155,8 @@ export class Threads {
 	open = $state<string | null>(null);
 	/** a new chat about the whole change, being typed under the list */
 	newChat = $state('');
+	/** the question asked last from here and when it came back, to fade it in from then */
+	asked = $state<{ thread: string; message: number; at: number } | null>(null);
 	/** the lens over the whole page, instead of docked beside the diff */
 	expanded = $state(false);
 	/** a chat asked about another diff, to open once the page has loaded that diff */
@@ -474,6 +476,12 @@ export class Threads {
 					: {})
 		});
 
+		if (!options.retry)
+			this.asked = {
+				thread: saved.id,
+				message: saved.messages.findLastIndex((m) => m.role === 'user'),
+				at: Date.now()
+			};
 		this.#upsert(saved);
 		delete this.lost[saved.id];
 		if (thread) {

@@ -27,7 +27,7 @@
 		stopAgent,
 		stopTurn
 	} from '$lib/agents/agents.remote';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { buttonClass } from '$lib/components/Button.svelte';
 	import { drafts } from '$lib/agents/drafts.svelte';
@@ -184,6 +184,9 @@
 			outgoing = { text, images: attached.map((i) => i.url) };
 			sentAt = now = Date.now();
 		}
+		// what you send is followed down to, wherever you'd scrolled
+		following = true;
+		tick().then(toEnd);
 		draft = '';
 		images = [];
 		await act(async () => {
@@ -319,6 +322,14 @@
 		docked && scroller
 			? scroller.clientHeight + scroller.scrollTop >= scroller.scrollHeight - 24
 			: innerHeight + scrollY >= document.documentElement.scrollHeight - 24;
+	/** where it was scrolled to last, to tell the reader scrolling up from the end being followed */
+	let lastTop = 0;
+	// only a scroll up leaves the end: the view's own scrolls lag what's growing under them
+	const onscroll = () => {
+		const top = docked && scroller ? scroller.scrollTop : scrollY;
+		following = atEnd() || (following && top >= lastTop);
+		lastTop = top;
+	};
 	const toEnd = () =>
 		docked && scroller
 			? scroller.scrollTo({ top: scroller.scrollHeight })
@@ -333,7 +344,7 @@
 
 <svelte:window
 	onkeydown={docked ? undefined : onkeydown}
-	onscroll={docked ? undefined : () => (following = atEnd())}
+	onscroll={docked ? undefined : onscroll}
 />
 
 {#snippet diffLines(text: string)}
@@ -351,7 +362,7 @@
 {/snippet}
 
 <!-- a message sent, the lines it was sent with from the diff as the chats show them -->
-{#snippet sent(text: string, first: boolean, images: string[])}
+{#snippet sent(text: string, first: boolean, images: string[], at: number)}
 	{@const message = splitPicked(text)}
 	<Refs {files} source={session ? { repo: session.cwd, rev: '' } : undefined} {onjump}>
 		<UserMessage
@@ -360,6 +371,7 @@
 			{images}
 			{onjump}
 			{first}
+			{at}
 		/>
 	</Refs>
 {/snippet}
@@ -529,7 +541,7 @@
 	<div
 		class={['flex-1', docked && 'min-h-0 overflow-y-auto']}
 		bind:this={scroller}
-		onscroll={docked ? () => (following = atEnd()) : undefined}
+		onscroll={docked ? onscroll : undefined}
 	>
 		<div
 			class={[
@@ -548,7 +560,13 @@
 		>
 			{#each turns as turn, t (turn.user?.id ?? t)}
 				{#if turn.user}
-					{@render sent(turn.user.text, t === 0, urlsOf(turn.user.images))}
+					{@render sent(
+						turn.user.text,
+						t === 0,
+						urlsOf(turn.user.images),
+						// the send's own time for the one sent here, so the fade carries on unbroken
+						t === turns.length - 1 && sentAt ? sentAt : Date.parse(turn.user.at)
+					)}
 				{/if}
 				{#each turn.shown as item, i (i)}
 					{#if item.type === 'steps'}
@@ -585,7 +603,7 @@
 				{/each}
 			{/each}
 			{#if outgoing !== null && !running}
-				{@render sent(outgoing.text, !turns.length, outgoing.images)}
+				{@render sent(outgoing.text, !turns.length, outgoing.images, sentAt)}
 			{/if}
 			{#if working}
 				<!-- one row from the send to the turn's end, what it's on changing in place -->
