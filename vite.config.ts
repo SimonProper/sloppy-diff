@@ -42,6 +42,8 @@ export default defineConfig({
 		// tsconfig.json changing would reload the page
 		watch: { ignored: ['**/.guides/**'] }
 	},
+	// svelte's client runtime under vitest, so $derived caches and $effect runs as in the app
+	resolve: process.env.VITEST ? { conditions: ['browser'] } : {},
 	test: {
 		include: ['src/**/*.test.ts'],
 		environment: 'node',

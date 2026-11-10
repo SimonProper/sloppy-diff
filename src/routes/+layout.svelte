@@ -6,8 +6,12 @@
 	import 'virtual:themes.css';
 	import.meta.glob('$lib/themes/*.custom.css', { eager: true });
 	import favicon from '$lib/assets/favicon.svg';
+	import { onMount } from 'svelte';
+	import { mountKeybindingDispatcher } from '$lib/actions/actions.svelte';
 
 	let { children } = $props();
+
+	onMount(mountKeybindingDispatcher);
 </script>
 
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>
