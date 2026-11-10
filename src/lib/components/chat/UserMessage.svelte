@@ -53,13 +53,16 @@
 </div>
 
 <style>
+	/* the space opens ahead of the message, so what's under it is out of the way by the time
+	   it shows: nothing clipped, nothing showing through */
 	.enter {
-		animation: open 320ms cubic-bezier(0.23, 1, 0.32, 1) both;
+		animation: open 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
 	}
 	.enter > div {
+		transform-origin: bottom center;
 		animation:
 			enter 320ms cubic-bezier(0.23, 1, 0.32, 1) both,
-			clip 320ms;
+			fade 320ms ease both;
 		animation-delay: inherit;
 	}
 	@keyframes open {
@@ -73,15 +76,12 @@
 	}
 	@keyframes enter {
 		from {
-			opacity: 0;
-			transform: translateY(6px);
+			transform: translateY(6px) scale(0.98);
 		}
 	}
-	/* only while it opens, so focus rings aren't cut off after */
-	@keyframes clip {
-		from,
-		to {
-			overflow: hidden;
+	@keyframes fade {
+		from {
+			opacity: 0;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
