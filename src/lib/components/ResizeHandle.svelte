@@ -145,7 +145,7 @@
 		class={[
 			'pointer-events-none absolute transition-colors',
 			vertical ? 'inset-y-0 -left-px w-[3px]' : 'inset-x-0 -top-px h-[3px]',
-			dragging ? 'bg-accent' : 'group-hover:bg-accent/50 group-focus-visible:bg-accent'
+			dragging ? 'bg-fg' : 'group-hover:bg-fg/50 group-focus-visible:bg-fg'
 		]}
 	></span>
 </div>

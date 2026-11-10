@@ -110,7 +110,7 @@
 					{displayPath(found.file)}
 				</div>
 				<div
-					class="flex h-7 items-center bg-subtle pl-[7.25rem] font-mono text-[11.5px] whitespace-pre text-accent/80"
+					class="flex h-7 items-center bg-subtle pl-[7.25rem] font-mono text-[11.5px] whitespace-pre text-fg/80"
 				>
 					@@ -{found.hunk.oldStart},{found.hunk.oldLines} +{found.hunk.newStart},{found.hunk
 						.newLines} @@

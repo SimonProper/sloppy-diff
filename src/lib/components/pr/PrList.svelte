@@ -133,7 +133,7 @@
 		>
 			Couldn't list pull requests. They need
 			<a
-				class="text-accent hover:underline"
+				class="text-fg hover:underline"
 				href="https://cli.github.com"
 				target="_blank"
 				rel="noopener noreferrer">gh</a

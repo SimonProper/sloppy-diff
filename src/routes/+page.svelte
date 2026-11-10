@@ -664,7 +664,7 @@
 							>
 								<span class="shrink-0 text-faint">from</span>
 								<span class="truncate font-mono text-fg">{branchSel.base}</span>
-								<span class="shrink-0 font-mono text-accent">{branchSel.mergeBase.slice(0, 7)}</span
+								<span class="shrink-0 font-mono text-fg">{branchSel.mergeBase.slice(0, 7)}</span
 								>
 								{#if branchSel.merged}
 									<span
@@ -894,8 +894,7 @@
 						})}"
 						title="{speaking.title}: {st.title}"
 					>
-						<span class={['size-1.5 rounded-full', st.glyph === 'check' ? 'bg-accent' : st.class]}
-						></span>
+						<span class={['size-1.5 rounded-full', st.class]}></span>
 						<span class="max-w-48 truncate">{speaking.title}</span>
 					</a>
 				{/if}
@@ -910,7 +909,7 @@
 				{/if}
 				<button
 					type="button"
-					class="flex h-8 items-center gap-1.5 rounded-full border border-faint bg-accent/8 px-3.5 text-[12px] font-medium text-accent shadow-raised hover:bg-accent/14 active:shadow-pressed"
+					class="flex h-8 items-center gap-1.5 rounded-full border border-faint bg-fg/8 px-3.5 text-[12px] font-medium text-fg shadow-raised hover:bg-fg/14 active:shadow-pressed"
 					title={guideJob.running
 						? 'Writing a guide, open to follow or cancel it'
 						: guideJob.failure || 'Generate or open review guides'}
@@ -918,7 +917,7 @@
 				>
 					{#if guideJob.running}
 						<span
-							class="size-3.5 animate-spin rounded-full border-[1.5px] border-accent border-t-transparent"
+							class="size-3.5 animate-spin rounded-full border-[1.5px] border-fg border-t-transparent"
 							aria-label="Writing a guide"
 						></span>
 					{:else}
@@ -941,7 +940,7 @@
 					{/if}
 					{#if repoGuides.length}
 						<span
-							class="grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] text-surface tabular-nums"
+							class="grid h-4 min-w-4 place-items-center rounded-full bg-fg px-1 text-[10px] text-surface tabular-nums"
 							title="{repoGuides.length} saved for this repo">{repoGuides.length}</span
 						>
 					{/if}
@@ -1032,7 +1031,7 @@
 			<SegmentedControl options={tabs} value={urlView} onchange={switchView} label="View">
 				{#snippet after(option)}
 					{#if option.value === 'guide' && diff.guide}
-						<span class="size-1.5 rounded-full bg-accent" title="A guide exists for this range"
+						<span class="size-1.5 rounded-full bg-fg" title="A guide exists for this range"
 						></span>
 					{/if}
 				{/snippet}
@@ -1102,7 +1101,7 @@
 					id: s.id,
 					title: s.title,
 					status: signal(s).title,
-					dot: signal(s).glyph === 'check' ? 'bg-accent' : signal(s).class
+					dot: signal(s).class
 				}))}
 				onsession={(id) => {
 					follow(id);

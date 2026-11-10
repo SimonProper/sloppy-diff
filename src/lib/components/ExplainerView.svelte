@@ -258,7 +258,7 @@
 	{#if loading}
 		<div class="flex items-center justify-center gap-2 py-24 text-[12px] text-muted" role="status">
 			<span
-				class="size-3.5 animate-spin rounded-full border-2 border-line border-t-accent motion-reduce:animate-none"
+				class="size-3.5 animate-spin rounded-full border-2 border-line border-t-fg motion-reduce:animate-none"
 			></span>
 			Loading visual explainer…
 		</div>
@@ -358,7 +358,7 @@
 			{:else}
 				<div class="px-6 pt-8 pb-6 sm:px-8">
 					<div
-						class="mb-5 grid size-12 place-items-center rounded-2xl border border-line bg-subtle text-accent"
+						class="mb-5 grid size-12 place-items-center rounded-2xl border border-line bg-subtle text-fg"
 						aria-hidden="true"
 					>
 						<svg
@@ -406,7 +406,7 @@
 				<div class="border-t border-line bg-subtle/40 px-5 py-4" role="status" aria-live="polite">
 					<div class="flex items-center gap-2.5">
 						<span
-							class="size-4 shrink-0 animate-spin rounded-full border-2 border-accent border-t-transparent motion-reduce:animate-none"
+							class="size-4 shrink-0 animate-spin rounded-full border-2 border-fg border-t-transparent motion-reduce:animate-none"
 						></span>
 						<p class="min-w-0 flex-1 text-[12.5px] font-medium">
 							{progress?.status || 'Starting the agent…'}
@@ -492,7 +492,7 @@
 		maxlength="2000"
 		disabled={generating || !hasChanges}
 		placeholder="For example: explain how the data moves, or focus on the caching changes."
-		class="block w-full resize-y rounded-lg border border-line bg-canvas px-3 py-2 text-[12px] leading-relaxed placeholder:text-faint focus:border-accent focus:outline-none disabled:opacity-50"
+		class="block w-full resize-y rounded-lg border border-line bg-canvas px-3 py-2 text-[12px] leading-relaxed placeholder:text-faint focus:border-fg focus:outline-none disabled:opacity-50"
 	></textarea>
 {/snippet}
 

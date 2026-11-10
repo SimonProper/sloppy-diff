@@ -109,7 +109,7 @@
 		{#if narrowed && canShowAll}
 			<button
 				type="button"
-				class="text-[11px] text-accent hover:underline"
+				class="text-[11px] text-fg hover:underline"
 				onclick={() => {
 					anchor = null;
 					onselect(null, null);
@@ -191,7 +191,7 @@
 				type="button"
 				class={[
 					'relative flex shrink-0 gap-2 rounded-[calc(var(--radius-2xl)-8px)] px-2 py-1 text-left text-[12px]',
-					selected ? 'items-start bg-accent/8' : 'items-center hover:bg-subtle',
+					selected ? 'items-start bg-fg/8' : 'items-center hover:bg-subtle',
 					narrowed && !selected && 'opacity-55'
 				]}
 				aria-current={selected || undefined}
@@ -200,7 +200,7 @@
 				onclick={(e) => click(e, commit.sha)}
 			>
 				{#if selected}
-					<span class="absolute inset-y-1 left-0 w-0.5 rounded-full bg-accent"></span>
+					<span class="absolute inset-y-1 left-0 w-0.5 rounded-full bg-fg"></span>
 				{/if}
 				<span class="w-4 shrink-0 text-right text-[10.5px] text-faint tabular-nums"
 					>{index + 1}</span

@@ -71,7 +71,7 @@
 			onchange={change}
 			disabled={loading || saving}
 			title="AI provider for new questions, guides, and explainers. Existing conversations keep their agent."
-			class="h-7 max-w-32 appearance-none rounded-full border border-line bg-control pr-7 pl-2 text-[11.5px] text-muted shadow-raised hover:border-muted hover:text-fg focus:border-accent focus:outline-none disabled:opacity-50"
+			class="h-7 max-w-32 appearance-none rounded-full border border-line bg-control pr-7 pl-2 text-[11.5px] text-muted shadow-raised hover:border-muted hover:text-fg focus:border-fg focus:outline-none disabled:opacity-50"
 		>
 			{#if selected === ''}
 				<option value="">{loading ? 'Loading…' : 'Choose AI…'}</option>

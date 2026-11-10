@@ -22,7 +22,7 @@
 		aria-label={label}
 		title={current?.title ? `${label}: ${current.title}` : label}
 		onchange={(e) => onchange(e.currentTarget.value as T)}
-		class="field-sizing-content h-6 max-w-40 appearance-none rounded-full border border-line bg-control pr-6 pl-2.5 text-[11.5px] text-muted hover:border-muted hover:text-fg focus:border-accent focus:outline-none disabled:opacity-50"
+		class="field-sizing-content h-6 max-w-40 appearance-none rounded-full border border-line bg-control pr-6 pl-2.5 text-[11.5px] text-muted hover:border-muted hover:text-fg focus:border-fg focus:outline-none disabled:opacity-50"
 	>
 		{#each options as option (option.value)}
 			<option value={option.value} title={option.title} selected={option.value === value}

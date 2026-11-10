@@ -289,7 +289,7 @@
 		caret-color: transparent;
 	}
 	.editor :global(.vim-selected) {
-		background: color-mix(in oklab, var(--accent) 30%, transparent);
+		background: color-mix(in oklab, var(--fg) 30%, transparent);
 	}
 	.editor :global(.vim-cursor) {
 		border-radius: 1px;

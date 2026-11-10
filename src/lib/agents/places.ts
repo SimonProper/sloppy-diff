@@ -39,17 +39,16 @@ const working = (s: SessionSummary) => s.status === 'running' || s.status === 's
 
 /** Who has to act next on a session, loudest first: you (an approval), it (working), you again. */
 const SIGNALS = [
-	{ is: (s) => s.waiting, glyph: 'dot', class: 'bg-mod', title: 'Needs you' },
-	{ is: working, glyph: 'dot', class: 'bg-accent animate-pulse', title: 'Working' },
+	{ is: (s) => s.waiting, class: 'bg-mod', title: 'Needs you' },
+	{ is: working, class: 'bg-accent animate-pulse', title: 'Working' },
 	{
 		is: (s) => s.unread && !!s.failed,
-		glyph: 'dot',
 		class: 'bg-del',
 		title: 'Stopped or failed, not looked at yet'
 	},
-	{ is: (s) => s.unread, glyph: 'check', class: 'text-accent', title: 'Done, not looked at yet' },
-	{ is: () => true, glyph: 'dot', class: 'bg-muted/50', title: 'Idle' }
-] satisfies { is: (s: SessionSummary) => boolean; glyph: string; class: string; title: string }[];
+	{ is: (s) => s.unread, class: 'bg-accent', title: 'Done, not looked at yet' },
+	{ is: () => true, class: 'bg-muted/50', title: 'Idle' }
+] satisfies { is: (s: SessionSummary) => boolean; class: string; title: string }[];
 
 export function signal(s: SessionSummary) {
 	return SIGNALS.find((x) => x.is(s))!;

@@ -698,13 +698,13 @@
 						{#each notes.filter((n) => n.hunk === hunk.id) as note, n (n)}
 							<div
 								class={[
-									'flex gap-2.5 border-l-2 border-accent bg-accent/6 px-4 py-2.5 text-[12.5px] leading-relaxed',
+									'flex gap-2.5 border-l-2 border-fg bg-fg/6 px-4 py-2.5 text-[12.5px] leading-relaxed',
 									(h > 0 || lead.length > 0) && 'border-t border-t-line'
 								]}
 							>
 								<svg
 									viewBox="0 0 16 16"
-									class="mt-0.5 size-3.5 shrink-0 text-accent"
+									class="mt-0.5 size-3.5 shrink-0 text-fg"
 									fill="none"
 									stroke="currentColor"
 									stroke-width="1.5"
@@ -728,7 +728,7 @@
 							>
 								<span
 									class={[
-										'whitespace-pre text-accent/80',
+										'whitespace-pre text-fg/80',
 										layout === 'split' ? 'pl-[4.25rem]' : 'pl-[7.25rem]'
 									]}>@@ -{hunk.oldStart},{hunk.oldLines} +{hunk.newStart},{hunk.newLines} @@</span
 								>

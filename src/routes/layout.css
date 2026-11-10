@@ -70,9 +70,7 @@
 	/* the panels beside the diff, a card on the page unless a theme sets one */
 	--sidebar: var(--surface);
 
-	/* the UI's own chrome is drawn in the text colour, so every hue on screen says
-	   something about the diff: added, removed, modified, moved */
-	--accent: var(--fg);
+	--accent: #04f;
 	--add: #1a7f37;
 	--del: #cf222e;
 	--mod: #9a6700;
@@ -317,7 +315,7 @@ html.modal-open {
 	font-weight: 600;
 }
 .prose a {
-	color: var(--accent);
+	color: var(--fg);
 	text-decoration: underline;
 	text-underline-offset: 2px;
 }
@@ -447,7 +445,7 @@ html.modal-open {
 }
 
 ::selection {
-	background: color-mix(in oklab, var(--accent) 22%, transparent);
+	background: color-mix(in oklab, var(--fg) 22%, transparent);
 }
 
 /* one sheen sweeping the whole screen: the gradient is pinned to the viewport,

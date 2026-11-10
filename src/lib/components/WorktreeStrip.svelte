@@ -276,20 +276,7 @@
 {#snippet status(s: SessionSummary | null)}
 	{#if s}
 		{@const st = signal(s)}
-		{#if st.glyph === 'check'}
-			<svg
-				viewBox="0 0 16 16"
-				class={['size-3 shrink-0', st.class]}
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" /></svg
-			>
-		{:else}
-			<span class={['size-1.5 shrink-0 rounded-full', st.class]} aria-hidden="true"></span>
-		{/if}
+		<span class={['size-1.5 shrink-0 rounded-full', st.class]} aria-hidden="true"></span>
 		<span class="sr-only">{st.title}:</span>
 	{/if}
 {/snippet}
@@ -446,8 +433,8 @@
 				{#if needing || done}
 					<span
 						class={[
-							'grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-medium text-surface tabular-nums',
-							needing ? 'bg-mod' : 'bg-muted'
+							'grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-medium tabular-nums',
+							needing ? 'bg-mod text-surface' : 'bg-accent text-white'
 						]}
 						title={needing
 							? `${needing} without a tab need you`

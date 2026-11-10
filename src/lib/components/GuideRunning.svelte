@@ -32,7 +32,7 @@
 	<div
 		data-hairline="sorter"
 		style:--hairline-plate={plate}
-		style="--hairline-hi: var(--accent); --hairline-edge: var(--muted); --hairline-mid: var(--faint); --hairline-lo: var(--line)"
+		style="--hairline-hi: var(--fg); --hairline-edge: var(--muted); --hairline-mid: var(--faint); --hairline-lo: var(--line)"
 		{@attach figure}
 	>
 		{#if screen}
@@ -47,7 +47,7 @@
 				aria-live="polite"
 			>
 				{guideJob.progress?.status || 'Starting the agent…'}<span
-					class="ml-0.5 animate-pulse text-accent"
+					class="ml-0.5 animate-pulse text-fg"
 					aria-hidden="true">▍</span
 				>
 			</p>

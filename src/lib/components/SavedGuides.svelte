@@ -67,7 +67,7 @@
 			>
 				<svg
 					viewBox="0 0 16 16"
-					class="size-3.5 shrink-0 text-accent"
+					class="size-3.5 shrink-0 text-fg"
 					fill="none"
 					stroke="currentColor"
 					stroke-width="1.5"

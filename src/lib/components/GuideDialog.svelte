@@ -327,7 +327,7 @@
 							>
 								<span class="text-faint">from</span>
 								<span class="font-mono text-fg">{info.base}</span>
-								<span class="font-mono text-accent">{info.mergeBase.slice(0, 7)}</span>
+								<span class="font-mono text-fg">{info.mergeBase.slice(0, 7)}</span>
 								{#if info.merged}
 									<span
 										class="rounded-sm border border-line px-1 text-[10px] font-medium text-muted"
@@ -405,7 +405,7 @@
 								<div class="p-1" in:fade={reveal()}>
 									{#each range.commits as commit (commit.sha)}
 										<div class="flex items-center gap-2.5 rounded-lg px-2 py-1 text-[12px]">
-											<span class="shrink-0 font-mono text-[11px] text-accent">{commit.sha}</span>
+											<span class="shrink-0 font-mono text-[11px] text-fg">{commit.sha}</span>
 											<span class="min-w-0 flex-1 truncate">{commit.subject}</span>
 											<span class="shrink-0 text-[11px] text-faint tabular-nums"
 												>{timeAgo(commit.date)}</span

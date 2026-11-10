@@ -266,7 +266,7 @@
 		left: 0;
 		width: 2px;
 		border-radius: 1px;
-		background: var(--accent);
+		background: var(--fg);
 	}
 	/* a line under a folder row only while it's stuck, where scroll-state queries exist */
 	.folder {

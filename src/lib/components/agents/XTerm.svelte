@@ -19,7 +19,7 @@
 		background: rgb('--sidebar'),
 		foreground: rgb('--fg'),
 		cursor: rgb('--fg'),
-		selectionBackground: rgb('--accent', 0.3)
+		selectionBackground: rgb('--fg', 0.3)
 	});
 
 	$effect(() => {

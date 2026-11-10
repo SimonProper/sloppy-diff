@@ -29,8 +29,8 @@
 		danger:
 			'border border-line bg-control text-muted shadow-raised not-disabled:hover:border-del/50 not-disabled:hover:text-del not-disabled:active:shadow-pressed',
 		solid:
-			'bg-accent font-medium text-surface shadow-raised not-disabled:hover:opacity-90 not-disabled:active:shadow-pressed',
-		tint: 'bg-accent/10 font-medium text-accent not-disabled:hover:bg-accent/15',
+			'bg-fg font-medium text-surface shadow-raised not-disabled:hover:opacity-90 not-disabled:active:shadow-pressed',
+		tint: 'bg-fg/10 font-medium text-fg not-disabled:hover:bg-fg/15',
 		ghost: [
 			'not-disabled:hover:bg-subtle not-disabled:hover:text-fg',
 			pressed ? 'bg-subtle text-fg' : 'text-muted'

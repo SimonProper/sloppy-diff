@@ -641,21 +641,9 @@
 								title={`${s.title}\n${st.title}`}
 								onclick={() => show(s)}
 							>
-								{#if st.glyph === 'check'}
-									<svg
-										viewBox="0 0 16 16"
-										class={['size-3 shrink-0', st.class]}
-										fill="none"
-										stroke="currentColor"
-										stroke-width="2"
-										stroke-linecap="round"
-										stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7" /></svg
-									>
-								{:else}
-									<span class="grid size-3 shrink-0 place-items-center"
-										><span class={['size-1.5 rounded-full', st.class]}></span></span
-									>
-								{/if}
+								<span class="grid size-3 shrink-0 place-items-center"
+									><span class={['size-1.5 rounded-full', st.class]}></span></span
+								>
 								<span class="sr-only">{st.title}:</span>
 								<span class="min-w-0 flex-1 truncate">{s.title}</span>
 								<span
@@ -741,19 +729,7 @@
 						data-tip="{s.title} · {label(t)} · {st.title}"
 						onclick={() => show(s)}
 					>
-						{#if st.glyph === 'check'}
-							<svg
-								viewBox="0 0 16 16"
-								class={['size-3', st.class]}
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-								stroke-linecap="round"
-								stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7" /></svg
-							>
-						{:else}
-							<span class={['size-2 rounded-full', st.class]}></span>
-						{/if}
+						<span class={['size-2 rounded-full', st.class]}></span>
 					</button>
 				{/each}
 			{/if}

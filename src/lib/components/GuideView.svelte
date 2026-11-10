@@ -312,7 +312,7 @@
 			<div class="mt-3 flex items-center gap-2">
 				<div class="h-1 flex-1 overflow-hidden rounded-full bg-line">
 					<div
-						class="h-full rounded-full bg-accent transition-[width]"
+						class="h-full rounded-full bg-fg transition-[width]"
 						style:width="{progress * 100}%"
 					></div>
 				</div>
@@ -669,7 +669,7 @@
 	<span
 		class={[
 			'shrink-0 rounded-md px-1.5 py-0.5 text-[10.5px] font-medium',
-			section.kind === 'core' && 'bg-accent/10 text-accent',
+			section.kind === 'core' && 'bg-fg/10 text-fg',
 			section.kind === 'supporting' && 'bg-subtle text-muted',
 			section.kind === 'chore' && 'text-faint'
 		]}>{section.kind}</span
@@ -784,7 +784,7 @@
 		<p class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-faint">
 			from
 			{#each section.commits as sha (sha)}
-				<span class="rounded-sm bg-subtle px-1 font-mono text-[10.5px] text-accent">{sha}</span>
+				<span class="rounded-sm bg-subtle px-1 font-mono text-[10.5px] text-fg">{sha}</span>
 			{/each}
 		</p>
 	{/if}
@@ -799,7 +799,7 @@
 		left: 0;
 		width: 2px;
 		border-radius: 1px;
-		background: var(--accent);
+		background: var(--fg);
 	}
 	/* a step's column and its diffs beside it, centred as one. The diffs get their
 	   width first, the step's column what's left of the cap, from 28rem up to 40rem */

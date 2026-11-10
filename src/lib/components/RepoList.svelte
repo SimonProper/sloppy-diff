@@ -121,7 +121,7 @@
 		{#if !scan && scanning}
 			<p class="flex items-center justify-center gap-2 px-3 py-8 text-[12px] text-muted">
 				<span
-					class="size-3 animate-spin rounded-full border-[1.5px] border-accent border-t-transparent"
+					class="size-3 animate-spin rounded-full border-[1.5px] border-fg border-t-transparent"
 				></span>
 				Looking for git repositories…
 			</p>
@@ -145,7 +145,7 @@
 				>
 					<svg
 						viewBox="0 0 16 16"
-						class={['size-3.5 shrink-0', selected ? 'text-accent' : 'text-faint']}
+						class={['size-3.5 shrink-0', selected ? 'text-fg' : 'text-faint']}
 						fill="none"
 						stroke="currentColor"
 						stroke-width="1.5"
@@ -173,7 +173,7 @@
 					{#if selected}
 						<svg
 							viewBox="0 0 16 16"
-							class="size-3.5 shrink-0 text-accent"
+							class="size-3.5 shrink-0 text-fg"
 							fill="none"
 							stroke="currentColor"
 							stroke-width="2"
@@ -213,7 +213,7 @@
 			</span>
 			<button
 				type="button"
-				class="shrink-0 text-muted hover:text-accent disabled:opacity-50"
+				class="shrink-0 text-muted hover:text-fg disabled:opacity-50"
 				disabled={scanning}
 				onclick={() => refresh(true)}>{scanning ? 'Scanning…' : 'Rescan'}</button
 			>
@@ -228,7 +228,7 @@
 		>
 			{#if picking}
 				<span
-					class="size-3 animate-spin rounded-full border-[1.5px] border-accent border-t-transparent"
+					class="size-3 animate-spin rounded-full border-[1.5px] border-fg border-t-transparent"
 				></span>
 				Waiting for the dialog…
 			{:else}

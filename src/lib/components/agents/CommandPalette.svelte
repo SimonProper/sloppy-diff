@@ -103,7 +103,7 @@
 
 {#snippet marked(text: string, positions: number[])}
 	{#each pieces(text, positions) as piece, n (n)}{#if piece.hit}<mark
-				class="bg-transparent font-semibold text-accent">{piece.text}</mark
+				class="bg-transparent font-semibold text-fg">{piece.text}</mark
 			>{:else}{piece.text}{/if}{/each}
 {/snippet}
 
@@ -156,7 +156,7 @@
 					<span
 						class={[
 							'grid w-2 shrink-0 place-items-center font-mono text-[10px] leading-none',
-							s.open && !s.claude ? 'text-accent' : 'text-muted'
+							s.open && !s.claude ? 'text-fg' : 'text-muted'
 						]}
 						title={s.claude ? 'From a terminal' : s.open ? 'Open' : 'Closed'}
 						>{s.claude ? '›' : s.open ? '●' : '○'}</span

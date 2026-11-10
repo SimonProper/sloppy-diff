@@ -224,7 +224,7 @@
 		>
 			<span class="shrink-0 text-[11px] text-faint">{label}</span>
 			{#if display.sha}
-				<span class="shrink-0 font-mono text-[11.5px] text-accent">{shownSha}</span>
+				<span class="shrink-0 font-mono text-[11.5px] text-fg">{shownSha}</span>
 			{/if}
 			<span class={['min-w-0 flex-1 truncate text-[12px] text-fg', !display.sha && 'font-mono']}>
 				{display.title}
@@ -372,7 +372,7 @@
 						>
 						{#if item.current}
 							<span
-								class="shrink-0 rounded-sm bg-accent/12 px-1 text-[10px] font-medium text-accent"
+								class="shrink-0 rounded-sm bg-fg/12 px-1 text-[10px] font-medium text-fg"
 								>HEAD</span
 							>
 						{/if}
@@ -390,7 +390,7 @@
 					{#if selected}
 						<svg
 							viewBox="0 0 16 16"
-							class="size-3.5 text-accent"
+							class="size-3.5 text-fg"
 							fill="none"
 							stroke="currentColor"
 							stroke-width="2"
