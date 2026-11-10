@@ -266,10 +266,6 @@
 		}
 	}
 
-	/** the open session to go to in a worktree: one that needs you, one done, else the newest */
-	const first = (opened: SessionSummary[]) =>
-		opened.find((s) => s.waiting) ?? opened.find((s) => s.unread) ?? opened[0];
-
 	/** Takes it out of the sidebar, its Claude Code stopped. ⌘K finds it again. */
 	async function close(s: SessionSummary) {
 		const working = s.waiting || s.status === 'running' || s.status === 'starting';
@@ -502,7 +498,7 @@
 							type="button"
 							class="flex min-w-0 flex-1 flex-col text-left"
 							title={[t.path, standing(t)].filter(Boolean).join('\n')}
-							onclick={() => (opened.length ? show(first(opened)) : newSession(t.path))}
+							onclick={() => newSession(t.path)}
 						>
 							<span
 								class={[
@@ -634,14 +630,14 @@
 						{@const st = signal(s)}
 						<div
 							class={[
-								'group/session flex h-7 items-center gap-2 rounded-md pr-1 pl-4 hover:bg-subtle',
+								'group/session flex h-7 items-center gap-2 rounded-md pr-1 hover:bg-subtle',
 								s.id === sessionId && 'bg-subtle'
 							]}
 						>
 							<button
 								type="button"
 								class={[
-									'flex min-w-0 flex-1 items-center gap-2 text-left text-[12px]',
+									'flex min-w-0 flex-1 items-center gap-2 self-stretch pl-4 text-left text-[12px]',
 									s.id === sessionId || s.waiting || s.unread ? 'text-fg' : 'text-muted'
 								]}
 								title={`${s.title}\n${st.title}`}
