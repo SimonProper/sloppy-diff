@@ -476,12 +476,13 @@
 			{#each trees.current ?? [] as t (t.path)}
 				{@const opened = t.sessions.filter((s) => s.open)}
 				{@const counts = !!(t.ahead || t.behind || t.behindBase || t.added || t.removed)}
-				<div class="group/tree mb-1.5">
+				<div class="mb-1.5">
 					<!-- herdr's line for a worktree, in two: its branch with the line to itself, then how
-					     far it is from upstream and what's uncommitted. Its actions take room on hover -->
+					     far it is from upstream and what's uncommitted. Its actions take room on its own
+					     hover, not its sessions', and stay for the worktree you're in -->
 					<div
 						class={[
-							'flex gap-1 rounded-lg py-1 pr-1 pl-2 hover:bg-subtle',
+							'group/tree flex gap-1 rounded-lg py-1 pr-1 pl-2 hover:bg-subtle',
 							t.path === cwd && !sessionId && !editing && 'bg-subtle'
 						]}
 					>
@@ -521,6 +522,7 @@
 								'flex shrink-0 flex-col items-end self-start overflow-hidden transition-[width,height,opacity] [interpolate-size:allow-keywords] motion-reduce:transition-none',
 								// opening quick and eased out, folding gentler, eased both ways, fading as it goes
 								!syncing[t.path] &&
+									t.path !== cwd &&
 									'h-0 w-0 opacity-0 duration-250 ease-in-out group-focus-within/tree:h-auto group-focus-within/tree:w-auto group-focus-within/tree:opacity-100 group-focus-within/tree:duration-150 group-focus-within/tree:ease-out group-hover/tree:h-auto group-hover/tree:w-auto group-hover/tree:opacity-100 group-hover/tree:duration-150 group-hover/tree:ease-out'
 							]}
 						>
