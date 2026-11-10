@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+	import { Action, actions } from '$lib/actions/actions.svelte';
 	import { replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { moveCursor, selectedSpan, span, startCursor, switchSide } from '$lib/chats/rows';
 	import type { Threads } from '$lib/chats/threads.svelte';
 	import type { DiffFile } from '$lib/diff/types';
 	import type { Guide } from '$lib/guide/types';
-	import { typing } from '$lib/keys';
 	import CommentComposer from './CommentComposer.svelte';
 	import ChatsLens from './ChatsLens.svelte';
 	import ChatsPeek from './ChatsPeek.svelte';
@@ -27,52 +27,134 @@
 	// panel and the lens handle their own keys. ⇧A and ⇧↵ take the lines to a new chat
 	/** the keyboard pick goes to a new chat, it was started with ⇧A */
 	let fresh = false;
-	function onkeydown(event: KeyboardEvent) {
-		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-		if (typing(event)) return;
 
-		const cursor = threads.cursor;
-		if (cursor) {
-			if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-				threads.cursor = moveCursor(cursor, event.key === 'ArrowDown' ? 1 : -1, event.shiftKey);
-			} else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-				threads.cursor = switchSide(cursor);
-			} else if (event.key === 'Enter') {
-				threads.select(
-					span(cursor.hunk, cursor.anchor, cursor.head, cursor.side),
-					sectionOf(cursor.hunk),
-					fresh || event.shiftKey
-				);
-			} else if (event.key === 'Escape') {
-				threads.cursor = null;
-			} else return;
-			event.preventDefault();
-			return;
+	/** Asks about the lines selected, or starts picking them from the keyboard. */
+	function pick(intent: 'ask' | 'comment', inNew: boolean) {
+		// on a pull request, a asks the agent and c comments
+		if (threads.review) threads.setIntent(intent);
+		fresh = inNew;
+		const selected = selectedSpan(document.querySelector('main') ?? undefined);
+		if (selected) {
+			threads.select(selected.span, sectionOf(selected.span.hunk), fresh);
+			window.getSelection()?.removeAllRanges();
+		} else {
+			threads.cursor = startCursor();
 		}
-
-		if (event.key === 'a' || event.key === 'A' || (event.key === 'c' && threads.review)) {
-			// on a pull request, a asks the agent and c comments
-			if (threads.review) threads.setIntent(event.key === 'c' ? 'comment' : 'ask');
-			fresh = event.key === 'A';
-			const selected = selectedSpan(document.querySelector('main') ?? undefined);
-			if (selected) {
-				threads.select(selected.span, sectionOf(selected.span.hunk), fresh);
-				window.getSelection()?.removeAllRanges();
-			} else {
-				threads.cursor = startCursor();
-			}
-		} else if (event.key === 'q') {
-			if (threads.panel) threads.close();
-			else threads.show();
-		} else if (event.key === 'Escape' && threads.composing) {
-			threads.composing = false;
-		} else if (event.key === 'Escape' && threads.draft) {
-			threads.putAway();
-		} else if (event.key === 'Escape' && threads.panel) {
-			threads.close();
-		} else return;
-		event.preventDefault();
 	}
+	const Ask = new Action({
+		id: 'chats.ask',
+		title: 'Ask about these lines',
+		shortcut: { keys: ['a'] },
+		when: () => !threads.cursor,
+		run: () => pick('ask', false)
+	});
+	const AskInNew = new Action({
+		id: 'chats.ask-new',
+		title: 'Ask about these lines in a new chat',
+		shortcut: { keys: ['Shift+A'] },
+		when: () => !threads.cursor,
+		run: () => pick('ask', true)
+	});
+	const Comment = new Action({
+		id: 'chats.comment',
+		title: 'Comment on these lines',
+		shortcut: { keys: ['c'] },
+		when: () => !threads.cursor && !!threads.review,
+		run: () => pick('comment', false)
+	});
+	const TogglePanel = new Action({
+		id: 'chats.toggle',
+		title: () => (threads.panel ? 'Close the questions' : 'Show the questions'),
+		shortcut: { keys: ['q'] },
+		when: () => !threads.cursor,
+		run: () => (threads.panel ? threads.close() : threads.show())
+	});
+	// esc puts away one thing at a time: the comment being written, the draft, then the panel
+	const Dismiss = new Action({
+		id: 'chats.dismiss',
+		title: 'Put the question away',
+		shortcut: { keys: ['Escape'] },
+		when: () => !threads.cursor && (threads.composing || !!threads.draft || threads.panel),
+		run: () => {
+			if (threads.composing) threads.composing = false;
+			else if (threads.draft) threads.putAway();
+			else threads.close();
+		}
+	});
+
+	// picking lines: the arrows move and stretch the pick, ↵ asks about it, esc stops
+	const picking = () => !!threads.cursor;
+	const moveBy = (by: 1 | -1, extend: boolean) => () => {
+		if (threads.cursor) threads.cursor = moveCursor(threads.cursor, by, extend);
+	};
+	const choose = (inNew: boolean) => () => {
+		const cursor = threads.cursor;
+		if (!cursor) return;
+		threads.select(
+			span(cursor.hunk, cursor.anchor, cursor.head, cursor.side),
+			sectionOf(cursor.hunk),
+			fresh || inNew
+		);
+	};
+	const Picking = [
+		new Action({
+			id: 'chats.pick-down',
+			title: 'Next line',
+			shortcut: { keys: ['ArrowDown'] },
+			when: picking,
+			run: moveBy(1, false)
+		}),
+		new Action({
+			id: 'chats.pick-up',
+			title: 'Previous line',
+			shortcut: { keys: ['ArrowUp'] },
+			when: picking,
+			run: moveBy(-1, false)
+		}),
+		new Action({
+			id: 'chats.pick-stretch-down',
+			title: 'Take in the next line',
+			shortcut: { keys: ['Shift+ArrowDown'] },
+			when: picking,
+			run: moveBy(1, true)
+		}),
+		new Action({
+			id: 'chats.pick-stretch-up',
+			title: 'Take in the previous line',
+			shortcut: { keys: ['Shift+ArrowUp'] },
+			when: picking,
+			run: moveBy(-1, true)
+		}),
+		new Action({
+			id: 'chats.pick-side',
+			title: 'The other side',
+			shortcut: { keys: ['ArrowLeft', 'ArrowRight'] },
+			when: picking,
+			run: () => threads.cursor && (threads.cursor = switchSide(threads.cursor))
+		}),
+		new Action({
+			id: 'chats.pick-ask',
+			title: 'Ask about the lines picked',
+			shortcut: { keys: ['Enter'] },
+			when: picking,
+			run: choose(false)
+		}),
+		new Action({
+			id: 'chats.pick-ask-new',
+			title: 'Ask about the lines picked in a new chat',
+			shortcut: { keys: ['Shift+Enter'] },
+			when: picking,
+			run: choose(true)
+		}),
+		new Action({
+			id: 'chats.pick-stop',
+			title: 'Stop picking lines',
+			shortcut: { keys: ['Escape'] },
+			when: picking,
+			run: () => (threads.cursor = null)
+		})
+	];
+	onMount(actions.attach([Ask, AskInNew, Comment, TogglePanel, Dismiss, ...Picking]));
 
 	// ?ask=<id> while the panel is open on a chat, ?ask on its list, so a reload or a link
 	// opens it again
@@ -103,8 +185,6 @@
 		if (threads.open && !threads.get(threads.open)) threads.back();
 	});
 </script>
-
-<svelte:window {onkeydown} />
 
 {#if threads.cursor}
 	<!-- picking lines from the keyboard, what the keys do meanwhile -->

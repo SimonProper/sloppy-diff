@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
-	import { tick, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
+	import { Action, actions } from '$lib/actions/actions.svelte';
 	import Button from './Button.svelte';
 	import { clearCurrent, find, search, show, type Match } from '$lib/find.svelte';
 
@@ -33,22 +34,42 @@
 		clearCurrent();
 	}
 
-	async function onkeydown(event: KeyboardEvent) {
-		const mod = (event.metaKey || event.ctrlKey) && !event.altKey;
-		const key = event.key.toLowerCase();
-		if (mod && key === 'f') {
-			// pressed again, it's the browser's own find, for what isn't code
-			if (document.activeElement === input) return;
-			event.preventDefault();
+	const Find = new Action({
+		id: 'find.open',
+		title: 'Find in the diff',
+		shortcut: { keys: ['Mod+F'] },
+		// pressed again, it's the browser's own find, for what isn't code
+		when: () => document.activeElement !== input,
+		run: async () => {
 			find.open = true;
 			await tick();
 			input?.focus();
 			input?.select();
-		} else if (mod && key === 'g' && find.open) {
-			event.preventDefault();
-			step(event.shiftKey ? -1 : 1);
 		}
-	}
+	});
+	onMount(actions.attach([Find]));
+
+	// the bar's own, bound while it's open
+	const FindNext = new Action({
+		id: 'find.next',
+		title: 'Next match',
+		shortcut: { keys: ['Mod+G'] },
+		when: () => matches.length > 0,
+		run: () => step(1)
+	});
+	const FindPrevious = new Action({
+		id: 'find.previous',
+		title: 'Previous match',
+		shortcut: { keys: ['Mod+Shift+G'] },
+		when: () => matches.length > 0,
+		run: () => step(-1)
+	});
+	const CloseFind = new Action({
+		id: 'find.close',
+		title: 'Close',
+		shortcut: { keys: ['Escape'] },
+		run: close
+	});
 
 	function onfieldkeydown(event: KeyboardEvent) {
 		if (event.key === 'Enter') {
@@ -61,8 +82,6 @@
 		}
 	}
 </script>
-
-<svelte:window {onkeydown} />
 
 {#if find.open}
 	<div
@@ -80,29 +99,13 @@
 		<span class="mr-1 min-w-16 text-right text-[11px] text-faint tabular-nums" aria-live="polite">
 			{#if find.query}{matches.length ? `${at + 1} of ${matches.length}` : 'No results'}{/if}
 		</span>
-		<Button
-			variant="ghost"
-			size="sm"
-			icon
-			aria-label="Previous match"
-			title="Previous match  ⇧↵"
-			disabled={!matches.length}
-			onclick={() => step(-1)}
-		>
+		<Button action={FindPrevious} variant="ghost" size="sm" icon>
 			<Icon name="chevron-up" />
 		</Button>
-		<Button
-			variant="ghost"
-			size="sm"
-			icon
-			aria-label="Next match"
-			title="Next match  ↵"
-			disabled={!matches.length}
-			onclick={() => step(1)}
-		>
+		<Button action={FindNext} variant="ghost" size="sm" icon>
 			<Icon name="chevron-down" />
 		</Button>
-		<Button variant="ghost" size="sm" icon aria-label="Close" title="Close  esc" onclick={close}>
+		<Button action={CloseFind} variant="ghost" size="sm" icon>
 			<Icon name="close" />
 		</Button>
 	</div>

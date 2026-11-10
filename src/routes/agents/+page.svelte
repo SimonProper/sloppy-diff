@@ -1,5 +1,7 @@
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
+	import { onMount } from 'svelte';
+	import { Action, actions as registry } from '$lib/actions/actions.svelte';
 	import { goto, preloadCode, preloadData } from '$app/navigation';
 	import { page } from '$app/state';
 	import Button from '$lib/components/Button.svelte';
@@ -47,7 +49,7 @@
 		WorktreeStatus
 	} from '$lib/agents/types';
 	import { errorText } from '$lib/errors';
-	import { modal } from '$lib/modal';
+	import Modal from '$lib/components/Modal.svelte';
 	import { repoName } from '$lib/repos';
 
 	let { data } = $props();
@@ -281,14 +283,28 @@
 	}
 
 	/** ⌘K finds a session, ⌘N starts one where you are, ⌘J shows the terminals */
-	function onkeydown(event: KeyboardEvent) {
-		if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-		if (event.key === 'k') finding = !finding;
-		else if (event.key === 'n') newSession(cwd);
-		else if (event.key === 'j') toggleTerminal();
-		else return;
-		event.preventDefault();
-	}
+	const FindSession = new Action({
+		id: 'agents.find',
+		title: 'Find a session',
+		shortcut: { keys: ['Mod+K'] },
+		run: () => (finding = !finding)
+	});
+	const NewSession = new Action({
+		id: 'agents.new',
+		title: 'New session here',
+		shortcut: { keys: ['Mod+N'] },
+		run: () => newSession(cwd)
+	});
+	const ToggleTerminal = new Action({
+		id: 'agents.terminal',
+		title: 'Terminal',
+		description: "The worktree's terminals",
+		shortcut: { keys: ['Mod+J'] },
+		run: toggleTerminal
+	});
+	// global, so ⌘K closes the finder it opened
+	onMount(registry.attachGlobal([FindSession]));
+	onMount(registry.attach([NewSession, ToggleTerminal]));
 
 	/** "now", "5m", "3h", "2d" */
 	function age(at: number) {
@@ -379,12 +395,9 @@
 	<title>{needed ? `(${needed}) ` : ''}{repoName(data.repo)} · agents · sloppy diff</title>
 </svelte:head>
 
-<svelte:window {onkeydown} />
-
 {#if removing}
 	{@const t = removing}
-	<dialog
-		{@attach modal}
+	<Modal
 		onclose={() => (removing = null)}
 		onclick={(e) => e.target === e.currentTarget && (removing = null)}
 		class="m-auto w-[24rem] max-w-[calc(100vw-2rem)] rounded-2xl border border-line bg-surface p-4 text-fg shadow-float backdrop:bg-black/25"
@@ -405,7 +418,7 @@
 			<Button onclick={() => (removing = null)}>Cancel</Button>
 			<Button variant="danger" onclick={() => remove(t)}>Remove</Button>
 		</div>
-	</dialog>
+	</Modal>
 {/if}
 
 {#if finding}
@@ -436,12 +449,7 @@
 				/>
 			</div>
 			<span class="flex-1"></span>
-			<Button
-				size="lg"
-				pressed={terminal}
-				title="The worktree's terminals  ⌘J"
-				onclick={toggleTerminal}>Terminal</Button
-			>
+			<Button action={ToggleTerminal} size="lg" pressed={terminal}>Terminal</Button>
 			<Button
 				size="lg"
 				pressed={!!editing}
@@ -641,7 +649,7 @@
 							<button
 								type="button"
 								class="hidden size-5 shrink-0 place-items-center rounded-full text-muted group-focus-within/session:grid group-hover/session:grid hover:bg-canvas hover:text-fg"
-								title="Close, ⌘K finds it again"
+								title="Close, {FindSession.hint} finds it again"
 								aria-label="Close {s.title}"
 								onclick={() => close(s)}
 							>
@@ -676,7 +684,7 @@
 				type="button"
 				class="flex h-7 items-center justify-between rounded-md px-2 text-[11.5px] text-muted hover:bg-subtle hover:text-fg"
 				onclick={() => (finding = true)}
-				>Find a session <kbd class="font-sans text-faint">⌘K</kbd></button
+				>Find a session <kbd class="font-sans text-faint">{FindSession.hint}</kbd></button
 			>
 		</div>
 	{/snippet}

@@ -118,6 +118,13 @@ export function shortcutParts(keys: string): ShortcutPart[] {
 	return parts;
 }
 
+/** A shortcut as it's written in a tooltip: ⌘⇧G on a Mac, Ctrl+Shift+G elsewhere. */
+export function shortcutText(keys: string): string {
+	return shortcutParts(keys)
+		.map((p) => p.glyph)
+		.join(isMac ? '' : '+');
+}
+
 export function ariaKeyshortcuts(keys: string[]): string {
 	return keys
 		.map((entry) => {
@@ -235,13 +242,16 @@ const TextEntryInputTypes = new Set([
 	'time'
 ]);
 
+// A region that handles its own plain keys, as a field does: data-own-keys on it
 export function isInputTarget(target: EventTarget | null): boolean {
 	if (!target || typeof target !== 'object') return false;
 	const t = target as {
 		tagName?: string;
 		type?: string;
 		isContentEditable?: boolean;
+		closest?: (selector: string) => Element | null;
 	};
+	if (t.closest?.('[data-own-keys]')) return true;
 	if (t.tagName === 'INPUT') return TextEntryInputTypes.has(t.type || 'text');
 	if (t.tagName === 'TEXTAREA') return true;
 	return t.isContentEditable === true;

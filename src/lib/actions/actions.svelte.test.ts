@@ -595,6 +595,19 @@ describe('ActionRegistry', () => {
 });
 
 describe('ActionRegistry.dispatchKeyEvent', () => {
+	it('leaves a key alone that something under the focus took already', () => {
+		const reg = new ActionRegistry();
+		const run = vi.fn();
+		const detach = attach(
+			reg,
+			new Action({ id: 'a.taken', title: 'T', shortcut: { keys: ['j'] }, run })
+		);
+		const ev = { ...fakeEvent({ key: 'j' }), defaultPrevented: true } as KeyboardEvent;
+		expect(reg.dispatchKeyEvent(ev)).toBe(false);
+		expect(run).not.toHaveBeenCalled();
+		detach();
+	});
+
 	it('fires an attached action on its keypress', () => {
 		const fn = vi.fn();
 		const Tool = new Action({

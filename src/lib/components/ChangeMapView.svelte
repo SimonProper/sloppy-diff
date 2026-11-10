@@ -15,7 +15,8 @@
 	} from '$lib/map/layout';
 	import { heatOf, ranked, type Heat } from '$lib/map/heat';
 	import { mapState } from '$lib/map/state.svelte';
-	import { typing } from '$lib/keys';
+	import { onMount } from 'svelte';
+	import { Action, actions } from '$lib/actions/actions.svelte';
 	import FileDiff from '$lib/components/FileDiff.svelte';
 	import LayoutToggle from '$lib/components/LayoutToggle.svelte';
 	import { diffWidth } from '$lib/components/SidebarLayout.svelte';
@@ -738,15 +739,19 @@
 		const fresh = map.edges.filter((e) => e.added).length;
 		return `${changed} changed · ${fresh} new ${fresh === 1 ? 'use' : 'uses'}`;
 	};
-</script>
 
-<svelte:window
-	onkeydown={(e) => {
-		if (e.key !== 'Escape' || typing(e) || (!st.selected && !card)) return;
-		st.selected = null;
-		openCard(null);
-	}}
-/>
+	const Deselect = new Action({
+		id: 'map.deselect',
+		title: 'Let go of the box',
+		shortcut: { keys: ['Escape'] },
+		when: () => !!st.selected || !!card,
+		run: () => {
+			st.selected = null;
+			openCard(null);
+		}
+	});
+	onMount(actions.attach([Deselect]));
+</script>
 
 {#snippet spinner(size: string)}
 	<span

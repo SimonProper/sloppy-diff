@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { modal } from '$lib/modal';
+	import Modal from '$lib/components/Modal.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import { tick, type ComponentProps } from 'svelte';
 	import { groupThreads, sectionLabel } from '$lib/chats/groups';
@@ -153,7 +153,7 @@
 {#if docked && !threads.expanded}
 	<!-- a column beside the diff, which stands in for the excerpt and stays usable around it -->
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-	<aside data-chat-dock class="dock" aria-label="Agent" {onkeydown}>
+	<aside data-own-keys class="dock" aria-label="Agent" {onkeydown}>
 		{#if thread}
 			{#key thread.id}
 				<Conversation
@@ -229,8 +229,7 @@
 		{/if}
 	</aside>
 {:else if !docked && thread && threads.expanded}
-	<dialog
-		{@attach modal}
+	<Modal
 		class={['lens', flipped && 'flip']}
 		aria-label="Questions to AI"
 		oncancel={(event) => {
@@ -259,7 +258,7 @@
 				{/key}
 			</div>
 		</div>
-	</dialog>
+	</Modal>
 {/if}
 
 <style>
@@ -274,7 +273,8 @@
 	}
 
 	/* expanded: under the page header, over everything else; the page behind keeps its scroll */
-	.lens {
+	/* the Modal is a component, its dialog out of this one's scope */
+	:global(dialog.lens) {
 		position: fixed;
 		inset: 3rem 0 0 0;
 		width: 100%;
@@ -289,7 +289,7 @@
 		color: var(--fg);
 		container: lens / inline-size;
 	}
-	.lens::backdrop {
+	:global(dialog.lens)::backdrop {
 		background: transparent;
 	}
 
@@ -325,23 +325,23 @@
 		grid-area: conversation;
 		border-left: 1px solid var(--line);
 	}
-	.flip .shell {
+	:global(.flip) .shell {
 		grid-template-columns: 0 minmax(0, 1fr) clamp(440px, 45%, 680px);
 	}
-	.flip .list {
+	:global(.flip) .list {
 		display: none;
 	}
 
 	/* narrower: the list goes, and \ brings it back over the excerpt */
 	@container lens (max-width: 1100px) {
 		.shell,
-		.flip .shell {
+		:global(.flip) .shell {
 			grid-template-columns: 0 minmax(0, 1fr) clamp(400px, 50%, 640px);
 		}
 		.list {
 			display: none;
 		}
-		.flip .list {
+		:global(.flip) .list {
 			display: flex;
 			position: absolute;
 			inset: 0 auto 0 0;
@@ -353,7 +353,7 @@
 	/* narrower still: the excerpt above the conversation */
 	@container lens (max-width: 800px) {
 		.shell,
-		.flip .shell {
+		:global(.flip) .shell {
 			grid-template:
 				'excerpt' 40%
 				'conversation' minmax(0, 1fr)

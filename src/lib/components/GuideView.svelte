@@ -3,7 +3,8 @@
 	import Button from '$lib/components/Button.svelte';
 	import SidebarLayout, { diffWidth } from './SidebarLayout.svelte';
 	import type { Snippet } from 'svelte';
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
+	import { Action, actions } from '$lib/actions/actions.svelte';
 	import { quintOut } from 'svelte/easing';
 	import { slide } from 'svelte/transition';
 	import { page } from '$app/state';
@@ -13,7 +14,6 @@
 	import { columnsOf, lineStats } from '$lib/diff/hunks';
 	import { KINDS, orderSections } from '$lib/guide/order';
 	import type { Guide, GuideSection } from '$lib/guide/types';
-	import { typing } from '$lib/keys';
 	import { timeAgo } from '$lib/refs';
 	import { reveal, scrollSpy } from '$lib/scroll-spy.svelte';
 	import { readJson, writeJson } from '$lib/storage';
@@ -265,28 +265,42 @@
 	);
 
 	// j / k step through sections
-	function onkeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape' && described) return (described = null);
-		if (event.metaKey || event.ctrlKey || event.altKey) return;
-		if (typing(event)) return;
-		if (event.key !== 'j' && event.key !== 'k') return;
-
+	function stepSection(by: 1 | -1) {
 		const headers = sections
 			.map((s) => document.getElementById(s.id))
 			.filter((el): el is HTMLElement => el !== null);
 		// header plus the sticky changes bar, where a step's sticky title sits
 		const offset = stickyTop;
 		const next =
-			event.key === 'j'
+			by === 1
 				? headers.find((el) => el.getBoundingClientRect().top > offset + 4)
 				: headers.findLast((el) => el.getBoundingClientRect().top < offset - 4);
 		next?.scrollIntoView({ behavior: 'smooth' });
 	}
+	const NextSection = new Action({
+		id: 'guide.next',
+		title: 'Next section',
+		shortcut: { keys: ['j'] },
+		run: () => stepSection(1)
+	});
+	const PreviousSection = new Action({
+		id: 'guide.previous',
+		title: 'Previous section',
+		shortcut: { keys: ['k'] },
+		run: () => stepSection(-1)
+	});
+	const CloseDescription = new Action({
+		id: 'guide.close-description',
+		title: 'Close the description',
+		shortcut: { keys: ['Escape'], allowInInputs: true },
+		when: () => !!described,
+		run: () => (described = null)
+	});
+	onMount(actions.attach([NextSection, PreviousSection, CloseDescription]));
 </script>
 
 <!-- an open description closes on a click outside its card, as a popover would -->
 <svelte:window
-	{onkeydown}
 	onpointerdown={(e) => {
 		if (described && !(e.target as Element).closest('[data-described]')) described = null;
 	}}

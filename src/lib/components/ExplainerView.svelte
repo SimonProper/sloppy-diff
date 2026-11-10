@@ -2,6 +2,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import { onMount, tick } from 'svelte';
+	import { stackLayer } from '$lib/actions/layers.svelte';
 	import { errorText } from '$lib/errors';
 	import { explainerDocument } from '$lib/explainer/document';
 	import {
@@ -81,11 +82,15 @@
 		expandButton.focus({ preventScroll: true });
 	}
 
+	// expanded, it's a modal: a layer of its own, which page shortcuts leave alone
+	$effect(() => {
+		if (expanded) return stackLayer();
+	});
+
 	function onViewerKeydown(event: KeyboardEvent) {
 		if (!expanded) return;
-		// Page shortcuts must leave this modal alone. The sandboxed iframe handles
-		// its own keys; its Escape cannot reach the parent, so the exit stays visible.
-		event.stopPropagation();
+		// The sandboxed iframe handles its own keys; its Escape cannot reach the parent, so
+		// the exit stays visible.
 		if (event.key === 'Escape') {
 			event.preventDefault();
 			exitExpanded();

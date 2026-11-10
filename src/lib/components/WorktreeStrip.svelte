@@ -2,7 +2,8 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
+	import { Action, actions } from '$lib/actions/actions.svelte';
 	import { followWorktrees } from '$lib/agents/agents.remote';
 	import {
 		firstTabs,
@@ -231,18 +232,22 @@
 	}
 
 	/** ⌘1 to ⌘8 go to a tab, ⌘9 to the last, as in a browser */
-	function onkeydown(event: KeyboardEvent) {
-		if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-		const n = Number(event.key);
-		if (!Number.isInteger(n) || n < 1 || !keys.length) return;
-		const key = n === 9 ? keys.at(-1) : keys[n - 1];
-		if (!key) return;
-		event.preventDefault();
-		go(key);
-	}
+	const tabAt = (n: number) => (n === 9 ? keys.at(-1) : keys[n - 1]);
+	const GoToTab = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(
+		(n) =>
+			new Action({
+				id: `worktree.tab-${n}`,
+				title: n === 9 ? 'Go to the last tab' : `Go to tab ${n}`,
+				shortcut: { keys: [`Mod+${n}`] },
+				when: () => !!tabAt(n),
+				run: () => go(tabAt(n)!)
+			})
+	);
+	onMount(actions.attach(GoToTab));
 	const shortcut = (key: string) => {
 		const i = keys.indexOf(key);
-		return i === keys.length - 1 ? '  ⌘9' : i < 8 ? `  ⌘${i + 1}` : '';
+		const n = i === keys.length - 1 ? 9 : i < 8 ? i + 1 : 0;
+		return n ? `  ${GoToTab[n - 1].hint}` : '';
 	};
 
 	// the tab you're on stays in sight when they don't all fit
@@ -271,8 +276,6 @@
 			: 'border-transparent text-muted hover:bg-subtle hover:text-fg'
 	];
 </script>
-
-<svelte:window {onkeydown} />
 
 {#snippet status(s: SessionSummary | null)}
 	{#if s}

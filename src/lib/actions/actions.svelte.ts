@@ -17,6 +17,7 @@ import {
 	isNativeTabTarget,
 	parseShortcut,
 	shortcutParts,
+	shortcutText,
 	shouldFireInInput,
 	validateShortcut,
 	type Shortcut,
@@ -34,7 +35,7 @@ type Dynamic<T, A> = T | ((ctx: ActionContext<A>) => T);
 interface ActionSpec<A = void> {
 	id: string;
 	title: Dynamic<string, A>;
-	description?: Dynamic<string, A>;
+	description?: Dynamic<string | undefined, A>;
 	formatArgument?: (arg: A) => string;
 	icon?: Dynamic<IconName, A>;
 	shortcut?: Shortcut;
@@ -78,6 +79,8 @@ export class Action<A = void> {
 	readonly allowInInputs: boolean | undefined;
 	readonly keycaps: ShortcutPart[][] | undefined;
 	readonly ariaKeys: string | undefined;
+	/** its first shortcut as text, for a tooltip */
+	readonly hint: string | undefined;
 
 	readonly isRunning: boolean = $derived.by(() =>
 		this.#bound ? this.#running.has(this.#bound.arg) : this.#running.size > 0
@@ -112,6 +115,7 @@ export class Action<A = void> {
 		this.allowInInputs = spec.shortcut?.allowInInputs;
 		this.keycaps = this.keys.length ? this.keys.map(shortcutParts) : undefined;
 		this.ariaKeys = this.keys.length ? ariaKeyshortcuts(this.keys) : undefined;
+		this.hint = this.keys.length ? shortcutText(this.keys[0]) : undefined;
 		if (import.meta.env.DEV && !bound) {
 			for (const key of this.keys) {
 				const issue = validateShortcut(key);
@@ -240,6 +244,8 @@ export class ActionRegistry {
 	}
 
 	dispatchKeyEvent(ev: KeyboardEvent): boolean {
+		// what's under the focus took the key already: a list's arrows, a field's Enter
+		if (ev.defaultPrevented) return false;
 		const canonical = canonicalFromEvent(ev);
 		if (!canonical || canonical.endsWith('+')) return false;
 		if (isNativeTabTarget(canonical, ev.target)) return false;

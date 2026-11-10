@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { currentLayer, pushLayer, resetLayersForTesting, RootLayer } from './layers.svelte';
+import {
+	currentLayer,
+	pushLayer,
+	resetLayersForTesting,
+	RootLayer,
+	stackLayer
+} from './layers.svelte';
 
 beforeEach(() => {
 	resetLayersForTesting();
@@ -31,6 +37,13 @@ describe('layer stack', () => {
 		popInner();
 		expect(currentLayer()).toBe(layer1);
 		popOuter();
+		expect(currentLayer()).toBe(RootLayer);
+	});
+
+	it('stackLayer puts a layer on top without a component', () => {
+		const pop = stackLayer();
+		expect(currentLayer()).not.toBe(RootLayer);
+		pop();
 		expect(currentLayer()).toBe(RootLayer);
 	});
 });

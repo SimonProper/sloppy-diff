@@ -27,7 +27,8 @@
 		stopAgent,
 		stopTurn
 	} from '$lib/agents/agents.remote';
-	import { tick, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
+	import { Action, actions } from '$lib/actions/actions.svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { buttonClass } from '$lib/components/Button.svelte';
 	import { drafts } from '$lib/agents/drafts.svelte';
@@ -294,12 +295,21 @@
 		if (failure) stopping = stopping.filter((t) => t !== taskId);
 	}
 
+	// ⌘. stops the turn. Docked, only from in the panel: the diff has its own
 	function onkeydown(event: KeyboardEvent) {
 		if (event.metaKey && event.key === '.' && running) {
 			event.preventDefault();
 			stop();
 		}
 	}
+	const Stop = new Action({
+		id: 'session.stop',
+		title: 'Stop the agent',
+		shortcut: { keys: ['Mod+.'] },
+		when: () => running && !docked,
+		run: stop
+	});
+	onMount(actions.attach([Stop]));
 
 	const seconds = (ms?: number) => `${Math.max(1, Math.round((ms ?? 0) / 1000))}s`;
 	const money = (usd: number) => (usd < 0.001 ? '<$0.001' : `$${usd.toFixed(usd < 0.1 ? 3 : 2)}`);
@@ -342,10 +352,7 @@
 	});
 </script>
 
-<svelte:window
-	onkeydown={docked ? undefined : onkeydown}
-	onscroll={docked ? undefined : onscroll}
-/>
+<svelte:window onscroll={docked ? undefined : onscroll} />
 
 {#snippet diffLines(text: string)}
 	<pre

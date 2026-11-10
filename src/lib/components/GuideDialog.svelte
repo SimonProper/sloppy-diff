@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
-	import { modal } from '$lib/modal';
+	import Modal from '$lib/components/Modal.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import { cubicOut } from 'svelte/easing';
 	import { fade, slide } from 'svelte/transition';
@@ -171,8 +171,7 @@
 	}
 </script>
 
-<dialog
-	{@attach modal}
+<Modal
 	oncancel={(e) => {
 		e.preventDefault();
 		onclose();
@@ -430,4 +429,4 @@
 			</div>
 		{/if}
 	</div>
-</dialog>
+</Modal>

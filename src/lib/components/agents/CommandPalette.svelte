@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { fzf } from '$lib/fuzzy';
-	import { modal } from '$lib/modal';
+	import Modal from '$lib/components/Modal.svelte';
 	import type { SessionSummary } from '$lib/agents/types';
 
 	type Found = SessionSummary & { branch: string };
@@ -108,8 +108,7 @@
 {/snippet}
 
 <!-- the page's own: a native modal dialog, esc and the backdrop close it -->
-<dialog
-	{@attach modal}
+<Modal
 	{onclose}
 	onclick={(event) => event.target === event.currentTarget && onclose()}
 	class="m-auto mt-[12vh] w-[48rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-line bg-surface p-0 text-fg shadow-float backdrop:bg-black/25"
@@ -182,4 +181,4 @@
 		<span>↑↓ to pick</span><span>↵ to open</span><span>esc to close</span>
 		<span class="ml-auto" title="'exact, 'word', ^start, end$, !not, a | b">fzf syntax</span>
 	</p>
-</dialog>
+</Modal>

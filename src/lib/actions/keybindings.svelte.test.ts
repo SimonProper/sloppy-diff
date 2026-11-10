@@ -234,6 +234,17 @@ describe('shouldFireInInput', () => {
 });
 
 describe('isInputTarget', () => {
+	it('counts a key in a region that handles its own as typed', () => {
+		const inRegion = {
+			tagName: 'BUTTON',
+			closest: (sel: string) => (sel === '[data-own-keys]' ? {} : null)
+		};
+		expect(isInputTarget(inRegion as unknown as EventTarget)).toBe(true);
+		expect(
+			isInputTarget({ tagName: 'BUTTON', closest: () => null } as unknown as EventTarget)
+		).toBe(false);
+	});
+
 	it('text-entry inputs count, type defaults to text', () => {
 		expect(isInputTarget({ tagName: 'INPUT' } as unknown as EventTarget)).toBe(true);
 		expect(

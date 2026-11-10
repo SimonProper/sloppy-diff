@@ -2,12 +2,12 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import Button, { buttonClass } from '$lib/components/Button.svelte';
 	import { tick } from 'svelte';
+	import { Action } from '$lib/actions/actions.svelte';
 	import { beforeNavigate, goto, preloadData } from '$app/navigation';
 	import { navigating, page } from '$app/state';
 	import { slow } from '$lib/slow.svelte';
 	import { scrollSpy } from '$lib/scroll-spy.svelte';
 	import { remember } from '$lib/prefs';
-	import { typing } from '$lib/keys';
 	import { sameSha } from '$lib/refs';
 	import { columnsOf, findHunk } from '$lib/diff/hunks';
 	import { reveal, span as hunkSpan } from '$lib/chats/rows';
@@ -594,13 +594,31 @@
 		else navigate({ view: null }, true);
 	}
 
-	// [ and ] step to the older and newer commit
-	function onkeydown(event: KeyboardEvent) {
-		if (data.mode !== 'commit' || event.metaKey || event.ctrlKey || event.altKey) return;
-		if (typing(event)) return;
-		if (event.key === '[' && older) navigate(commitParams(older));
-		if (event.key === ']' && newer) navigate(commitParams(newer));
-	}
+	// [ and ] step to the older and newer commit, while their buttons are on screen
+	const Older = new Action({
+		id: 'commit.older',
+		title: 'Older commit',
+		description: () =>
+			older ? undefined : commit ? 'This is the first commit' : 'Pick a commit first',
+		shortcut: { keys: ['['] },
+		when: () => !!older,
+		run: () => older && navigate(commitParams(older))
+	});
+	const Newer = new Action({
+		id: 'commit.newer',
+		title: 'Newer commit',
+		description: () =>
+			newer
+				? undefined
+				: commit
+					? lane
+						? `The newest commit on ${lane.name}`
+						: 'No newer commit on any branch'
+					: 'Pick a commit first',
+		shortcut: { keys: [']'] },
+		when: () => !!newer,
+		run: () => newer && navigate(commitParams(newer))
+	});
 
 	function setChanges(mode: typeof data.changeMode) {
 		// remembered for the next visit, the url keeps it shareable
@@ -622,7 +640,7 @@
 	<title>{repoName(data.repo)} · sloppy diff</title>
 </svelte:head>
 
-<svelte:window {onkeydown} bind:innerWidth />
+<svelte:window bind:innerWidth />
 
 <div class={['min-h-screen font-sans', width === 'full' && 'full-width']}>
 	<header class="sticky top-0 z-20 bg-canvas">
@@ -699,18 +717,7 @@
 							placeholder="Filter branches"
 							onselect={(branch) => navigate({ branch, view: null }, true)}
 						/>
-						<Button
-							size="lg"
-							icon
-							title={older
-								? 'Older commit  ['
-								: commit
-									? 'This is the first commit'
-									: 'Pick a commit first'}
-							aria-label="Older commit"
-							disabled={!older}
-							onclick={() => older && navigate(commitParams(older))}
-						>
+						<Button action={Older} size="lg" icon>
 							<Icon name="chevron-left" weight={1.75} />
 						</Button>
 						<RefPicker
@@ -728,20 +735,7 @@
 								: 'Filter commits, or pick a branch or tag'}
 							onselect={(sha) => navigate(commitParams(sha))}
 						/>
-						<Button
-							size="lg"
-							icon
-							title={newer
-								? 'Newer commit  ]'
-								: commit
-									? lane
-										? `The newest commit on ${lane.name}`
-										: 'No newer commit on any branch'
-									: 'Pick a commit first'}
-							aria-label="Newer commit"
-							disabled={!newer}
-							onclick={() => newer && navigate(commitParams(newer))}
-						>
+						<Button action={Newer} size="lg" icon>
 							<Icon name="chevron-right" weight={1.75} />
 						</Button>
 						{#if lane && at >= 0}
@@ -994,7 +988,7 @@
 			<!-- the worktree's session, as on the Agents page, back to it and the chats as a chat's -->
 			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 			<aside
-				data-chat-dock
+				data-own-keys
 				class="flex min-h-0 flex-1 flex-col"
 				aria-label="Agent"
 				onkeydown={(event) => {

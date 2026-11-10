@@ -27,9 +27,9 @@
 
 <script lang="ts">
 	import Button from '$lib/components/Button.svelte';
-	import { untrack, type Snippet } from 'svelte';
+	import { onMount, untrack, type Snippet } from 'svelte';
+	import { Action, actions } from '$lib/actions/actions.svelte';
 	import { quintOut } from 'svelte/easing';
-	import { typing } from '$lib/keys';
 	import { readText, writeText } from '$lib/storage';
 	import ResizeHandle, { storedSize } from './ResizeHandle.svelte';
 	import { HEADER } from '$lib/tabs';
@@ -199,12 +199,21 @@
 	}
 
 	// s opens and closes the rail, Escape closes it
-	function onkeydown(event: KeyboardEvent) {
-		if (!rail || event.metaKey || event.ctrlKey || event.altKey) return;
-		if (typing(event)) return;
-		if (event.key === 's') setOpen(!open, true);
-		else if (event.key === 'Escape' && open) setOpen(false, true);
-	}
+	const ToggleRail = new Action({
+		id: 'sidebar.toggle',
+		title: () => (open ? 'Close the sidebar' : 'Open the sidebar'),
+		shortcut: { keys: ['s'] },
+		when: () => rail,
+		run: () => setOpen(!open, true)
+	});
+	const CloseRail = new Action({
+		id: 'sidebar.close',
+		title: 'Close the sidebar',
+		shortcut: { keys: ['Escape'] },
+		when: () => open,
+		run: () => setOpen(false, true)
+	});
+	onMount(actions.attach([ToggleRail, CloseRail]));
 
 	// a press on the diffs closes the panel and does nothing else, a line picked or a
 	// link followed by the same press would be a surprise
@@ -303,7 +312,7 @@
 	});
 </script>
 
-<svelte:window {onkeydown} onpointerdowncapture={onpointerdown} />
+<svelte:window onpointerdowncapture={onpointerdown} />
 
 <!-- resizing live is cheap, diffs off screen aren't laid out (see LazyBlock) -->
 <div
@@ -365,10 +374,10 @@
 							variant="ghost"
 							size="lg"
 							icon
-							aria-label={open ? 'Close the sidebar' : 'Open the sidebar'}
+							aria-label={ToggleRail.label}
 							aria-expanded={open}
-							aria-keyshortcuts="s"
-							data-tip="Open the sidebar · S"
+							aria-keyshortcuts={ToggleRail.ariaKeys}
+							data-tip="Open the sidebar · {ToggleRail.hint}"
 							onclick={() => setOpen(!open)}
 						>
 							<Icon name="sidebar" class="size-4" />

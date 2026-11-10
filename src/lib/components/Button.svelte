@@ -55,28 +55,87 @@
 
 <script lang="ts">
 	import type { HTMLButtonAttributes } from 'svelte/elements';
+	import { actions, type Action } from '$lib/actions/actions.svelte';
+	import Icon from './Icon.svelte';
 
-	type Props = HTMLButtonAttributes &
-		Look & {
-			ref?: HTMLButtonElement;
-		} & ({ icon?: false } | { icon: true; 'aria-label': string });
+	/** What an action owns: what runs, the name, the tooltip, when it's off */
+	type Owned = 'onclick' | 'disabled' | 'title' | 'aria-label' | 'aria-keyshortcuts';
+
+	type Props = Look & { ref?: HTMLButtonElement } & (
+			| (HTMLButtonAttributes & { action?: undefined } & (
+						{ icon?: false } | { icon: true; 'aria-label': string }
+					))
+			| (Omit<HTMLButtonAttributes, Owned> & { action: Action })
+		);
 
 	let {
 		variant,
 		size,
 		icon,
 		pressed,
+		action,
 		ref = $bindable(),
 		type = 'button',
 		class: className,
 		children,
 		...rest
 	}: Props = $props();
+
+	/** an action's tooltip: what it does, its shortcut after it while it can run */
+	const title = $derived(
+		action &&
+			[action.description ?? action.label, action.isAvailable && action.hint]
+				.filter(Boolean)
+				.join('  ')
+	);
 </script>
 
-<button
-	bind:this={ref}
-	{type}
-	class={[buttonClass({ variant, size, icon, pressed }), className]}
-	{...rest}>{@render children?.()}</button
->
+<!--
+@component
+A button, as a look over a native one. With an `action` it's the action's control: the action
+runs on a click, its label names the button and its description and shortcut make the tooltip,
+its `when` turns it off, and while it runs it spins. Mounted, it binds the action's shortcut
+too, so a key works while its button is on screen and not after. Without children it shows the
+action's icon and label, `icon` for the icon alone.
+
+```svelte
+<Button action={Older} size="lg" icon />
+<Button action={Remove.with(tree)} variant="danger">Remove</Button>
+```
+-->
+
+{#if action}
+	<button
+		bind:this={ref}
+		{type}
+		class={[buttonClass({ variant, size, icon, pressed }), className]}
+		{...rest}
+		{@attach actions.attach([action])}
+		{title}
+		aria-label={action.label}
+		aria-keyshortcuts={action.ariaKeys}
+		aria-busy={action.isRunning || undefined}
+		disabled={!action.isAvailable}
+		onclick={() => action.run()}
+	>
+		{#if children}
+			{@render children()}
+		{:else}
+			{#if action.isRunning}
+				<span
+					class="size-3 animate-spin rounded-full border-[1.5px] border-current border-t-transparent motion-reduce:animate-none"
+				></span>
+			{:else if action.icon}
+				<Icon name={action.icon} />
+			{/if}
+			{#if !icon}{action.label}{/if}
+		{/if}
+	</button>
+{:else}
+	<button
+		bind:this={ref}
+		{type}
+		class={[buttonClass({ variant, size, icon, pressed }), className]}
+		{...rest}>{@render children?.()}</button
+	>
+{/if}
