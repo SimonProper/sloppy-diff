@@ -128,28 +128,17 @@
 		t.sessions.some((s) => s.status === 'running' || s.status === 'starting');
 
 	/**
-	 * The one thing to do about where the worktree stands, t3code's quick action: pull when it's
-	 * only behind its upstream, push what it has that its upstream doesn't, or a branch never
-	 * pushed, then rebase when it's behind the base. Why not, when it can't now.
+	 * What to do about where the worktree stands, t3code's quick actions: pull when it's only
+	 * behind its upstream, else rebase when it's behind the base and push what it has that its
+	 * upstream doesn't, or a branch never pushed, both when both hold.
 	 */
-	function action(
-		t: WorktreeStatus
-	): { kind: 'pull' | 'push' | 'rebase'; label: string; why?: string } | null {
-		const unpushed = unpushedIn(t);
-		const kind =
-			t.behind && !t.ahead
-				? 'pull'
-				: t.branch && unpushed
-					? 'push'
-					: t.behindBase
-						? 'rebase'
-						: null;
-		if (!kind || t.conflicts) return null;
-		const label =
-			kind === 'pull' ? `Pull ${t.behind}` : kind === 'push' ? 'Push' : `Rebase onto ${t.base}`;
-		// uncommitted work is stashed and put back, as lazygit does
-		const why = busy(t) ? "Wait for the agent's turn to end" : undefined;
-		return { kind, label, why };
+	function actions(t: WorktreeStatus): ('pull' | 'push' | 'rebase')[] {
+		if (t.conflicts) return [];
+		if (t.behind && !t.ahead) return ['pull'];
+		return [
+			...(t.behindBase ? (['rebase'] as const) : []),
+			...(t.branch && unpushedIn(t) ? (['push'] as const) : [])
+		];
 	}
 
 	/** what the ahead and behind counts say, for their tooltip */
@@ -177,9 +166,9 @@
 	}
 
 	/** the worktrees a pull or rebase is running in, its button waiting meanwhile */
-	let syncing = $state<Record<string, boolean>>({});
+	let syncing = $state<Record<string, 'pull' | 'push' | 'rebase'>>({});
 	async function sync(t: WorktreeStatus, kind: 'pull' | 'push' | 'rebase') {
-		syncing[t.path] = true;
+		syncing[t.path] = kind;
 		const run = { pull: pullWorktree, push: pushWorktree, rebase: rebaseWorktree }[kind];
 		await act(() => run({ repo: data.repo, cwd: t.path }));
 		delete syncing[t.path];
@@ -562,38 +551,40 @@
 									</button>
 								{/if}
 							</div>
-							{#if action(t)}
-								{@const next = action(t)!}
-								<!-- under the +, by the counts that call for it -->
-								<button
-									type="button"
-									class={[
-										'h-4 items-center gap-1 rounded-full px-1.5 text-[10.5px] leading-none text-muted ring-1 ring-line hover:text-fg disabled:opacity-50 disabled:hover:text-muted',
-										syncing[t.path]
-											? 'flex'
-											: 'hidden group-focus-within/tree:flex group-hover/tree:flex'
-									]}
-									title={next.why ??
-										(next.kind === 'pull'
-											? `Fast-forwards to its upstream${t.dirty ? ', its uncommitted changes stashed and put back' : ''}`
-											: next.kind === 'push'
+							<!-- under the +, by the counts that call for them -->
+							<div class="flex gap-1">
+								{#each actions(t) as kind (kind)}
+									<button
+										type="button"
+										class={[
+											'h-4 items-center gap-1 rounded-full px-1.5 text-[10.5px] leading-none text-muted ring-1 ring-line hover:text-fg disabled:opacity-50 disabled:hover:text-muted',
+											syncing[t.path]
+												? 'flex'
+												: 'hidden group-focus-within/tree:flex group-hover/tree:flex'
+										]}
+										title={busy(t)
+											? "Wait for the agent's turn to end"
+											: kind === 'pull'
+												? `Fast-forwards to its upstream${t.dirty ? ', its uncommitted changes stashed and put back' : ''}`
+												: kind === 'push'
+													? t.behind
+														? `Diverged from its upstream, a rebase rewrote it: git push --force-with-lease --force-if-includes, refused if the remote has commits you haven't pulled`
+														: `git push${t.ahead === undefined ? ' --set-upstream origin' : ''}${t.main ? '' : ' --force-with-lease'}`
+													: `git rebase ${t.base}${t.dirty ? ', its uncommitted changes stashed and put back' : ''}, conflicts are left for the agent`}
+										disabled={busy(t) || !!syncing[t.path]}
+										onclick={() => sync(t, kind)}
+										>{#if syncing[t.path] === kind}<span
+												class="size-2 animate-spin rounded-full border-[1.5px] border-current border-t-transparent"
+											></span>{/if}{kind === 'pull'
+											? 'Pull'
+											: kind === 'push'
 												? t.behind
-													? `Diverged from its upstream, a rebase rewrote it: git push --force-with-lease --force-if-includes, refused if the remote has commits you haven't pulled`
-													: `git push${t.ahead === undefined ? ' --set-upstream origin' : ''}${t.main ? '' : ' --force-with-lease'}`
-												: `git rebase ${t.base}${t.dirty ? ', its uncommitted changes stashed and put back' : ''}, conflicts are left for the agent`)}
-									disabled={!!next.why || syncing[t.path]}
-									onclick={() => sync(t, next.kind)}
-									>{#if syncing[t.path]}<span
-											class="size-2 animate-spin rounded-full border-[1.5px] border-current border-t-transparent"
-										></span>{/if}{next.kind === 'pull'
-										? 'Pull'
-										: next.kind === 'push'
-											? t.behind
-												? 'Force push'
-												: 'Push'
-											: 'Rebase'}</button
-								>
-							{/if}
+													? 'Force push'
+													: 'Push'
+												: 'Rebase'}</button
+									>
+								{/each}
+							</div>
 						</div>
 					</div>
 					{#if t.conflicts}
