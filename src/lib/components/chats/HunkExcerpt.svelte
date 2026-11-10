@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import DiffRows from '$lib/components/DiffRows.svelte';
 	import { inSpan } from '$lib/diff/span';
@@ -55,15 +56,7 @@
 		class="flex h-11 shrink-0 items-center gap-2.5 border-b border-line px-3 text-[12px] shadow-strip"
 	>
 		<Button variant="ghost" onclick={onclose}>
-			<svg
-				viewBox="0 0 16 16"
-				class="size-3.5"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.5"
-				stroke-linecap="round"
-				stroke-linejoin="round"><path d="M13 8H3.5M7.5 4 3.5 8l4 4" /></svg
-			>
+			<Icon name="arrow-left" />
 			Diff <kbd class="font-mono text-[10.5px] text-faint">esc</kbd>
 		</Button>
 		{#if anchor.path}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import { onMount } from 'svelte';
 	import { errorText } from '$lib/errors';
@@ -85,14 +86,7 @@
 
 <div class="flex flex-col">
 	<div class="flex items-center gap-2 border-b border-line p-2">
-		<svg
-			viewBox="0 0 16 16"
-			class="ml-1 size-3.5 shrink-0 text-faint"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="1.5"
-			stroke-linecap="round"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3 3" /></svg
-		>
+		<Icon name="search" class="ml-1 size-3.5 shrink-0 text-faint" />
 		<input
 			bind:value={query}
 			oninput={() => (active = 0)}
@@ -120,8 +114,7 @@
 	>
 		{#if !scan && scanning}
 			<p class="flex items-center justify-center gap-2 px-3 py-8 text-[12px] text-muted">
-				<span
-					class="size-3 animate-spin rounded-full border-[1.5px] border-fg border-t-transparent"
+				<span class="size-3 animate-spin rounded-full border-[1.5px] border-fg border-t-transparent"
 				></span>
 				Looking for git repositories…
 			</p>
@@ -143,17 +136,7 @@
 					onpointermove={() => (active = i)}
 					onclick={() => onpick(repo.path)}
 				>
-					<svg
-						viewBox="0 0 16 16"
-						class={['size-3.5 shrink-0', selected ? 'text-fg' : 'text-faint']}
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.5"
-						stroke-linejoin="round"
-						><path
-							d="M2 4.5c0-.6.4-1 1-1h3.3l1.4 1.5H13c.6 0 1 .4 1 1V12c0 .6-.4 1-1 1H3c-.6 0-1-.4-1-1z"
-						/></svg
-					>
+					<Icon name="folder" class={['size-3.5 shrink-0', selected ? 'text-fg' : 'text-faint']} />
 					<span class="min-w-0 flex-1">
 						<span class="flex items-center gap-1.5">
 							<span class="truncate text-[12.5px] font-medium">{repo.name}</span>
@@ -171,15 +154,7 @@
 						{repo.active ? timeAgo(repo.active) : 'no commits'}
 					</span>
 					{#if selected}
-						<svg
-							viewBox="0 0 16 16"
-							class="size-3.5 shrink-0 text-fg"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
-							stroke-linecap="round"
-							stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7" /></svg
-						>
+						<Icon name="check" class="size-3.5 shrink-0 text-fg" weight={2} />
 					{/if}
 				</button>
 			{:else}
@@ -227,8 +202,7 @@
 			onclick={choose}
 		>
 			{#if picking}
-				<span
-					class="size-3 animate-spin rounded-full border-[1.5px] border-fg border-t-transparent"
+				<span class="size-3 animate-spin rounded-full border-[1.5px] border-fg border-t-transparent"
 				></span>
 				Waiting for the dialog…
 			{:else}

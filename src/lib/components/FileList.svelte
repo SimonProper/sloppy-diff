@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { DiffFile } from '$lib/diff/types';
@@ -87,20 +88,7 @@
 		iconOnly
 	>
 		{#snippet before(option)}
-			<svg
-				viewBox="0 0 16 16"
-				class="size-3"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.5"
-				stroke-linecap="round"
-			>
-				{#if option.value === 'list'}
-					<path d="M3 4h10M3 8h10M3 12h10" />
-				{:else}
-					<path d="M3 3.5h5M6 8h7M6 12.5h7M4.5 3.5v9H6M4.5 8H6" />
-				{/if}
-			</svg>
+			<Icon name={option.value === 'list' ? 'list' : 'tree'} class="size-3" />
 		{/snippet}
 	</SegmentedControl>
 </div>
@@ -110,14 +98,7 @@
 	<div
 		class="flex h-8 items-center gap-2 rounded-full border border-line bg-canvas px-2.5 text-faint focus-within:border-muted"
 	>
-		<svg
-			viewBox="0 0 16 16"
-			class="size-3 shrink-0"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="1.5"
-			aria-hidden="true"><circle cx="7" cy="7" r="4" /><path d="m10 10 3 3" /></svg
-		>
+		<Icon name="search" class="size-3 shrink-0" />
 		<input
 			id={searchId}
 			type="text"
@@ -146,15 +127,7 @@
 				}}
 				variant="ghost"
 				size="xs"
-				icon
-				><svg
-					viewBox="0 0 16 16"
-					class="size-3"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.5"
-					aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg
-				></Button
+				icon><Icon name="close" class="size-3" /></Button
 			>
 		{/if}
 	</div>
@@ -205,15 +178,10 @@
 						aria-expanded={open}
 						onclick={() => fold(node.path)}
 					>
-						<svg
-							viewBox="0 0 16 16"
+						<Icon
+							name="chevron-down"
 							class={['size-3 shrink-0 text-faint transition-transform', !open && '-rotate-90']}
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.5"
-							stroke-linecap="round"
-							stroke-linejoin="round"><path d="m4 6 4 4 4-4" /></svg
-						>
+						/>
 						<span class="min-w-0 flex-1 truncate">{node.name}</span>
 						<span class="shrink-0 font-mono text-[10.5px] tabular-nums opacity-70">
 							<span class="text-add">+{node.additions}</span>

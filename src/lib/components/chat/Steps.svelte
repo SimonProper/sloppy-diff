@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import type { Snippet } from 'svelte';
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
@@ -85,15 +86,11 @@
 		aria-expanded={open}
 		onclick={() => (chosen = !open)}
 	>
-		<svg
-			viewBox="0 0 16 16"
+		<Icon
+			name="chevron-right"
 			class={['size-3 shrink-0 transition-transform', open && 'rotate-90']}
-			fill="none"
-			stroke="currentColor"
-			stroke-width="1.75"
-			stroke-linecap="round"
-			stroke-linejoin="round"><path d="m6 4 4 4-4 4" /></svg
-		>
+			weight={1.75}
+		/>
 		<ToolText text={summary} />
 	</button>
 

@@ -1,4 +1,5 @@
 <script lang="ts" generics="T extends string">
+	import Icon from '$lib/components/Icon.svelte';
 	/** A native select drawn as a pill, AgentPicker's look, for a choice that takes no room. */
 	interface Props {
 		options: { value: T; label: string; title?: string }[];
@@ -30,14 +31,8 @@
 			>
 		{/each}
 	</select>
-	<svg
-		viewBox="0 0 16 16"
+	<Icon
+		name="chevron-down"
 		class="pointer-events-none absolute top-1/2 right-1.5 size-3 -translate-y-1/2 text-muted"
-		fill="none"
-		stroke="currentColor"
-		stroke-width="1.5"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-		aria-hidden="true"><path d="m4.5 6.5 3.5 3 3.5-3" /></svg
-	>
+	/>
 </div>

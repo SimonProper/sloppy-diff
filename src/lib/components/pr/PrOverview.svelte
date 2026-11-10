@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
+	import type { IconName } from '$lib/icons';
 	import { page } from '$app/state';
 	import type { DiffFile } from '$lib/diff/types';
 	import { addComment, finishReview } from '$lib/pr/pr.remote';
@@ -83,9 +85,6 @@
 
 	const status = $derived(pr.isDraft && pr.state === 'OPEN' ? 'Draft' : pr.state.toLowerCase());
 
-	/** A ring for the end of a branch line in an icon, centred on x, y. */
-	const ring = (x: number, y: number) => `M${x + 1.5} ${y}a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0`;
-
 	const branch = $derived.by((): [string, string] | null => {
 		if (pr.state !== 'OPEN') return null;
 		if (pr.mergeable === 'CONFLICTING') return [`Conflicts with ${pr.baseRefName}`, 'text-del'];
@@ -136,11 +135,11 @@
 	);
 
 	// a check's icon and its colour
-	const OUTCOME: Record<CheckOutcome, [string, string]> = {
-		failing: ['M5 5l6 6M11 5l-6 6', 'text-del'],
-		running: ['M8 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11M8 5.5V8l1.5 1.5', 'text-mod'],
-		passed: ['M3.5 8.5l3 3 6-6.5', 'text-add'],
-		skipped: ['M4.5 8h7', 'text-faint']
+	const OUTCOME: Record<CheckOutcome, [IconName, string]> = {
+		failing: ['close', 'text-del'],
+		running: ['clock', 'text-mod'],
+		passed: ['check', 'text-add'],
+		skipped: ['minus', 'text-faint']
 	};
 	const took = (seconds: number) => {
 		const s = Math.round(seconds);
@@ -197,9 +196,9 @@
 								>
 									<Avatar src={reviewer.avatar} />
 									{#if reviewer.state === 'APPROVED'}
-										{@render badge('M3 6.2 5 8l4-4.5', 'text-add')}
+										{@render badge('check', 'text-add')}
 									{:else if reviewer.state === 'CHANGES_REQUESTED'}
-										{@render badge('M3.5 3.5l5 5M8.5 3.5l-5 5', 'text-del')}
+										{@render badge('close', 'text-del')}
 									{/if}
 								</span>
 							{/each}
@@ -216,10 +215,7 @@
 						target="_blank"
 						rel="noopener noreferrer"
 					>
-						{@render icon(
-							'M2 4.5l1.2 1.2L5.5 3.5M2 10l1.2 1.2L5.5 9M8 4.5h6M8 10h6',
-							failing ? 'text-del' : running ? 'text-mod' : 'text-faint'
-						)}
+						{@render icon('checklist', failing ? 'text-del' : running ? 'text-mod' : 'text-faint')}
 						{#if failing}<span class="text-del">{failing} failing</span>{/if}
 						{#if running}<span class="text-mod">{running} running</span>{/if}
 						{done}
@@ -228,10 +224,7 @@
 
 				{#if branch}
 					<span class={['flex items-center gap-1.5', branch[1]]}>
-						{@render icon(
-							ring(4, 3.5) + ring(4, 12.5) + ring(12, 5) + 'M4 5v6M12 6.5c0 3-4 3-7 5',
-							branch[1] === 'text-muted' ? 'text-faint' : branch[1]
-						)}
+						{@render icon('branch', branch[1] === 'text-muted' ? 'text-faint' : branch[1])}
 						{branch[0]}
 					</span>
 				{/if}
@@ -244,7 +237,7 @@
 						rel="noopener noreferrer"
 						title={issue.title}
 					>
-						{@render icon('M8 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11M8 7.5v1', 'text-faint')}
+						{@render icon('issue', 'text-faint')}
 						Closes <span class="font-mono text-[11px] text-fg">#{issue.number}</span>
 					</a>
 				{/each}
@@ -276,15 +269,11 @@
 						<summary
 							class="flex cursor-pointer list-none items-center gap-2 px-3.5 py-2 text-[12px] text-muted hover:bg-subtle [&::-webkit-details-marker]:hidden"
 						>
-							<svg
-								viewBox="0 0 16 16"
+							<Icon
+								name="chevron-right"
 								class="size-3.5 shrink-0 text-faint transition-transform group-open:rotate-90"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.75"
-								stroke-linecap="round"
-								stroke-linejoin="round"><path d="m6 4 4 4-4 4" /></svg
-							>
+								weight={1.75}
+							/>
 							{done}
 						</summary>
 						<div class="divide-y divide-line border-t border-line">
@@ -361,31 +350,13 @@
 	</svelte:element>
 {/snippet}
 
-{#snippet icon(d: string, colour: string)}
-	<svg
-		viewBox="0 0 16 16"
-		class={['size-3.5 shrink-0', colour || 'text-faint']}
-		fill="none"
-		stroke="currentColor"
-		stroke-width="1.5"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-	>
-		<path {d} />
-	</svg>
+{#snippet icon(name: IconName, colour: string)}
+	<Icon {name} class={['size-3.5 shrink-0', colour || 'text-faint']} />
 {/snippet}
 
 <!-- a reviewer's verdict on the corner of their avatar -->
-{#snippet badge(d: string, colour: string)}
+{#snippet badge(name: IconName, colour: string)}
 	<span class="absolute -right-1 -bottom-1 grid size-2.5 place-items-center rounded-full bg-canvas">
-		<svg
-			viewBox="0 0 12 12"
-			class={['size-2.5', colour]}
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"><path {d} /></svg
-		>
+		<Icon {name} class={['size-2.5', colour]} weight={2.5} />
 	</span>
 {/snippet}

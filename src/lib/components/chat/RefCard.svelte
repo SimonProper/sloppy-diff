@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import Button from '$lib/components/Button.svelte';
@@ -75,14 +76,13 @@
 				onclose();
 			}}
 		>
-			<svg
-				viewBox="0 0 16 16"
+			<Icon
+				name="caret-right"
 				class={[
 					'size-3 shrink-0 text-faint transition-transform duration-150 ease-out',
 					turned && 'rotate-90'
 				]}
-				fill="currentColor"><path d="M6 4l4 4-4 4z" /></svg
-			>
+			/>
 			<span class="truncate text-muted">{name} <span class="text-faint">· {label}</span></span>
 		</button>
 		{#if onjump && jump}

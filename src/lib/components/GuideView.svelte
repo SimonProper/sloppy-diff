@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import SidebarLayout, { diffWidth } from './SidebarLayout.svelte';
 	import type { Snippet } from 'svelte';
@@ -406,15 +407,10 @@
 										title={listed(section) ? 'Hide its files' : 'Show its files'}
 										onclick={() => toggleList(section)}
 									>
-										<svg
-											viewBox="0 0 16 16"
+										<Icon
+											name="chevron-down"
 											class={['size-3 transition-transform', !listed(section) && '-rotate-90']}
-											fill="none"
-											stroke="currentColor"
-											stroke-width="1.5"
-											stroke-linecap="round"
-											stroke-linejoin="round"><path d="m4 6 4 4 4-4" /></svg
-										>
+										/>
 									</button>
 								{/if}
 							</div>
@@ -481,18 +477,7 @@
 				<div
 					class="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-subtle px-5 py-2 text-[12px] text-muted"
 				>
-					<svg
-						viewBox="0 0 16 16"
-						class="size-3.5 shrink-0 text-faint"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.5"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5V5H5" /><path
-							d="M8 5.5V8l1.75 1.25"
-						/></svg
-					>
+					<Icon name="history" class="size-3.5 shrink-0 text-faint" />
 					<span>
 						<span class="font-medium text-fg">Written for an earlier version of this branch.</span>
 						{#if guide.changed}
@@ -610,18 +595,13 @@
 											title="Show what this step is about"
 											aria-label="Show the description of {section.title}"
 										>
-											<svg
-												viewBox="0 0 16 16"
+											<Icon
+												name="chevron-down"
 												class={[
 													'size-3.5 transition-transform',
 													described === section.id && 'rotate-180'
 												]}
-												fill="none"
-												stroke="currentColor"
-												stroke-width="1.5"
-												stroke-linecap="round"
-												stroke-linejoin="round"><path d="m4 6 4 4 4-4" /></svg
-											>
+											/>
 										</Button>
 									{/if}
 									<span class="flex-1"></span>
@@ -687,15 +667,7 @@
 		]}
 		onclick={() => toggleReviewed(section)}
 	>
-		<svg
-			viewBox="0 0 16 16"
-			class="size-3"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7" /></svg
-		>
+		<Icon name="check" class="size-3" weight={2} />
 		{done ? 'Reviewed' : 'Mark reviewed'}
 	</button>
 {/snippet}
@@ -765,15 +737,7 @@
 {/snippet}
 
 {#snippet checkmark(className: string)}
-	<svg
-		viewBox="0 0 16 16"
-		class={['size-2.5', className]}
-		fill="none"
-		stroke="currentColor"
-		stroke-width="2.5"
-		stroke-linecap="round"
-		stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7" /></svg
-	>
+	<Icon name="check" class={['size-2.5', className]} weight={2.5} />
 {/snippet}
 
 {#snippet description(section: GuideSection)}

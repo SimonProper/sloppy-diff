@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import { onMount, tick } from 'svelte';
 	import { errorText } from '$lib/errors';
@@ -323,19 +324,7 @@
 							size="lg"
 							class="font-medium"
 						>
-							<svg
-								viewBox="0 0 16 16"
-								class="size-3.5"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.4"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
-								>{#if expanded}<path d="M6 2v4H2m8-4v4h4M6 14v-4H2m8 4v-4h4" />{:else}<path
-										d="M6 2H2v4m8-4h4v4M2 10v4h4m8-4v4h-4"
-									/>{/if}</svg
-							>
+							<Icon name={expanded ? 'fullscreen-exit' : 'fullscreen'} weight={1.4} />
 							{expanded ? 'Exit expanded view' : 'Expand'}
 						</Button>
 						{#if !expanded}

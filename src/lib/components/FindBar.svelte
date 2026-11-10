@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import { tick, untrack } from 'svelte';
 	import Button from './Button.svelte';
 	import { clearCurrent, find, search, show, type Match } from '$lib/find.svelte';
@@ -88,7 +89,7 @@
 			disabled={!matches.length}
 			onclick={() => step(-1)}
 		>
-			{@render chevron('m4 10 4-4 4 4')}
+			<Icon name="chevron-up" />
 		</Button>
 		<Button
 			variant="ghost"
@@ -99,25 +100,13 @@
 			disabled={!matches.length}
 			onclick={() => step(1)}
 		>
-			{@render chevron('m4 6 4 4 4-4')}
+			<Icon name="chevron-down" />
 		</Button>
 		<Button variant="ghost" size="sm" icon aria-label="Close" title="Close  esc" onclick={close}>
-			{@render chevron('m4.5 4.5 7 7m0-7-7 7')}
+			<Icon name="close" />
 		</Button>
 	</div>
 {/if}
-
-{#snippet chevron(d: string)}
-	<svg
-		viewBox="0 0 16 16"
-		class="size-3.5"
-		fill="none"
-		stroke="currentColor"
-		stroke-width="1.5"
-		stroke-linecap="round"
-		stroke-linejoin="round"><path {d} /></svg
-	>
-{/snippet}
 
 <style>
 	/* what's found, the one it's on stronger. Here rather than in layout.css, whose optimizer

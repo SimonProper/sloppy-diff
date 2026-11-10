@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import { timeAgo, type Commit } from '$lib/refs';
 
@@ -125,14 +126,7 @@
 		<div
 			class="flex h-8 items-center gap-2 rounded-full border border-line bg-canvas px-2.5 text-faint focus-within:border-muted"
 		>
-			<svg
-				viewBox="0 0 16 16"
-				class="size-3 shrink-0"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.5"
-				aria-hidden="true"><circle cx="7" cy="7" r="4" /><path d="m10 10 3 3" /></svg
-			>
+			<Icon name="search" class="size-3 shrink-0" />
 			<input
 				id={searchId}
 				type="text"
@@ -160,15 +154,7 @@
 					}}
 					variant="ghost"
 					size="xs"
-					icon
-					><svg
-						viewBox="0 0 16 16"
-						class="size-3"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.5"
-						aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg
-					></Button
+					icon><Icon name="close" class="size-3" /></Button
 				>
 			{/if}
 		</div>

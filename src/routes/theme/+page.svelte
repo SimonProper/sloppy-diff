@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import { buttonClass } from '$lib/components/Button.svelte';
 	import { afterNavigate } from '$app/navigation';
 	import FileDiff from '$lib/components/FileDiff.svelte';
@@ -251,14 +252,7 @@ The theme I want: `;
 		aria-label="Reset {label}"
 		onclick={() => reset(name)}
 	>
-		<svg
-			viewBox="0 0 16 16"
-			class="size-3"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="1.5"
-			stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg
-		>
+		<Icon name="close" class="size-3" />
 	</button>
 {/snippet}
 
@@ -270,15 +264,7 @@ The theme I want: `;
 	class="title-bar sticky top-0 z-20 flex h-12 items-center gap-3 border-b border-line bg-canvas px-4 shadow-strip"
 >
 	<a href={back} class={buttonClass({ size: 'lg', icon: true })} title="Back" aria-label="Back">
-		<svg
-			viewBox="0 0 16 16"
-			class="size-3.5"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="1.5"
-			stroke-linecap="round"
-			stroke-linejoin="round"><path d="M9.5 3.5 5 8l4.5 4.5" /></svg
-		>
+		<Icon name="chevron-left" />
 	</a>
 	<h1 class="text-[13px] font-medium">Customize theme</h1>
 </header>
@@ -329,14 +315,7 @@ The theme I want: `;
 				title="A copy of {current?.label || 'this theme'} to make your own"
 				onclick={create}
 			>
-				<svg
-					viewBox="0 0 16 16"
-					class="size-3"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.5"
-					stroke-linecap="round"><path d="M8 3v10M3 8h10" /></svg
-				>
+				<Icon name="plus" class="size-3" />
 				New theme
 			</button>
 		</div>

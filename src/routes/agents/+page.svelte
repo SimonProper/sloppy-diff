@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import { goto, preloadCode, preloadData } from '$app/navigation';
 	import { page } from '$app/state';
 	import Button from '$lib/components/Button.svelte';
@@ -534,14 +535,7 @@
 									aria-label="New session in {label(t)}"
 									onclick={() => newSession(t.path)}
 								>
-									<svg
-										viewBox="0 0 16 16"
-										class="size-3.5"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="1.75"
-										stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg
-									>
+									<Icon name="plus" weight={1.75} />
 								</button>
 								{#if !t.main}
 									<button
@@ -552,14 +546,7 @@
 										disabled={busy(t)}
 										onclick={() => (removing = t)}
 									>
-										<svg
-											viewBox="0 0 16 16"
-											class="size-3"
-											fill="none"
-											stroke="currentColor"
-											stroke-width="1.75"
-											stroke-linecap="round"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg
-										>
+										<Icon name="close" class="size-3" weight={1.75} />
 									</button>
 								{/if}
 							</div>
@@ -658,14 +645,7 @@
 								aria-label="Close {s.title}"
 								onclick={() => close(s)}
 							>
-								<svg
-									viewBox="0 0 16 16"
-									class="size-3"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.75"
-									stroke-linecap="round"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg
-								>
+								<Icon name="close" class="size-3" weight={1.75} />
 							</button>
 						</div>
 					{/each}
@@ -690,15 +670,7 @@
 							? `Fetched ${age(lastFetch.at)} ago`
 							: 'Not fetched yet'}
 				</span>
-				<svg
-					viewBox="0 0 16 16"
-					class={['size-3', lastFetch?.fetching && 'animate-spin']}
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.5"
-					stroke-linecap="round"
-					stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5V5h-2.5" /></svg
-				>
+				<Icon name="refresh" class={['size-3', lastFetch?.fetching && 'animate-spin']} />
 			</button>
 			<button
 				type="button"

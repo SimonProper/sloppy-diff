@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import { modal } from '$lib/modal';
 	import Button from '$lib/components/Button.svelte';
 	import { cubicOut } from 'svelte/easing';
@@ -210,14 +211,7 @@
 				</SegmentedControl>
 			{/if}
 			<Button variant="ghost" icon aria-label="Close" onclick={onclose}>
-				<svg
-					viewBox="0 0 16 16"
-					class="size-3.5"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.5"
-					stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8" /></svg
-				>
+				<Icon name="close" />
 			</Button>
 		</div>
 
@@ -290,22 +284,7 @@
 									class="grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-subtle text-muted"
 									aria-hidden="true"
 								>
-									<svg
-										viewBox="0 0 16 16"
-										class="size-4"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="1.4"
-										stroke-linecap="round"
-										stroke-linejoin="round"
-										><circle cx="4.5" cy="3.5" r="1.5" /><circle
-											cx="4.5"
-											cy="12.5"
-											r="1.5"
-										/><circle cx="11.5" cy="5" r="1.5" /><path
-											d="M4.5 5v6M11.5 6.5c0 3-7 2-7 4.5"
-										/></svg
-									>
+									<Icon name="branch" class="size-4" weight={1.4} />
 								</span>
 								<div>
 									<p class="text-[12.5px] font-medium">
@@ -359,15 +338,7 @@
 							{commits}
 							onselect={(v) => (start = v)}
 						/>
-						<svg
-							viewBox="0 0 16 16"
-							class="size-3.5 shrink-0 text-faint"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.5"
-							stroke-linecap="round"
-							stroke-linejoin="round"><path d="M3 8h10M9.5 4.5 13 8l-3.5 3.5" /></svg
-						>
+						<Icon name="arrow-right" class="size-3.5 shrink-0 text-faint" />
 						<RefPicker
 							label="stop"
 							value={stop}
@@ -437,16 +408,7 @@
 				{#if tab === 'branch' && branchNeedsRange}
 					<Button variant="solid" size="lg" onclick={chooseCommitRange}>
 						Choose a commit range
-						<svg
-							viewBox="0 0 16 16"
-							class="size-3.5"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.5"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							aria-hidden="true"><path d="M3 8h10M9.5 4.5 13 8l-3.5 3.5" /></svg
-						>
+						<Icon name="arrow-right" />
 					</Button>
 				{:else}
 					{#if range?.hasGuide}

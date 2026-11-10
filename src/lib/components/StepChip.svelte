@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	export interface Step {
 		n: number;
 		title: string;
@@ -23,15 +24,7 @@
 	aria-label="Also in step {n}: {title}"
 >
 	{#if done}
-		<svg
-			viewBox="0 0 16 16"
-			class="size-2"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2.5"
-			stroke-linecap="round"
-			stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7" /></svg
-		>
+		<Icon name="check" class="size-2" weight={2.5} />
 	{:else}
 		{n}
 	{/if}

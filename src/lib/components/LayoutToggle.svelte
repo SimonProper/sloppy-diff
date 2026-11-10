@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import type { Layout } from '$lib/diff/split';
 	import { remember } from '$lib/prefs';
 	import SegmentedControl from './SegmentedControl.svelte';
@@ -18,20 +19,6 @@
 
 <SegmentedControl options={OPTIONS} value={layout} onchange={choose} label="Layout">
 	{#snippet before(option)}
-		<svg
-			viewBox="0 0 16 16"
-			class="size-3.5"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="1.5"
-			stroke-linejoin="round"
-		>
-			<rect x="2" y="3" width="12" height="10" rx="2" />
-			{#if option.value === 'split'}
-				<path d="M8 3v10" />
-			{:else}
-				<path d="M4.5 6.5h7M4.5 9.5h7" stroke-linecap="round" />
-			{/if}
-		</svg>
+		<Icon name={option.value === 'split' ? 'split' : 'unified'} />
 	{/snippet}
 </SegmentedControl>

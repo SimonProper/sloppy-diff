@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { tick } from 'svelte';
@@ -292,15 +293,7 @@
 		]}
 		aria-label="Close the tab of {name}"
 		title="Close the tab, the worktree stays  ⌘W"
-		onclick={() => close(key)}
-		><svg
-			viewBox="0 0 16 16"
-			class="size-2.5"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg
-		></button
+		onclick={() => close(key)}><Icon name="close" class="size-2.5" weight={2} /></button
 	>
 {/snippet}
 
@@ -421,15 +414,7 @@
 				title="All worktrees"
 				aria-label="All worktrees{needing ? `, ${needing} without a tab need you` : ''}"
 			>
-				<svg
-					viewBox="0 0 16 16"
-					class="size-3.5"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.75"
-					stroke-linecap="round"
-					stroke-linejoin="round"><path d="m4 6 4 4 4-4" /></svg
-				>
+				<Icon name="chevron-down" weight={1.75} />
 				{#if needing || done}
 					<span
 						class={[

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import Button, { buttonClass } from '$lib/components/Button.svelte';
 	import { tick } from 'svelte';
 	import { beforeNavigate, goto, preloadData } from '$app/navigation';
@@ -664,8 +665,7 @@
 							>
 								<span class="shrink-0 text-faint">from</span>
 								<span class="truncate font-mono text-fg">{branchSel.base}</span>
-								<span class="shrink-0 font-mono text-fg">{branchSel.mergeBase.slice(0, 7)}</span
-								>
+								<span class="shrink-0 font-mono text-fg">{branchSel.mergeBase.slice(0, 7)}</span>
 								{#if branchSel.merged}
 									<span
 										class="rounded-sm border border-line px-1 text-[10px] font-medium text-muted"
@@ -684,14 +684,7 @@
 								{span.first === span.last
 									? `commit ${span.first}`
 									: `commits ${span.first}–${span.last}`} of {span.total}
-								<svg
-									viewBox="0 0 16 16"
-									class="size-3"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.75"
-									stroke-linecap="round"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg
-								>
+								<Icon name="close" class="size-3" weight={1.75} />
 							</Button>
 						{/if}
 					{:else if data.mode === 'commit'}
@@ -718,15 +711,7 @@
 							disabled={!older}
 							onclick={() => older && navigate(commitParams(older))}
 						>
-							<svg
-								viewBox="0 0 16 16"
-								class="size-3.5"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.75"
-								stroke-linecap="round"
-								stroke-linejoin="round"><path d="m10 3.5-4.5 4.5 4.5 4.5" /></svg
-							>
+							<Icon name="chevron-left" weight={1.75} />
 						</Button>
 						<RefPicker
 							compact
@@ -757,15 +742,7 @@
 							disabled={!newer}
 							onclick={() => newer && navigate(commitParams(newer))}
 						>
-							<svg
-								viewBox="0 0 16 16"
-								class="size-3.5"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.75"
-								stroke-linecap="round"
-								stroke-linejoin="round"><path d="m6 3.5 4.5 4.5L6 12.5" /></svg
-							>
+							<Icon name="chevron-right" weight={1.75} />
 						</Button>
 						{#if lane && at >= 0}
 							{@const label = position
@@ -780,14 +757,7 @@
 									onclick={() => navigate({ branch: lane.name, view: null }, true)}
 								>
 									{label}
-									<svg
-										viewBox="0 0 16 16"
-										class="size-3"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="1.75"
-										stroke-linecap="round"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg
-									>
+									<Icon name="close" class="size-3" weight={1.75} />
 								</Button>
 							{:else}
 								<!-- the default branch has no whole-branch view to go back to -->
@@ -848,15 +818,7 @@
 							aria-label="Swap from and to"
 							onclick={() => navigate({ from: data.inputs.to, to: data.inputs.from || 'HEAD' })}
 						>
-							<svg
-								viewBox="0 0 16 16"
-								class="size-3.5"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.5"
-								stroke-linecap="round"
-								stroke-linejoin="round"><path d="M2.5 5.5h10l-3-3M13.5 10.5h-10l3 3" /></svg
-							>
+							<Icon name="swap" />
 						</Button>
 						<RefPicker
 							compact
@@ -921,18 +883,7 @@
 							aria-label="Writing a guide"
 						></span>
 					{:else}
-						<svg
-							viewBox="0 0 16 16"
-							class="size-3.5"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.5"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							><path
-								d="M8 2.5 9.3 6.2 13 7.5 9.3 8.8 8 12.5 6.7 8.8 3 7.5l3.7-1.3zM12.5 11.5l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z"
-							/></svg
-						>
+						<Icon name="sparkle" />
 					{/if}
 					Guides
 					{#if guideJob.failure && !guideJob.running}
@@ -1031,8 +982,7 @@
 			<SegmentedControl options={tabs} value={urlView} onchange={switchView} label="View">
 				{#snippet after(option)}
 					{#if option.value === 'guide' && diff.guide}
-						<span class="size-1.5 rounded-full bg-fg" title="A guide exists for this range"
-						></span>
+						<span class="size-1.5 rounded-full bg-fg" title="A guide exists for this range"></span>
 					{/if}
 				{/snippet}
 			</SegmentedControl>

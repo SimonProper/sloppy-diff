@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import type { Snippet } from 'svelte';
 	import Editor from './Editor.svelte';
 
@@ -106,22 +107,12 @@
 			onclick={() => (onstop ? onstop() : onsend(value.trim()))}
 		>
 			{#if onstop}
-				<svg viewBox="0 0 16 16" class="size-2.5" fill="currentColor"
-					><rect x="3" y="3" width="10" height="10" rx="1.5" /></svg
-				>
+				<Icon name="stop" class="size-2.5" />
 			{:else if busy}
 				<span class="spin size-3 rounded-full border-[1.5px] border-surface/40 border-t-surface"
 				></span>
 			{:else}
-				<svg
-					viewBox="0 0 16 16"
-					class="size-3"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"><path d="M8 12.5v-9M4 7l4-4 4 4" /></svg
-				>
+				<Icon name="arrow-up" class="size-3" weight={2} />
 			{/if}
 		</button>
 	</div>

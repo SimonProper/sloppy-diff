@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import { tick, untrack } from 'svelte';
 	import type { DiffFile, DiffLine, Hunk } from '$lib/diff/types';
@@ -526,15 +527,10 @@
 					aria-label={open ? 'Collapse file' : 'Expand file'}
 					onclick={toggle}
 				>
-					<svg
-						viewBox="0 0 16 16"
+					<Icon
+						name="chevron-down"
 						class={['size-3.5 transition-transform', !open && '-rotate-90']}
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.5"
-						stroke-linecap="round"
-						stroke-linejoin="round"><path d="m4 6 4 4 4-4" /></svg
-					>
+					/>
 				</Button>
 				<StatusBadge status={file.status} />
 				<span class="min-w-0 truncate font-mono text-[12.5px]">
@@ -585,15 +581,7 @@
 								: 'questions'} to AI in this file, open the first"
 							onclick={() => threads?.openLens(headerThreads[0].id)}
 						>
-							<svg
-								viewBox="0 0 16 16"
-								class="size-3"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.5"
-								stroke-linecap="round"
-								stroke-linejoin="round"><path d="M3 3.5h10v7H7.5L4.5 13v-2.5H3z" /></svg
-							>{headerThreads.length}
+							<Icon name="comment" class="size-3" />{headerThreads.length}
 						</Button>
 					{/if}
 					{#if canShowWhole && open}
@@ -612,20 +600,7 @@
 							onclick={toggleWhole}
 						>
 							<!-- arrows apart to unfold the unchanged lines, together to fold them away -->
-							<svg
-								viewBox="0 0 16 16"
-								class="size-3.5"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.5"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								><path
-									d={showWhole
-										? 'M3 8h10M8 1.5v4M5.5 3 8 5.5 10.5 3M8 14.5v-4M5.5 13 8 10.5 10.5 13'
-										: 'M3 8h10M8 5.5v-4M5.5 4 8 1.5 10.5 4M8 10.5v4M5.5 12 8 14.5 10.5 12'}
-								/></svg
-							>
+							<Icon name={showWhole ? 'fold' : 'unfold'} />
 						</button>
 					{/if}
 					{#if file.language}
@@ -644,16 +619,7 @@
 							title="View the file in the diff"
 						>
 							<!-- arrows out to the corners, the file opened up in the full diff -->
-							<svg
-								viewBox="0 0 16 16"
-								class="size-3.5"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.5"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" /></svg
-							>
+							<Icon name="expand" />
 						</a>
 					{/if}
 					{#if onreviewed}
@@ -702,15 +668,7 @@
 									(h > 0 || lead.length > 0) && 'border-t border-t-line'
 								]}
 							>
-								<svg
-									viewBox="0 0 16 16"
-									class="mt-0.5 size-3.5 shrink-0 text-fg"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.5"
-									stroke-linecap="round"
-									><circle cx="8" cy="8" r="6" /><path d="M8 7.5v3.5M8 5v.01" /></svg
-								>
+								<Icon name="info" class="mt-0.5 size-3.5 shrink-0 text-fg" />
 								<p class="whitespace-pre-wrap">{note.text}</p>
 							</div>
 						{/each}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import {
@@ -786,16 +787,7 @@
 			onclick={() => onjump(node.hunks[0])}
 		>
 			<!-- arrows out to the corners, as for a file opened up in the full diff -->
-			<svg
-				viewBox="0 0 16 16"
-				class="size-3"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.5"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" /></svg
-			>
+			<Icon name="expand" class="size-3" />
 			{@render label(
 				'Show in the diff',
 				`Opens the Diff tab at ${node.hunks.length === 1 ? 'its change' : `the first of its ${node.hunks.length} changes`}; the map stays as it is`,

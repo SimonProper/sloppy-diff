@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import { goto } from '$app/navigation';
 	import { repoName } from '$lib/repos';
@@ -24,17 +25,7 @@
 >
 	{#snippet trigger(props)}
 		<Button {...props} size="lg" class="max-w-44" pressed={open} title={repo}>
-			<svg
-				viewBox="0 0 16 16"
-				class="size-3.5 shrink-0 text-faint"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.5"
-				stroke-linejoin="round"
-				><path
-					d="M2 4.5c0-.6.4-1 1-1h3.3l1.4 1.5H13c.6 0 1 .4 1 1V12c0 .6-.4 1-1 1H3c-.6 0-1-.4-1-1z"
-				/></svg
-			>
+			<Icon name="folder" class="size-3.5 shrink-0 text-faint" />
 			<span class="truncate text-[12.5px] font-medium text-fg">{name}</span>
 		</Button>
 	{/snippet}

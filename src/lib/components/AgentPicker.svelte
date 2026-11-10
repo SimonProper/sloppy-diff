@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import { onMount } from 'svelte';
 	import { AGENT_PROVIDERS, type AgentProvider } from '$lib/agent';
 	import { getAgentProvider, setAgentProvider } from '$lib/agent.remote';
@@ -80,16 +81,10 @@
 				<option value={provider.value}>{provider.label}</option>
 			{/each}
 		</select>
-		<svg
-			viewBox="0 0 16 16"
+		<Icon
+			name="chevron-down"
 			class="pointer-events-none absolute top-1/2 right-2 size-3 -translate-y-1/2 text-muted"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="1.5"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			aria-hidden="true"><path d="m4.5 6.5 3.5 3 3.5-3" /></svg
-		>
+		/>
 	</div>
 	<span class="sr-only" role="status">{saving ? 'Saving AI provider…' : ''}</span>
 	{#if failure}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import { page } from '$app/state';
 	import { errorText } from '$lib/errors';
@@ -82,13 +83,7 @@
 						class="grid size-5 place-items-center rounded-full text-muted hover:bg-surface hover:text-fg"
 						aria-label="More"
 					>
-						<svg viewBox="0 0 16 16" class="size-3" fill="currentColor"
-							><circle cx="3" cy="8" r="1.4" /><circle cx="8" cy="8" r="1.4" /><circle
-								cx="13"
-								cy="8"
-								r="1.4"
-							/></svg
-						>
+						<Icon name="more" class="size-3" />
 					</button>
 				{/snippet}
 				{#if updatable}

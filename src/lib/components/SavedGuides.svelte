@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { errorText } from '$lib/errors';
 	import { deleteSavedGuide } from '$lib/guide/guides.remote';
@@ -65,18 +66,7 @@
 				title="{g.title}&#10;Created {new Date(g.createdAt).toLocaleString()}"
 				class="flex min-w-0 flex-1 items-center gap-2.5 py-1.5 pr-2 pl-2"
 			>
-				<svg
-					viewBox="0 0 16 16"
-					class="size-3.5 shrink-0 text-fg"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.5"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					><path
-						d="M8 2.5 9.3 6.2 13 7.5 9.3 8.8 8 12.5 6.7 8.8 3 7.5l3.7-1.3zM12.5 11.5l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z"
-					/></svg
-				>
+				<Icon name="sparkle" class="size-3.5 shrink-0 text-fg" />
 				<span class="min-w-0 flex-1">
 					<span class="block truncate text-[12.5px]">{g.title}</span>
 					<span class="block truncate text-[11px] text-faint">
@@ -111,18 +101,7 @@
 					{#if armed}
 						Delete
 					{:else}
-						<svg
-							viewBox="0 0 16 16"
-							class="size-3.5"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.5"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							><path
-								d="M2.5 4.5h11M6.5 4.5V3h3v1.5M4 4.5l.7 8.5h6.6l.7-8.5M6.8 7v3.5M9.2 7v3.5"
-							/></svg
-						>
+						<Icon name="trash" />
 					{/if}
 				</button>
 			</div>

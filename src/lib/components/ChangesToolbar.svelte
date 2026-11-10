@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import type { Layout } from '$lib/diff/split';
 	import type { ChangeMode, ChangeSummary } from '$lib/diff/types';
@@ -55,19 +56,7 @@
 <Popover bind:open align="end" class="rounded-2xl border border-line bg-surface p-3 shadow-float">
 	{#snippet trigger(props)}
 		<Button {...props} pressed={open}>
-			<svg
-				viewBox="0 0 16 16"
-				class="size-3.5"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.5"
-				stroke-linecap="round"
-				><path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6" /><circle
-					cx="10"
-					cy="4.5"
-					r="1.5"
-				/><circle cx="6" cy="11.5" r="1.5" /></svg
-			>
+			<Icon name="sliders" />
 			View
 		</Button>
 	{/snippet}

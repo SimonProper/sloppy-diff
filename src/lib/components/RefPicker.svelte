@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import { tick } from 'svelte';
 	import { listNav } from '$lib/list-nav';
@@ -229,15 +230,7 @@
 			<span class={['min-w-0 flex-1 truncate text-[12px] text-fg', !display.sha && 'font-mono']}>
 				{display.title}
 			</span>
-			<svg
-				viewBox="0 0 16 16"
-				class="size-3 shrink-0 text-faint"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.5"
-				stroke-linecap="round"
-				stroke-linejoin="round"><path d="m4 6 4 4 4-4" /></svg
-			>
+			<Icon name="chevron-down" class="size-3 shrink-0 text-faint" />
 		</Button>
 	{/snippet}
 
@@ -308,57 +301,13 @@
 			>
 				<span class="mt-0.5 shrink-0 text-faint">
 					{#if item.kind === 'commit'}
-						<svg
-							viewBox="0 0 16 16"
-							class="size-3.5"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.5"
-							><circle cx="8" cy="8" r="2.5" /><path d="M1 8h4.5M10.5 8H15" /></svg
-						>
+						<Icon name="commit" />
 					{:else if item.kind === 'pr'}
-						<svg
-							viewBox="0 0 16 16"
-							class="size-3.5"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.5"
-							stroke-linecap="round"
-							><circle cx="4" cy="3.5" r="1.5" /><circle cx="4" cy="12.5" r="1.5" /><circle
-								cx="12"
-								cy="12.5"
-								r="1.5"
-							/><path d="M4 5v6M12 11V6.5c0-1.5-1-2.5-2.5-2.5H7m1.5-1.5L7 4l1.5 1.5" /></svg
-						>
+						<Icon name="pull-request" />
 					{:else if item.kind === 'tag'}
-						<svg
-							viewBox="0 0 16 16"
-							class="size-3.5"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.5"
-							stroke-linejoin="round"
-							><path d="M2 2h5.5L14 8.5 8.5 14 2 7.5z" /><circle
-								cx="5"
-								cy="5"
-								r="0.75"
-								fill="currentColor"
-							/></svg
-						>
+						<Icon name="tag" />
 					{:else}
-						<svg
-							viewBox="0 0 16 16"
-							class="size-3.5"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.5"
-							stroke-linecap="round"
-							><circle cx="4.5" cy="3.5" r="1.5" /><circle cx="4.5" cy="12.5" r="1.5" /><circle
-								cx="11.5"
-								cy="5"
-								r="1.5"
-							/><path d="M4.5 5v6M11.5 6.5c0 3-7 2-7 4.5" /></svg
-						>
+						<Icon name="branch" />
 					{/if}
 				</span>
 				<span class="min-w-0 flex-1">
@@ -371,8 +320,7 @@
 							]}>{item.title}</span
 						>
 						{#if item.current}
-							<span
-								class="shrink-0 rounded-sm bg-fg/12 px-1 text-[10px] font-medium text-fg"
+							<span class="shrink-0 rounded-sm bg-fg/12 px-1 text-[10px] font-medium text-fg"
 								>HEAD</span
 							>
 						{/if}
@@ -388,15 +336,7 @@
 				<span class="mt-0.5 flex shrink-0 items-center gap-2 text-[11px] text-faint tabular-nums">
 					{#if item.date}{timeAgo(item.date)}{/if}
 					{#if selected}
-						<svg
-							viewBox="0 0 16 16"
-							class="size-3.5 text-fg"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
-							stroke-linecap="round"
-							stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7" /></svg
-						>
+						<Icon name="check" class="size-3.5 text-fg" weight={2} />
 					{/if}
 				</span>
 			</button>

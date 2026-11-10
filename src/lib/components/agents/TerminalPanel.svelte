@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import XTerm from './XTerm.svelte';
 	import {
@@ -74,14 +75,7 @@
 					title="Close, stopping what it runs"
 					onclick={() => close(t.id)}
 				>
-					<svg
-						viewBox="0 0 16 16"
-						class="size-3"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.75"
-						stroke-linecap="round"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg
-					>
+					<Icon name="close" class="size-3" weight={1.75} />
 				</button>
 			</div>
 		{/each}
@@ -92,14 +86,7 @@
 			title="New terminal"
 			onclick={() => open()}
 		>
-			<svg
-				viewBox="0 0 16 16"
-				class="size-3.5"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.75"
-				stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg
-			>
+			<Icon name="plus" weight={1.75} />
 		</button>
 	</div>
 	{#if running}

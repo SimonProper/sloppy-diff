@@ -1,4 +1,5 @@
 <script module lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	/** another way to send what's typed, a quiet button beside the send one */
 	export interface Action {
 		label: string;
@@ -184,15 +185,7 @@
 				disabled={!typed}
 				onclick={() => send(reply.trim())}
 			>
-				<svg
-					viewBox="0 0 16 16"
-					class="size-2.5"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"><path d="M8 12.5v-9M4 7l4-4 4 4" /></svg
-				>
+				<Icon name="arrow-up" class="size-2.5" weight={2} />
 			</button>
 		</div>
 	{/if}

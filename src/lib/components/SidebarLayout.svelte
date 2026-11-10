@@ -1,4 +1,5 @@
 <script module lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import type { Layout } from '$lib/diff/split';
 
 	/** the right panel's width, saved under this key when dragged */
@@ -370,16 +371,7 @@
 							data-tip="Open the sidebar · S"
 							onclick={() => setOpen(!open)}
 						>
-							<svg
-								viewBox="0 0 16 16"
-								class="size-4"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.5"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								><rect x="2" y="2.5" width="12" height="11" rx="2" /><path d="M6 2.5v11" /></svg
-							>
+							<Icon name="sidebar" class="size-4" />
 						</Button>
 					{/if}
 					<span></span>
@@ -396,24 +388,7 @@
 								: 'Fold into a rail'}
 							onclick={() => dock(rail)}
 						>
-							<!-- the sidebar icon: its column filled to keep it, a chevron to fold it -->
-							<svg
-								viewBox="0 0 16 16"
-								class="size-3.5"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.5"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-							>
-								<rect x="2" y="2.5" width="12" height="11" rx="2" />
-								<path d="M6 2.5v11" />
-								{#if !rail}
-									<path d="m11 6-2 2 2 2" />
-								{:else}
-									<path d="M4 5v6" stroke-width="2.5" />
-								{/if}
-							</svg>
+							<Icon name={rail ? 'sidebar-keep' : 'sidebar-fold'} />
 							{rail ? 'Keep open' : 'Fold'}
 						</Button>
 					{/if}

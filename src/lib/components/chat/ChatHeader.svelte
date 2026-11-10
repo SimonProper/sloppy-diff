@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import type { Snippet } from 'svelte';
 	import Button, { buttonClass } from '../Button.svelte';
 
@@ -49,15 +50,7 @@
 			aria-label="Back to all conversations"
 			onclick={onback}
 		>
-			<svg
-				viewBox="0 0 16 16"
-				class="size-3.5"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.75"
-				stroke-linecap="round"
-				stroke-linejoin="round"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg
-			>
+			<Icon name="chevron-left" weight={1.75} />
 		</Button>
 	{/if}
 	{#if children}
@@ -78,15 +71,7 @@
 	{@render actions?.()}
 	{#if expand}
 		{#snippet arrows()}
-			<svg
-				viewBox="0 0 16 16"
-				class="size-3.5"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.5"
-				stroke-linecap="round"
-				stroke-linejoin="round"><path d="M9.5 3H13v3.5M6.5 13H3V9.5M13 3 9 7M3 13l4-4" /></svg
-			>
+			<Icon name="expand" />
 		{/snippet}
 		{#if expand.href}
 			<a
@@ -113,14 +98,7 @@
 			aria-label="Close the agent panel"
 			onclick={onclose}
 		>
-			<svg
-				viewBox="0 0 16 16"
-				class="size-3.5"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.5"
-				stroke-linecap="round"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg
-			>
+			<Icon name="close" />
 		</Button>
 	{/if}
 </header>
