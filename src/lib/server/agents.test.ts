@@ -11,6 +11,7 @@ import {
 	followTask,
 	fresh,
 	fromTranscript,
+	listWorktrees,
 	readImage,
 	removeWorktree,
 	saveImage,
@@ -293,6 +294,8 @@ describe('a worktree', () => {
 		expect(await syncOf(repo, 'main')).toMatchObject({ base: 'main', behindBase: 1, aheadBase: 1 });
 		expect(await rebase(repo, 'main')).toEqual({ conflicts: ['a.txt'] });
 		expect((await syncOf(repo, 'main')).conflicts).toEqual(['a.txt']);
+		// its HEAD detached meanwhile, still the branch being rebased
+		expect((await listWorktrees(repo))[0].branch).toBe('feature');
 		await abortOperation(repo);
 		expect((await syncOf(repo, 'main')).conflicts).toBeUndefined();
 	});

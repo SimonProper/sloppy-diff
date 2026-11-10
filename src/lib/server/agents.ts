@@ -54,23 +54,42 @@ export async function listWorktrees(
 ): Promise<Pick<Worktree, 'path' | 'head' | 'branch' | 'main'>[]> {
 	// read every few seconds by the sidebar: unlogged, as sync's status reads are
 	const out = await run(repo, ['worktree', 'list', '--porcelain']);
-	return out
-		.trim()
-		.split('\n\n')
-		.map((block, i) => {
-			const field = (key: string) =>
-				block
-					.split('\n')
-					.find((line) => line.startsWith(`${key} `))
-					?.slice(key.length + 1);
-			return {
-				path: field('worktree') ?? '',
-				head: field('HEAD') ?? '',
-				branch: field('branch')?.replace(/^refs\/heads\//, '') ?? null,
-				main: i === 0
-			};
-		})
-		.filter((w) => w.path && !w.path.endsWith('.bare'));
+	const trees = await Promise.all(
+		out
+			.trim()
+			.split('\n\n')
+			.map(async (block, i) => {
+				const field = (key: string) =>
+					block
+						.split('\n')
+						.find((line) => line.startsWith(`${key} `))
+						?.slice(key.length + 1);
+				const path = field('worktree') ?? '';
+				const branch = field('branch') ?? (path && (await rebasing(path)));
+				return {
+					path,
+					head: field('HEAD') ?? '',
+					branch: branch ? branch.replace(/^refs\/heads\//, '') : null,
+					main: i === 0
+				};
+			})
+	);
+	return trees.filter((w) => w.path && !w.path.endsWith('.bare'));
+}
+
+/** The branch a rebase is on in a worktree, its HEAD detached until the rebase is done. */
+async function rebasing(path: string): Promise<string | undefined> {
+	const names = await run(path, [
+		'rev-parse',
+		'--git-path',
+		'rebase-merge/head-name',
+		'--git-path',
+		'rebase-apply/head-name'
+	]).catch(() => '');
+	for (const name of names.split('\n').filter(Boolean)) {
+		const head = await readFile(resolve(path, name), 'utf8').catch(() => '');
+		if (head.startsWith('refs/heads/')) return head.trim();
+	}
 }
 
 /** The repo's main checkout, where its sessions are filed, whichever worktree `repo` is. */
