@@ -108,8 +108,10 @@
 	});
 	let restored = false;
 	$effect(() => {
-		if (restored || sessionId || fresh || !trees.current) return;
+		// only on arriving: a worktree's own view asked for later stays it
+		if (restored || !trees.current) return;
 		restored = true;
+		if (sessionId || fresh) return;
 		const last = readJson<Record<string, string>>(LAST_SESSION_KEY, {})[cwd];
 		if (last && tree?.sessions.some((s) => s.id === last && s.open)) open({ cwd, session: last });
 	});
@@ -218,12 +220,12 @@
 	}
 
 	/**
-	 * The conflicts for the agent: the prompt put in the worktree's newest open session's field,
-	 * or a new session's, for you to read and send.
+	 * The conflicts for the agent: the prompt put in the field of the session open now when it's
+	 * the worktree's, else a new session's there, for you to read and send.
 	 */
 	function resolve(t: WorktreeStatus) {
 		const text = resolution(t);
-		const session = t.sessions.find((s) => s.open && !s.claude);
+		const session = t.sessions.find((s) => s.id === sessionId && !s.claude);
 		if (session) {
 			drafts[session.id] = text;
 			open({ cwd: t.path, session: session.id });

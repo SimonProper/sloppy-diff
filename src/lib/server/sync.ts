@@ -169,7 +169,8 @@ export async function syncOf(path: string, base: string | null): Promise<Sync> {
 		statusOf(path),
 		base ? quiet(path, ['rev-list', '--left-right', '--count', `${base}...HEAD`]) : '',
 		quiet(path, ['diff', '--shortstat', 'HEAD']),
-		operationIn(path)
+		// a rebase still going isn't one stopped
+		rebasing.has(path) ? undefined : operationIn(path)
 	]);
 	const { unmerged } = status;
 	// a branch made off origin/main often tracks it: then its upstream is the base, counted once,
@@ -214,6 +215,10 @@ async function operationIn(path: string): Promise<Operation | undefined> {
 const store2 = globalThis as { __stashed?: Set<string> };
 const stashed = (store2.__stashed ??= new Set<string>());
 
+/** worktrees the Rebase button's rebase is running in, by path */
+const store3 = globalThis as { __rebasing?: Set<string> };
+const rebasing = (store3.__rebasing ??= new Set<string>());
+
 // ---- what can be done about it
 
 /**
@@ -240,12 +245,15 @@ export async function rebase(
 	path: string,
 	base: string
 ): Promise<{ conflicts?: string[]; stashConflicts?: string[] }> {
+	rebasing.add(path);
 	try {
 		return stashedBack(path, await told(path, ['rebase', '--autostash', '--quiet', base]));
 	} catch (error) {
 		const conflicts = await unmergedIn(path);
 		if (conflicts.length) return { conflicts };
 		throw error;
+	} finally {
+		rebasing.delete(path);
 	}
 }
 
