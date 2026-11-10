@@ -353,13 +353,15 @@
 <!-- a message sent, the lines it was sent with from the diff as the chats show them -->
 {#snippet sent(text: string, first: boolean, images: string[])}
 	{@const message = splitPicked(text)}
-	<UserMessage
-		html={message.text ? markdown.render(message.text) : undefined}
-		context={message.picked}
-		{images}
-		{onjump}
-		{first}
-	/>
+	<Refs {files} source={session ? { repo: session.cwd, rev: '' } : undefined} {onjump}>
+		<UserMessage
+			html={message.text ? markdown.render(message.text) : undefined}
+			context={message.picked}
+			{images}
+			{onjump}
+			{first}
+		/>
+	</Refs>
 {/snippet}
 
 {#snippet stopButton(task: Task)}

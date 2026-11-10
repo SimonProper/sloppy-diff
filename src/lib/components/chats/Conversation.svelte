@@ -268,15 +268,17 @@
 						{@const i = turn.start + j}
 						{@const last = i === thread.messages.length - 1}
 						{#if message.role === 'user'}
-							<UserMessage
-								html={message.text ? markdown.render(message.text) : undefined}
-								context={message.context}
-								images={(message.images ?? []).flatMap(
-									(name) => chatImage({ repo: threads.source.repo, name }).current ?? []
-								)}
-								{onjump}
-								first={i === 0}
-							/>
+							<Refs {files} source={threads.source} {onjump}>
+								<UserMessage
+									html={message.text ? markdown.render(message.text) : undefined}
+									context={message.context}
+									images={(message.images ?? []).flatMap(
+										(name) => chatImage({ repo: threads.source.repo, name }).current ?? []
+									)}
+									{onjump}
+									first={i === 0}
+								/>
+							</Refs>
 						{:else}
 							<div class="mt-3.5">
 								<Trail
