@@ -515,11 +515,19 @@
 								</span>
 							{/if}
 						</button>
-						<div class="flex shrink-0 flex-col items-end">
-							<div class="flex">
+						<!-- its actions, grown into and out of on hover rather than jumped to, open while one runs -->
+						<div
+							class={[
+								'flex shrink-0 flex-col items-end self-start overflow-hidden transition-[width,height,opacity] [interpolate-size:allow-keywords] motion-reduce:transition-none',
+								// opening quick and eased out, folding gentler, eased both ways, fading as it goes
+								!syncing[t.path] &&
+									'h-0 w-0 opacity-0 duration-250 ease-in-out group-focus-within/tree:h-auto group-focus-within/tree:w-auto group-focus-within/tree:opacity-100 group-focus-within/tree:duration-150 group-focus-within/tree:ease-out group-hover/tree:h-auto group-hover/tree:w-auto group-hover/tree:opacity-100 group-hover/tree:duration-150 group-hover/tree:ease-out'
+							]}
+						>
+							<div class="flex shrink-0">
 								<button
 									type="button"
-									class="hidden size-5 place-items-center rounded-full text-muted group-focus-within/tree:grid group-hover/tree:grid hover:bg-canvas hover:text-fg"
+									class="grid size-5 place-items-center rounded-full text-muted hover:bg-canvas hover:text-fg"
 									title="New session in {label(t)}  ⌘N"
 									aria-label="New session in {label(t)}"
 									onclick={() => newSession(t.path)}
@@ -536,7 +544,7 @@
 								{#if !t.main}
 									<button
 										type="button"
-										class="hidden size-5 place-items-center rounded-full text-muted group-focus-within/tree:grid group-hover/tree:grid hover:bg-canvas hover:text-del disabled:opacity-50"
+										class="grid size-5 place-items-center rounded-full text-muted hover:bg-canvas hover:text-del disabled:opacity-50"
 										title={busy(t) ? "Wait for the agent's turn to end" : `Remove ${label(t)}`}
 										aria-label="Remove {label(t)}"
 										disabled={busy(t)}
@@ -554,16 +562,11 @@
 								{/if}
 							</div>
 							<!-- under the +, by the counts that call for them -->
-							<div class="flex gap-1">
+							<div class="flex shrink-0 gap-1">
 								{#each actions(t) as kind (kind)}
 									<button
 										type="button"
-										class={[
-											'h-4 items-center gap-1 rounded-full px-1.5 text-[10.5px] leading-none text-muted ring-1 ring-line hover:text-fg disabled:opacity-50 disabled:hover:text-muted',
-											syncing[t.path]
-												? 'flex'
-												: 'hidden group-focus-within/tree:flex group-hover/tree:flex'
-										]}
+										class="flex h-4 shrink-0 items-center gap-1 rounded-full px-1.5 text-[10.5px] leading-none text-muted ring-1 ring-line ring-inset hover:text-fg disabled:opacity-50 disabled:hover:text-muted"
 										title={busy(t)
 											? "Wait for the agent's turn to end"
 											: kind === 'pull'
