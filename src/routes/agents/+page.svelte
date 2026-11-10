@@ -7,7 +7,7 @@
 	import { HEADER, modes, type Tab } from '$lib/tabs';
 	import { LAST_SESSION_KEY, linkedPr, signal } from '$lib/agents/places';
 	import { getPullRequests } from '$lib/pr/pr.remote';
-	import AskField from '$lib/components/ask/AskField.svelte';
+	import ChatField from '$lib/components/chat/ChatField.svelte';
 	import SessionView from '$lib/components/agents/SessionView.svelte';
 	import Band from '$lib/components/agents/Band.svelte';
 	import SidebarLayout from '$lib/components/SidebarLayout.svelte';
@@ -933,7 +933,7 @@
 					}}
 				>
 					{#key asked}
-						<AskField
+						<ChatField
 							bare
 							bind:value={task}
 							placeholder={target === 'new'

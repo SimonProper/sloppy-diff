@@ -1,4 +1,4 @@
-import type { Thread } from '$lib/ask/types';
+import type { Thread } from '$lib/chats/types';
 import type { DiffFile } from '$lib/diff/types';
 import type { PrSummary } from '$lib/pr/types';
 

@@ -1,17 +1,18 @@
 <script lang="ts">
 	import Button from '$lib/components/Button.svelte';
 	import { untrack } from 'svelte';
-	import { sectionLabel, shortLines } from '$lib/ask/groups';
-	import { rowOf } from '$lib/ask/rows';
-	import { spanLabel } from '$lib/ask/span';
-	import type { Threads } from '$lib/ask/threads.svelte';
+	import { sectionLabel } from '$lib/chats/groups';
+	import { shortLines } from '$lib/diff/span';
+	import { rowOf } from '$lib/chats/rows';
+	import { spanLabel } from '$lib/diff/span';
+	import type { Threads } from '$lib/chats/threads.svelte';
 	import { findHunk } from '$lib/diff/hunks';
 	import type { DiffFile } from '$lib/diff/types';
 	import { errorText } from '$lib/errors';
 	import { commentOn, suggestionFor } from '$lib/pr/comment';
-	import { extensionOf } from '$lib/ask/editor';
+	import { extensionOf } from '$lib/chat/editor';
 	import type { Guide } from '$lib/guide/types';
-	import AskField from './AskField.svelte';
+	import ChatField from '../chat/ChatField.svelte';
 	import Avatar from '../pr/Avatar.svelte';
 
 	interface Props {
@@ -200,7 +201,7 @@
 		<div class="flex items-start">
 			<Avatar src={threads.review?.avatar ?? ''} class="mt-[12px] ml-3 size-5" />
 			<div class="min-w-0 flex-1">
-				<AskField
+				<ChatField
 					bind:value={
 						() => threads.draft?.text ?? '',
 						(v) => {

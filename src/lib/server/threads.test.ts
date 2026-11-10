@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { Thread } from '$lib/ask/types';
+import type { Thread } from '$lib/chats/types';
 import { parseDiff } from '$lib/diff/parse';
 import { renderThread } from './threads';
 

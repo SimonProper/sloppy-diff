@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { mount, unmount, type Snippet } from 'svelte';
-	import { findRef, parseRef, pathIn, type SavedRefs } from '$lib/ask/refs';
-	import type { Anchor } from '$lib/ask/types';
+	import { findRef, parseRef, pathIn, type SavedRefs } from '$lib/chat/refs';
+	import type { Anchor } from '$lib/diff/span';
 	import type { DiffFile } from '$lib/diff/types';
 	import RefCard from './RefCard.svelte';
 

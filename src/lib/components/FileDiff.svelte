@@ -3,10 +3,11 @@
 	import { tick, untrack } from 'svelte';
 	import type { DiffFile, DiffLine, Hunk } from '$lib/diff/types';
 	import type { GuideNote } from '$lib/guide/types';
-	import { selectedSpan, span } from '$lib/ask/rows';
-	import { inSpan } from '$lib/ask/span';
-	import type { Draft, Status, Threads } from '$lib/ask/threads.svelte';
-	import { linesOf, type LineSpan, type Side, type Thread } from '$lib/ask/types';
+	import { selectedSpan, span } from '$lib/chats/rows';
+	import { inSpan } from '$lib/diff/span';
+	import type { Draft, Status, Threads } from '$lib/chats/threads.svelte';
+	import { linesOf, type LineSpan, type Side } from '$lib/diff/span';
+	import { type Thread } from '$lib/chats/types';
 	import { splitRows, type Layout } from '$lib/diff/split';
 	import { displayPath, isGenerated, splitPath } from '$lib/diff/path';
 	import { storedOpen, storeOpen } from '$lib/diff/folds';

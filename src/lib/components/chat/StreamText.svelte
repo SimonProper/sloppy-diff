@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
-	import { advance, blocks, renderBlock, startReveal } from '$lib/ask/reveal';
+	import { advance, blocks, renderBlock, startReveal } from '$lib/chat/reveal';
 
 	interface Props {
 		/** the answer's markdown, as much of it as has arrived */

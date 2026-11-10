@@ -1,4 +1,4 @@
-import type { AskEvent, Step, Thread } from './types';
+import type { ChatEvent, Step, Thread } from './types';
 
 /** An answer on its way: what Claude has said so far, folded from its events. */
 export interface Answer {
@@ -20,7 +20,7 @@ export const startAnswer = (): Answer => ({
 });
 
 /** Folds one event into the answer, in place. */
-export function applyAskEvent(answer: Answer, event: AskEvent): Answer {
+export function applyChatEvent(answer: Answer, event: ChatEvent): Answer {
 	// text before a thought or a tool call was said on the way, not the answer
 	const aside = () => {
 		if (answer.text.trim()) answer.steps.push({ type: 'text', text: answer.text.trim() });

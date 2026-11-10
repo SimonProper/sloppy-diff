@@ -6,7 +6,7 @@
 	import { quintOut } from 'svelte/easing';
 	import { slide } from 'svelte/transition';
 	import { page } from '$app/state';
-	import type { Threads } from '$lib/ask/threads.svelte';
+	import type { Threads } from '$lib/chats/threads.svelte';
 	import type { Layout } from '$lib/diff/split';
 	import type { DiffFile } from '$lib/diff/types';
 	import { columnsOf, lineStats } from '$lib/diff/hunks';

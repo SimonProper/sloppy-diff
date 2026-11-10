@@ -1,5 +1,5 @@
 import { command, query } from '$app/server';
-import type { Suggestion } from '$lib/ask/types';
+import type { Suggestion } from '$lib/chats/types';
 import {
 	addPrComment,
 	addReviewComment,

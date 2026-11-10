@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { straightAnswer } from '$lib/ask/answer';
-	import type { Threads } from '$lib/ask/threads.svelte';
+	import { straightAnswer } from '$lib/chats/answer';
+	import type { Threads } from '$lib/chats/threads.svelte';
 
 	interface Props {
 		threads: Threads;

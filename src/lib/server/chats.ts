@@ -1,19 +1,17 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { linesInDiff, REFS_PROMPT, saveRefs } from '$lib/ask/refs';
+import { linesInDiff, REFS_PROMPT, saveRefs } from '$lib/chat/refs';
 import { checkImageName, imagePath, imageUrl, keepImage } from './images';
 import { providerLabel, type AgentProvider } from '$lib/agent';
 import {
 	branchScope,
-	linesOf,
-	type Anchor,
-	type AskEvent,
-	type LineSpan,
+	type ChatEvent,
 	type Message,
 	type Scope,
 	type Step,
 	type Thread
-} from '$lib/ask/types';
+} from '$lib/chats/types';
+import { linesOf, type Anchor, type LineSpan } from '$lib/diff/span';
 import { checkEffort, checkModel, type Effort } from '$lib/agents/types';
 import { findHunk, lineStats } from '$lib/diff/hunks';
 import { parseDiff } from '$lib/diff/parse';
@@ -56,25 +54,25 @@ const MAX_PR_THREADS_CHARS = 20_000;
 const MAX_PR_COMMENT_CHARS = 2_000;
 const MAX_PR_CONVERSATION_CHARS = 10_000;
 
-const jobs = jobQueue<AskEvent>('ask');
+const jobs = jobQueue<ChatEvent>('chat');
 
 /** Images pasted into the repo's chats, one folder for all, a new chat having no thread yet */
-const askImages = (root: string) => join(repoDir(root), 'ask-images');
+const chatImages = (root: string) => join(repoDir(root), 'chat-images');
 
 /** An image pasted for a chat's next question: its name. */
-export const saveAskImage = (root: string, type: string, data: string) =>
-	keepImage(askImages(root), type, data);
+export const saveChatImage = (root: string, type: string, data: string) =>
+	keepImage(chatImages(root), type, data);
 
 /** An image of the repo's chats, as a data URL. */
-export const readAskImage = (root: string, name: string) => imageUrl(askImages(root), name);
+export const readChatImage = (root: string, name: string) => imageUrl(chatImages(root), name);
 
 const jobKey = (root: string, scope: Scope, thread: string) => `${root}\0${scope}\0${thread}`;
 
-export function getAskJob(root: string, scope: Scope, thread: string) {
+export function getChatJob(root: string, scope: Scope, thread: string) {
 	return jobs.get(jobKey(root, scope, thread));
 }
 
-export function cancelAsk(root: string, scope: Scope, thread: string) {
+export function cancelChat(root: string, scope: Scope, thread: string) {
 	jobs.cancel(jobKey(root, scope, thread));
 }
 
@@ -141,7 +139,7 @@ export async function ask(
 		// A preference change applies to new conversations, never to another CLI's session.
 		provider = thread.provider === 'codex' ? 'codex' : 'claude';
 		thread = { ...thread, provider };
-		if (getAskJob(root, scope, id)?.finished === false) {
+		if (getChatJob(root, scope, id)?.finished === false) {
 			throw new Error('The agent is still answering the last question');
 		}
 		if (question.retry) {
@@ -213,7 +211,7 @@ function withContext(message: Message): string {
 }
 
 async function answer(
-	job: Job<AskEvent>,
+	job: Job<ChatEvent>,
 	source: Source,
 	thread: Thread,
 	/** the thread before this question */
@@ -299,7 +297,7 @@ async function answer(
 				resume,
 				thinking,
 				dirs,
-				images: (thread.messages.at(-1)!.images ?? []).map((n) => imagePath(askImages(root), n)),
+				images: (thread.messages.at(-1)!.images ?? []).map((n) => imagePath(chatImages(root), n)),
 				model: thread.model,
 				effort: thread.effort
 			});
@@ -433,7 +431,7 @@ type Outcome =
 
 /** One run of the selected CLI, streaming its thinking and answer to the page. */
 async function attempt(
-	job: Job<AskEvent>,
+	job: Job<ChatEvent>,
 	options: {
 		provider: AgentProvider;
 		root: string;
@@ -463,7 +461,7 @@ async function attempt(
 		model:
 			options.model && options.model !== 'default'
 				? options.model
-				: modelFor(options.provider, 'ask'),
+				: modelFor(options.provider, 'chat'),
 		effort: options.effort && options.effort !== 'default' ? options.effort : undefined,
 		resume: options.resume,
 		thinking: options.thinking,

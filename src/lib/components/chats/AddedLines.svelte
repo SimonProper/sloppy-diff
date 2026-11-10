@@ -1,7 +1,7 @@
 <script lang="ts">
-	import type { Threads } from '$lib/ask/threads.svelte';
-	import type { Anchor } from '$lib/ask/types';
-	import LinesChip from './LinesChip.svelte';
+	import type { Threads } from '$lib/chats/threads.svelte';
+	import type { Anchor } from '$lib/diff/span';
+	import LinesChip from '../chat/LinesChip.svelte';
 
 	interface Props {
 		threads: Threads;

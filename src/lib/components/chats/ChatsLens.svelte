@@ -2,15 +2,15 @@
 	import { modal } from '$lib/modal';
 	import Button from '$lib/components/Button.svelte';
 	import { tick, type ComponentProps } from 'svelte';
-	import { groupThreads, sectionLabel } from '$lib/ask/groups';
-	import { revealAnchor } from '$lib/ask/rows';
-	import { linesOf, type Anchor } from '$lib/ask/types';
-	import type { Threads } from '$lib/ask/threads.svelte';
+	import { groupThreads, sectionLabel } from '$lib/chats/groups';
+	import { revealAnchor } from '$lib/chats/rows';
+	import { linesOf, type Anchor } from '$lib/diff/span';
+	import type { Threads } from '$lib/chats/threads.svelte';
 	import type { DiffFile } from '$lib/diff/types';
 	import type { Guide } from '$lib/guide/types';
 	import { errorText } from '$lib/errors';
-	import { extensionOf } from '$lib/ask/editor';
-	import AskField from './AskField.svelte';
+	import { extensionOf } from '$lib/chat/editor';
+	import ChatField from '../chat/ChatField.svelte';
 	import Composer from '../chat/Composer.svelte';
 	import AgentPickers from '../agents/AgentPickers.svelte';
 	import { getAgentProvider } from '$lib/agent.remote';
@@ -126,7 +126,7 @@
 			step(event.key === 'j' ? 1 : -1);
 		} else if (event.key === 'r') {
 			(event.currentTarget as HTMLElement)
-				.querySelector<HTMLElement>('[data-ask-field] [contenteditable]')
+				.querySelector<HTMLElement>('[data-chat-field] [contenteditable]')
 				?.focus({ preventScroll: true });
 		} else if (event.key === 't') {
 			threads.toggleTrail();
@@ -153,7 +153,7 @@
 {#if docked && !threads.expanded}
 	<!-- a column beside the diff, which stands in for the excerpt and stays usable around it -->
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-	<aside data-ask-dock class="dock" aria-label="Agent" {onkeydown}>
+	<aside data-chat-dock class="dock" aria-label="Agent" {onkeydown}>
 		{#if thread}
 			{#key thread.id}
 				<Conversation
@@ -177,7 +177,8 @@
 				<!-- a new chat, about lines picked in the diff or the whole change -->
 				<Composer error={failure}>
 					{#snippet above()}<AddedLines {threads} id="" onjump={jumpTo} />{/snippet}
-					<AskField
+					<ChatField
+						action="Ask"
 						bare
 						bind:value={threads.newChat}
 						placeholder={adding.length ? 'Ask about these' : 'Ask about the whole change'}
@@ -209,7 +210,7 @@
 									(threads.images[''] = threads.images[''].filter((i) => i !== image))}
 							/>
 						{/snippet}
-					</AskField>
+					</ChatField>
 					{#snippet below()}
 						<!-- what the new chat asks with: Claude's model and effort, as a session's -->
 						{#if provider.current}

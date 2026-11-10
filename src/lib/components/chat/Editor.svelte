@@ -3,10 +3,10 @@
 	import { Selection } from 'prosemirror-state';
 	import { EditorView } from 'prosemirror-view';
 	import 'prosemirror-view/style/prosemirror.css';
-	import { createState, parse, serialize } from '$lib/ask/editor';
-	import { codeTokens } from '$lib/ask/ask.remote';
-	import { getMentions, insertMention, mentionAt, mentionsFor } from '$lib/ask/mentions';
-	import { modeOf, setVim, vimEscape } from '$lib/ask/vim';
+	import { createState, parse, serialize } from '$lib/chat/editor';
+	import { codeTokens } from '$lib/chat/chat.remote';
+	import { getMentions, insertMention, mentionAt, mentionsFor } from '$lib/chat/mentions';
+	import { modeOf, setVim, vimEscape } from '$lib/chat/vim';
 	import { vimKeys } from '$lib/vim.svelte';
 	import { imagesIn } from '$lib/agents/images';
 

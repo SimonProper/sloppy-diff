@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Button from '$lib/components/Button.svelte';
-	import { lossless } from '$lib/ask/editor';
-	import Editor from '../ask/Editor.svelte';
+	import { lossless } from '$lib/chat/editor';
+	import Editor from '../chat/Editor.svelte';
 	interface Props {
 		/** what's there to edit: the comment's markdown, or a send that failed */
 		body: string;

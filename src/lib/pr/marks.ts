@@ -1,4 +1,4 @@
-import { inSpan } from '$lib/ask/span';
+import { inSpan } from '$lib/diff/span';
 import { spanAt } from '$lib/diff/hunks';
 import type { Layout } from '$lib/diff/split';
 import type { DiffFile, Hunk } from '$lib/diff/types';

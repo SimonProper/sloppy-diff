@@ -9,18 +9,17 @@ import { refresh } from '$lib/pr/refresh';
 import type { Effort } from '$lib/agents/types';
 import { readJson, writeJson, writeText } from '$lib/storage';
 import { startAnswer, type Answer } from './answer';
-import { askClaude, followAnswer, removeThread, stopAnswer, uploadAskImage } from './ask.remote';
-import { shrink, type Pasted } from '$lib/agents/images';
-import { spanLabel } from './span';
 import {
-	linesOf,
-	type Anchor,
-	type LineSpan,
-	type Scope,
-	type Side,
-	type Suggestion,
-	type Thread
-} from './types';
+	askQuestion,
+	followAnswer,
+	removeThread,
+	stopAnswer,
+	uploadChatImage
+} from './chats.remote';
+import { shrink, type Pasted } from '$lib/agents/images';
+import { spanLabel } from '$lib/diff/span';
+import { linesOf, type Anchor, type LineSpan, type Side } from '$lib/diff/span';
+import { type Scope, type Suggestion, type Thread } from './types';
 
 /** Just the lines of a span, without what else an anchor carries. */
 const spanOf = ({ hunk, start, end, side }: LineSpan): LineSpan => ({
@@ -140,15 +139,15 @@ export class Threads {
 	/** the agent panel is open, on the chat in `open` or else on the list of chats */
 	panel = $state(false);
 	/** what a new chat asks Claude with, as last picked in this browser */
-	model = $state(readJson<string>('sloppy-diff:ask-model', 'default'));
-	effort = $state(readJson<Effort>('sloppy-diff:ask-effort', 'default'));
+	model = $state(readJson<string>('sloppy-diff:chat-model', 'default'));
+	effort = $state(readJson<Effort>('sloppy-diff:chat-effort', 'default'));
 	/** a chat's model and effort picked since its last question, for its next one */
 	tuned = $state<Record<string, { model?: string; effort?: Effort }>>({});
 
 	/** Picks what new chats ask Claude with, remembered in this browser. */
 	pickNew({ model, effort }: { model?: string; effort?: Effort }) {
-		if (model !== undefined) writeJson('sloppy-diff:ask-model', (this.model = model));
-		if (effort !== undefined) writeJson('sloppy-diff:ask-effort', (this.effort = effort));
+		if (model !== undefined) writeJson('sloppy-diff:chat-model', (this.model = model));
+		if (effort !== undefined) writeJson('sloppy-diff:chat-effort', (this.effort = effort));
 	}
 	/** where lines picked go instead of a chat: the agent session the panel shows */
 	into = $state<string | null>(null);
@@ -166,12 +165,12 @@ export class Threads {
 	// what has been read is a per-browser convenience, like reviewed guide sections
 	#seenKey = $derived.by(() => {
 		const { repo, scope } = this.#config();
-		return `sloppy-diff:ask-seen:${repo}:${scope}`;
+		return `sloppy-diff:chat-seen:${repo}:${scope}`;
 	});
 	/** answers read so far, by thread */
 	seen = $derived.by(() => readJson<Record<string, number>>(this.#seenKey, {}));
 	/** answered trails start open, remembered per browser */
-	trailOpen = $state(readJson<boolean>('sloppy-diff:ask-trail', false));
+	trailOpen = $state(readJson<boolean>('sloppy-diff:chat-trail', false));
 	/** on a pull request, what the composer sends: a question to Claude or your comment */
 	intent = $state<'ask' | 'comment'>(readJson('sloppy-diff:compose-intent', 'ask'));
 
@@ -180,7 +179,7 @@ export class Threads {
 	// what's typed and not sent yet outlives a failed send, a crash or a reload, per diff
 	#typedKey = $derived.by(() => {
 		const { repo, scope } = this.#config();
-		return `sloppy-diff:ask-typed:${repo}:${scope}`;
+		return `sloppy-diff:chat-typed:${repo}:${scope}`;
 	});
 
 	/** where the diff's new side is read from, for the files an answer points at outside it */
@@ -301,7 +300,7 @@ export class Threads {
 
 	toggleTrail() {
 		this.trailOpen = !this.trailOpen;
-		writeJson('sloppy-diff:ask-trail', this.trailOpen);
+		writeJson('sloppy-diff:chat-trail', this.trailOpen);
 	}
 
 	/**
@@ -372,7 +371,7 @@ export class Threads {
 		tick().then(() =>
 			requestAnimationFrame(() =>
 				document
-					.querySelector<HTMLElement>('[data-ask-field] [contenteditable]')
+					.querySelector<HTMLElement>('[data-chat-field] [contenteditable]')
 					?.focus({ preventScroll: true })
 			)
 		);
@@ -450,7 +449,7 @@ export class Threads {
 		const added = this.attached[thread ?? ''] ?? [];
 		const [first, ...rest] = added;
 		const lines = first && linesOf(first);
-		const { scope, thread: saved } = await askClaude({
+		const { scope, thread: saved } = await askQuestion({
 			repo,
 			from,
 			to,
@@ -502,7 +501,7 @@ export class Threads {
 		for (const file of files) {
 			try {
 				const { type, data, url } = await shrink(file);
-				const name = await uploadAskImage({ repo, type, data });
+				const name = await uploadChatImage({ repo, type, data });
 				this.images[thread] = [...(this.images[thread] ?? []), { name, url }];
 			} catch (e) {
 				failed = e;

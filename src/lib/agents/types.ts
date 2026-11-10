@@ -1,4 +1,4 @@
-import type { SavedRefs } from '$lib/ask/refs';
+import type { SavedRefs } from '$lib/chat/refs';
 
 /** How the agent asks before it acts, Claude Code's permission modes. */
 export type Mode = 'default' | 'acceptEdits' | 'auto' | 'plan' | 'bypassPermissions';

@@ -1,8 +1,9 @@
 <script lang="ts">
 	import Button from '$lib/components/Button.svelte';
 	import DiffRows from '$lib/components/DiffRows.svelte';
-	import { inSpan } from '$lib/ask/span';
-	import { linesOf, type Thread } from '$lib/ask/types';
+	import { inSpan } from '$lib/diff/span';
+	import { linesOf } from '$lib/diff/span';
+	import { type Thread } from '$lib/chats/types';
 	import type { DiffFile, DiffLine } from '$lib/diff/types';
 	import { displayPath } from '$lib/diff/path';
 	import { findHunk } from '$lib/diff/hunks';

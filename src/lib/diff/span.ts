@@ -1,6 +1,36 @@
-import { findHunk } from '$lib/diff/hunks';
-import type { DiffFile, DiffLine, Hunk } from '$lib/diff/types';
-import type { Anchor, LineSpan, Side } from './types';
+import { findHunk } from './hunks';
+import type { DiffFile, DiffLine, Hunk } from './types';
+
+/** Which side of a split diff a selection was made on. */
+export type Side = 'old' | 'new';
+
+/** A span of lines in one hunk, the lines a question is about. */
+export interface LineSpan {
+	hunk: string;
+	/** first and last selected line, as indexes into the hunk's lines */
+	start: number;
+	end: number;
+	/** split layout: only this side's lines of the span. Unified selects every line in it */
+	side?: Side;
+}
+
+/**
+ * Where a thread sits in the diff: lines of a hunk, a whole file without them, or the
+ * whole change without a path either. Hunk ids hash the content, so lines stay put until
+ * the code changes.
+ */
+export interface Anchor extends Partial<LineSpan> {
+	/** the file, empty for the whole change */
+	path: string;
+	/** "line 12", "lines 12–15", on the new side where the lines have numbers there, or "whole file" */
+	label: string;
+	/** the selected lines as they read when asked, for a thread whose code has changed since */
+	code: string;
+}
+
+/** A thread's lines, when it's about lines and not a whole file or the whole change. */
+export const linesOf = (anchor: Anchor): LineSpan | null =>
+	anchor.hunk === undefined ? null : (anchor as LineSpan);
 
 /** Whether a line is part of a span, only its side's lines when it has one. */
 export function inSpan(span: LineSpan, index: number, line: DiffLine, side?: Side): boolean {
@@ -76,3 +106,6 @@ export function splitPicked(message: string): { picked: Anchor[]; text: string }
 		rest = rest.slice((lines ?? whole)![0].length);
 	}
 }
+
+/** "line 12" as L12, "lines 12–15" as L12–15. */
+export const shortLines = (label: string) => label.replace(/^lines? /, 'L');

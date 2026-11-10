@@ -32,7 +32,7 @@
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
 		class="rounded-2xl border border-line bg-surface p-1.5 shadow-float"
-		data-ask-field
+		data-chat-field
 		{onkeydown}
 	>
 		{#if above}

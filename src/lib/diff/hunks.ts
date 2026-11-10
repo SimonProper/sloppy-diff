@@ -1,4 +1,4 @@
-import type { LineSpan, Side } from '$lib/ask/types';
+import type { LineSpan, Side } from './span';
 import type { DiffFile, DiffLine, Hunk } from './types';
 
 /** The longest of `lines` in columns, tabs at their default width of 8. */

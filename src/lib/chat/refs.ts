@@ -1,7 +1,7 @@
 import type { DiffFile } from '$lib/diff/types';
 import { displayPath } from '$lib/diff/path';
-import { spanLabel, spanLines } from './span';
-import type { Anchor, LineSpan, Side } from './types';
+import { spanLabel, spanLines } from '$lib/diff/span';
+import type { Anchor, LineSpan, Side } from '$lib/diff/span';
 
 /** `src/foo.ts:12`, `src/foo.ts:12-15`, a column after it left out, as Claude Code writes them */
 export const REF =

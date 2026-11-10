@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { Anchor } from '$lib/ask/types';
-	import LinesChip from '../ask/LinesChip.svelte';
+	import type { Anchor } from '$lib/diff/span';
+	import LinesChip from './LinesChip.svelte';
 
 	interface Props {
 		/** the message rendered, markdown as typed. Raw HTML in it stays text */

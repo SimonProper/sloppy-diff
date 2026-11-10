@@ -1,9 +1,9 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Button from '$lib/components/Button.svelte';
-	import AskField from '$lib/components/ask/AskField.svelte';
-	import StreamText from '$lib/components/ask/StreamText.svelte';
-	import Refs from '$lib/components/ask/Refs.svelte';
+	import ChatField from '$lib/components/chat/ChatField.svelte';
+	import StreamText from '$lib/components/chat/StreamText.svelte';
+	import Refs from '$lib/components/chat/Refs.svelte';
 	import AgentPickers from './AgentPickers.svelte';
 	import Composer from '$lib/components/chat/Composer.svelte';
 	import StepRow from '$lib/components/chat/Step.svelte';
@@ -35,10 +35,10 @@
 	import { cyclesMode, nextMode, type Item, type Task } from '$lib/agents/types';
 	import { errorText } from '$lib/errors';
 	import { createMarkdown } from '$lib/markdown';
-	import { splitPicked } from '$lib/ask/span';
+	import { splitPicked } from '$lib/diff/span';
 	import { shrink, type Pasted } from '$lib/agents/images';
 	import PastedImages from '$lib/components/chat/PastedImages.svelte';
-	import type { Anchor } from '$lib/ask/types';
+	import type { Anchor } from '$lib/diff/span';
 	import type { DiffFile } from '$lib/diff/types';
 	import { readJson } from '$lib/storage';
 
@@ -302,7 +302,7 @@
 	const money = (usd: number) => (usd < 0.001 ? '<$0.001' : `$${usd.toFixed(usd < 0.1 ? 3 : 2)}`);
 	const tokens = (n: number) => (n < 1000 ? `${n}` : `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)}k`);
 	/** done runs of steps start open or folded, as the diff's chats do */
-	const trailOpen = readJson<boolean>('sloppy-diff:ask-trail', false);
+	const trailOpen = readJson<boolean>('sloppy-diff:chat-trail', false);
 	/** a tool call as the chats' steps name it, a read with its file */
 	const stepText = (item: Extract<Item, { type: 'tool' }>) => {
 		const doing = taskOf(item.id)?.doing;
@@ -681,7 +681,7 @@
 				act(() => changeMode({ repo, id, mode }));
 			}}
 		>
-			<AskField
+			<ChatField
 				bare
 				autofocus
 				bind:value={draft}
@@ -701,7 +701,7 @@
 						onremove={(image) => (images = images.filter((i) => i !== image))}
 					/>
 				{/snippet}
-			</AskField>
+			</ChatField>
 			{#snippet below()}
 				<!-- how the agent works, under the field it is told what to do in -->
 				{#if session}

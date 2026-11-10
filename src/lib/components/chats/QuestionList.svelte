@@ -1,11 +1,12 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
-	import { otherThreads } from '$lib/ask/ask.remote';
-	import type { Group } from '$lib/ask/groups';
-	import { shortLines } from '$lib/ask/groups';
-	import type { Threads } from '$lib/ask/threads.svelte';
-	import type { Anchor, Elsewhere, Thread } from '$lib/ask/types';
+	import { otherThreads } from '$lib/chats/chats.remote';
+	import type { Group } from '$lib/chats/groups';
+	import { shortLines } from '$lib/diff/span';
+	import type { Threads } from '$lib/chats/threads.svelte';
+	import type { Anchor } from '$lib/diff/span';
+	import type { Elsewhere, Thread } from '$lib/chats/types';
 	import { firstLine as titleOf } from '$lib/markdown';
 	import { timeAgo } from '$lib/refs';
 	import ChatHeader from '../chat/ChatHeader.svelte';

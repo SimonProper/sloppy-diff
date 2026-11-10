@@ -24,7 +24,7 @@ import {
 } from '@anthropic-ai/claude-agent-sdk';
 import { env } from '$env/dynamic/private';
 import { firstLine } from '$lib/markdown';
-import { parseRef, REFS_PROMPT, refsIn, saveRefs } from '$lib/ask/refs';
+import { parseRef, REFS_PROMPT, refsIn, saveRefs } from '$lib/chat/refs';
 import { slugOf } from '$lib/agents/branch';
 import type {
 	AgentSettings,

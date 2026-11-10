@@ -1,5 +1,6 @@
-import { spanLines, spanNumbers } from '$lib/ask/span';
-import type { LineSpan, Suggestion } from '$lib/ask/types';
+import { spanLines, spanNumbers } from '$lib/diff/span';
+import type { LineSpan } from '$lib/diff/span';
+import type { Suggestion } from '$lib/chats/types';
 import { findHunk } from '$lib/diff/hunks';
 import type { DiffFile } from '$lib/diff/types';
 

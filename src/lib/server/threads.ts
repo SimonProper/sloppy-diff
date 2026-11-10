@@ -1,19 +1,17 @@
 import { randomBytes } from 'node:crypto';
 import { access, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { linesOf, type Anchor, type LineSpan } from '$lib/diff/span';
 import {
-	linesOf,
-	type Anchor,
 	type Elsewhere,
-	type LineSpan,
 	type Message,
 	type Scope,
 	type ShownSuggestion,
 	type Suggestion,
 	type Thread
-} from '$lib/ask/types';
-import { spanLabel, spanLines } from '$lib/ask/span';
-import { suggestionBlocks } from '$lib/ask/suggest';
+} from '$lib/chats/types';
+import { spanLabel, spanLines } from '$lib/diff/span';
+import { suggestionBlocks } from '$lib/chats/suggest';
 import { findHunk, spanAt } from '$lib/diff/hunks';
 import type { DiffFile, DiffLine, Hunk } from '$lib/diff/types';
 import { firstLine } from '$lib/markdown';

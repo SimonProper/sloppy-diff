@@ -1,6 +1,6 @@
 import MarkdownIt from 'markdown-it';
 import type { StateCore, Token } from 'markdown-it';
-import { parseRef, REF } from '$lib/ask/refs';
+import { parseRef, REF } from '$lib/chat/refs';
 
 /**
  * Markdown as the app renders model output, on the server and in the page alike. Raw HTML

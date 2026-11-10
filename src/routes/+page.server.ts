@@ -4,7 +4,7 @@ import { parseDiff } from '$lib/diff/parse';
 import { lineStats } from '$lib/diff/hunks';
 import type { Layout } from '$lib/diff/split';
 import type { ChangeMode, ChangeSummary, DiffFile } from '$lib/diff/types';
-import { branchScope, type Scope, type Thread } from '$lib/ask/types';
+import { branchScope, type Scope, type Thread } from '$lib/chats/types';
 import type { Guide } from '$lib/guide/types';
 import { PR_VIEWS, type PrSummary, type PrView, type PullRequest } from '$lib/pr/types';
 import type { Branch, Commit, CommitInfo } from '$lib/refs';

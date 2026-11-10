@@ -6,7 +6,7 @@ import { isAgentProvider, providerLabel, type AgentProvider } from '$lib/agent';
 import skill from '$lib/explainer/SKILL.md?raw';
 import template from '$lib/explainer/template.html?raw';
 import type { ExplainerDraft, ExplainerEvent, VisualExplainer } from '$lib/explainer/types';
-import { prContextOf } from './ask';
+import { prContextOf } from './chats';
 import { runAgent } from './agent';
 import { defaultProvider, modelFor } from './provider';
 import { checkPrNumber } from './gh';

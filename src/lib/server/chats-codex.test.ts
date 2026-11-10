@@ -11,10 +11,10 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { AskEvent, Thread } from '$lib/ask/types';
+import type { ChatEvent, Thread } from '$lib/chats/types';
 import { createFixture } from './testing/fixture';
 
-const directory = realpathSync(mkdtempSync(join(tmpdir(), 'sloppy-diff-ask-codex-')));
+const directory = realpathSync(mkdtempSync(join(tmpdir(), 'sloppy-diff-chats-codex-')));
 const codex = join(directory, 'codex');
 const claude = join(directory, 'claude');
 const runs = join(directory, 'runs');
@@ -71,13 +71,13 @@ vi.mock('$env/dynamic/private', () => ({
 		AI_PROVIDER: 'codex',
 		CODEX_BIN: codex,
 		CLAUDE_BIN: claude,
-		CODEX_ASK_MODEL: 'codex-stub-model',
-		ASK_MODEL: 'claude-stub-model',
+		CODEX_CHAT_MODEL: 'codex-stub-model',
+		CHAT_MODEL: 'claude-stub-model',
 		GUIDES_DIR: join(directory, 'guides')
 	}
 }));
 
-const { ask, cancelAsk, getAskJob, sourceFor } = await import('./ask');
+const { ask, cancelChat, getChatJob, sourceFor } = await import('./chats');
 const { loadThreads, saveThread } = await import('./threads');
 const { resolveCommit } = await import('./git');
 const fixture = createFixture();
@@ -114,12 +114,12 @@ function invocation(index: number) {
 	};
 }
 
-function finished(thread: Thread): Promise<AskEvent> {
-	const job = getAskJob(fixture.root, source.scope, thread.id)!;
+function finished(thread: Thread): Promise<ChatEvent> {
+	const job = getChatJob(fixture.root, source.scope, thread.id)!;
 	return new Promise((resolve) => {
 		const last = job.events.at(-1);
 		if (last?.type === 'done' || last?.type === 'error') return resolve(last);
-		const listener = (event: AskEvent) => {
+		const listener = (event: ChatEvent) => {
 			if (event.type !== 'done' && event.type !== 'error') return;
 			job.listeners.delete(listener);
 			resolve(event);
@@ -245,7 +245,7 @@ describe('asking Codex', () => {
 		stub('hang');
 		const thread = await ask(source, { text: 'A slow question.' }, 'codex');
 		await vi.waitFor(() => expect(existsSync(join(runs, '0', 'prompt'))).toBe(true));
-		cancelAsk(fixture.root, source.scope, thread.id);
+		cancelChat(fixture.root, source.scope, thread.id);
 		expect(await finished(thread)).toEqual({ type: 'error', message: 'Cancelled' });
 		await vi.waitFor(async () => {
 			const [saved] = await loadThreads(fixture.root, source.scope);

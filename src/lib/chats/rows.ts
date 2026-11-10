@@ -1,7 +1,7 @@
 import { revealLine } from '$lib/find.svelte';
 import { HEADER } from '$lib/tabs';
 import type { Cursor } from './threads.svelte';
-import { linesOf, type Anchor, type LineSpan, type Side } from './types';
+import { linesOf, type Anchor, type LineSpan, type Side } from '$lib/diff/span';
 
 /**
  * The diff's rows carry `data-hunk`, `data-index` and, in split layout,

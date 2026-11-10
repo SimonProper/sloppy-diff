@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import type { Suggestion } from '$lib/ask/types';
+import type { Suggestion } from '$lib/chats/types';
 import type {
 	CheckOutcome,
 	Checks,

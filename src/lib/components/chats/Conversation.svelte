@@ -1,18 +1,19 @@
 <script lang="ts">
 	import Button from '$lib/components/Button.svelte';
 	import { tick, untrack, type ComponentProps } from 'svelte';
-	import type { Live, Threads } from '$lib/ask/threads.svelte';
+	import type { Live, Threads } from '$lib/chats/threads.svelte';
 	import type { DiffFile } from '$lib/diff/types';
-	import type { Anchor, Message, ShownSuggestion, Thread } from '$lib/ask/types';
+	import type { Anchor } from '$lib/diff/span';
+	import type { Message, ShownSuggestion, Thread } from '$lib/chats/types';
 	import { errorText } from '$lib/errors';
 	import { createMarkdown } from '$lib/markdown';
 	import AddedLines from './AddedLines.svelte';
-	import { extensionOf } from '$lib/ask/editor';
-	import AskField from './AskField.svelte';
-	import StreamText from './StreamText.svelte';
-	import Refs from './Refs.svelte';
+	import { extensionOf } from '$lib/chat/editor';
+	import ChatField from '../chat/ChatField.svelte';
+	import StreamText from '../chat/StreamText.svelte';
+	import Refs from '../chat/Refs.svelte';
 	import PastedImages from '../chat/PastedImages.svelte';
-	import { askImage } from '$lib/ask/ask.remote';
+	import { chatImage } from '$lib/chats/chats.remote';
 	import Trail from './Trail.svelte';
 	import Composer from '../chat/Composer.svelte';
 	import ChatHeader from '../chat/ChatHeader.svelte';
@@ -271,7 +272,7 @@
 								html={message.text ? markdown.render(message.text) : undefined}
 								context={message.context}
 								images={(message.images ?? []).flatMap(
-									(name) => askImage({ repo: threads.source.repo, name }).current ?? []
+									(name) => chatImage({ repo: threads.source.repo, name }).current ?? []
 								)}
 								{onjump}
 								first={i === 0}
@@ -453,7 +454,8 @@
 				oneffort={(effort) => (threads.tuned[thread.id] = { ...threads.tuned[thread.id], effort })}
 			/>
 		{/snippet}
-		<AskField
+		<ChatField
+			action="Ask"
 			bare
 			bind:value={() => threads.replies[thread.id] ?? '', (v) => (threads.replies[thread.id] = v)}
 			placeholder="Follow up"
@@ -473,6 +475,6 @@
 						(threads.images[thread.id] = threads.images[thread.id].filter((i) => i !== image))}
 				/>
 			{/snippet}
-		</AskField>
+		</ChatField>
 	</Composer>
 </section>

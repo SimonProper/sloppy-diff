@@ -1,37 +1,7 @@
 import type { AgentProvider } from '$lib/agent';
 import type { Effort } from '$lib/agents/types';
-import type { SavedRefs } from './refs';
-
-/** Which side of a split diff a selection was made on. */
-export type Side = 'old' | 'new';
-
-/** A span of lines in one hunk, the lines a question is about. */
-export interface LineSpan {
-	hunk: string;
-	/** first and last selected line, as indexes into the hunk's lines */
-	start: number;
-	end: number;
-	/** split layout: only this side's lines of the span. Unified selects every line in it */
-	side?: Side;
-}
-
-/**
- * Where a thread sits in the diff: lines of a hunk, a whole file without them, or the
- * whole change without a path either. Hunk ids hash the content, so lines stay put until
- * the code changes.
- */
-export interface Anchor extends Partial<LineSpan> {
-	/** the file, empty for the whole change */
-	path: string;
-	/** "line 12", "lines 12–15", on the new side where the lines have numbers there, or "whole file" */
-	label: string;
-	/** the selected lines as they read when asked, for a thread whose code has changed since */
-	code: string;
-}
-
-/** A thread's lines, when it's about lines and not a whole file or the whole change. */
-export const linesOf = (anchor: Anchor): LineSpan | null =>
-	anchor.hunk === undefined ? null : (anchor as LineSpan);
+import type { SavedRefs } from '../chat/refs';
+import type { Anchor, LineSpan, Side } from '$lib/diff/span';
 
 /** Something the agent did on the way to an answer. */
 export type Step =
@@ -121,7 +91,7 @@ export interface Elsewhere {
 }
 
 /** What happens while the agent answers, folded into an Answer for the page. */
-export type AskEvent =
+export type ChatEvent =
 	| { type: 'status'; text: string }
 	| { type: 'thinking'; text: string }
 	| { type: 'tool'; text: string; detail?: string }

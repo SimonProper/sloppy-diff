@@ -2,7 +2,7 @@ import { providerLabel, type AgentProvider } from '$lib/agent';
 import { parseDiff } from '$lib/diff/parse';
 import type { DiffFile } from '$lib/diff/types';
 import type { Guide, GuideDraft, GuideEvent } from '$lib/guide/types';
-import { prContextOf } from './ask';
+import { prContextOf } from './chats';
 import { runAgent } from './agent';
 import { defaultProvider, modelFor } from './provider';
 import { checkPrNumber } from './gh';

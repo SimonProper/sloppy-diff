@@ -4,9 +4,9 @@
 	import Button from '$lib/components/Button.svelte';
 	import DiffRows from '$lib/components/DiffRows.svelte';
 	import { getWholeFile } from '$lib/diff/diff.remote';
-	import { findRef, parseRef, pathIn, wholeAsDiff } from '$lib/ask/refs';
-	import { inSpan } from '$lib/ask/span';
-	import type { Anchor } from '$lib/ask/types';
+	import { findRef, parseRef, pathIn, wholeAsDiff } from '$lib/chat/refs';
+	import { inSpan } from '$lib/diff/span';
+	import type { Anchor } from '$lib/diff/span';
 	import type { DiffFile } from '$lib/diff/types';
 
 	interface Props {

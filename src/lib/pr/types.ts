@@ -1,4 +1,4 @@
-import type { Side } from '$lib/ask/types';
+import type { Side } from '$lib/diff/span';
 
 /**
  * A GitHub pull request as read through `gh api graphql`, with its review threads.

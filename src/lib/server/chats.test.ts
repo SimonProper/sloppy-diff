@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { AskEvent, Scope, Thread } from '$lib/ask/types';
+import type { ChatEvent, Scope, Thread } from '$lib/chats/types';
 import { parseDiff } from '$lib/diff/parse';
 import { createFixture } from './testing/fixture';
 
@@ -100,7 +100,7 @@ vi.mock('$env/dynamic/private', () => ({
 	env: { ...process.env, CLAUDE_BIN: claude, GUIDES_DIR: join(dir, 'guides') }
 }));
 
-const { ask, cancelAsk, cut, getAskJob, sourceFor } = await import('./ask');
+const { ask, cancelChat, cut, getChatJob, sourceFor } = await import('./chats');
 const { deleteThread, loadThreads, prepareThreads, threadsElsewhere } = await import('./threads');
 const { git, readDiff, resolveCommit } = await import('./git');
 const { holdCheckout } = await import('./blast');
@@ -143,11 +143,11 @@ const span = { hunk: hunk.id, start: added, end: added };
 
 /** The job's last event, once it has finished. */
 function finished(thread: Thread, scope: Scope = `${from}..${to}`) {
-	const job = getAskJob(fixture.root, scope, thread.id)!;
-	return new Promise<AskEvent>((resolve) => {
+	const job = getChatJob(fixture.root, scope, thread.id)!;
+	return new Promise<ChatEvent>((resolve) => {
 		const last = job.events.at(-1);
 		if (last?.type === 'done' || last?.type === 'error') return resolve(last);
-		job.listeners.add((event: AskEvent) => {
+		job.listeners.add((event: ChatEvent) => {
 			if (event.type === 'done' || event.type === 'error') resolve(event);
 		});
 	});
@@ -313,7 +313,7 @@ describe('asking about lines', () => {
 		stub('hang');
 		const source = await sourceFor(fixture.root, from, to);
 		const thread = await ask(source, { text: 'Slow?', span });
-		cancelAsk(fixture.root, source.scope, thread.id);
+		cancelChat(fixture.root, source.scope, thread.id);
 		expect(await finished(thread)).toEqual({ type: 'error', message: 'Cancelled' });
 		// the cancelled answer is written after the event
 		await vi.waitFor(async () => {
@@ -328,7 +328,7 @@ describe('asking about lines', () => {
 		stub('hang');
 		const source = await sourceFor(fixture.root, from, to);
 		const thread = await ask(source, { text: 'Again?', span });
-		cancelAsk(fixture.root, source.scope, thread.id);
+		cancelChat(fixture.root, source.scope, thread.id);
 		await finished(thread);
 		await vi.waitFor(async () => {
 			const [saved] = await loadThreads(fixture.root, source.scope);
@@ -550,15 +550,17 @@ describe('the blast radius of lines', () => {
 			blast: true,
 			span: { hunk: hunk.id, start: added, end: added }
 		});
-		const job = getAskJob(fixture.root, source.scope, thread.id)!;
+		const job = getChatJob(fixture.root, source.scope, thread.id)!;
 		await vi.waitFor(
 			() =>
 				expect(
-					job.events.some((e: AskEvent) => e.type === 'status' && e.text.startsWith('Starting the'))
+					job.events.some(
+						(e: ChatEvent) => e.type === 'status' && e.text.startsWith('Starting the')
+					)
 				).toBe(true),
 			{ timeout: 30_000 }
 		);
-		cancelAsk(fixture.root, source.scope, thread.id);
+		cancelChat(fixture.root, source.scope, thread.id);
 		expect(await finished(thread)).toEqual({ type: 'error', message: 'Cancelled' });
 		// The event is immediate; persistence follows LSP process shutdown and the concurrent git read.
 		await vi.waitFor(

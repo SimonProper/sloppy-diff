@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { shortLines } from '$lib/ask/groups';
-	import type { Anchor } from '$lib/ask/types';
+	import { shortLines } from '$lib/diff/span';
+	import type { Anchor } from '$lib/diff/span';
 
 	interface Props {
 		/** lines added to a chat from the diff */

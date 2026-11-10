@@ -9,10 +9,10 @@
 	import { typing } from '$lib/keys';
 	import { sameSha } from '$lib/refs';
 	import { columnsOf, findHunk } from '$lib/diff/hunks';
-	import { reveal, span as hunkSpan } from '$lib/ask/rows';
+	import { reveal, span as hunkSpan } from '$lib/chats/rows';
 	import { repoName } from '$lib/repos';
-	import { Threads } from '$lib/ask/threads.svelte';
-	import AskLayer from '$lib/components/ask/AskLayer.svelte';
+	import { Threads } from '$lib/chats/threads.svelte';
+	import ChatsLayer from '$lib/components/chats/ChatsLayer.svelte';
 	import FindBar from '$lib/components/FindBar.svelte';
 	import ChangesToolbar from '$lib/components/ChangesToolbar.svelte';
 	import CommitCard from '$lib/components/CommitCard.svelte';
@@ -51,12 +51,12 @@
 	import RepoList from '$lib/components/RepoList.svelte';
 	import ResizeHandle, { storedSize } from '$lib/components/ResizeHandle.svelte';
 	import SidebarLayout, { PANEL_DEFAULT, PANEL_KEY } from '$lib/components/SidebarLayout.svelte';
-	import AskLens from '$lib/components/ask/AskLens.svelte';
-	import { revealAnchor } from '$lib/ask/rows';
-	import { withPicked } from '$lib/ask/span';
-	import type { Anchor } from '$lib/ask/types';
-	import AddedLines from '$lib/components/ask/AddedLines.svelte';
-	import { peopleOn, setMentions } from '$lib/ask/mentions';
+	import ChatsLens from '$lib/components/chats/ChatsLens.svelte';
+	import { revealAnchor } from '$lib/chats/rows';
+	import { withPicked } from '$lib/diff/span';
+	import type { Anchor } from '$lib/diff/span';
+	import AddedLines from '$lib/components/chats/AddedLines.svelte';
+	import { peopleOn, setMentions } from '$lib/chat/mentions';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
 	import { displayPath } from '$lib/diff/path';
 	import { lineStats } from '$lib/diff/hunks';
@@ -421,15 +421,15 @@
 		pending: !!diff.selection?.pr?.pendingReviewId,
 		avatar: diff.selection?.pr?.viewerAvatar
 	}));
-	const asking = $derived(diff.scope !== null && diff.selection !== null ? threads : undefined);
+	const chats = $derived(diff.scope !== null && diff.selection !== null ? threads : undefined);
 	/** the agent panel docked at the right, beside the diff */
-	const docked = $derived(!!asking?.panel && !asking.expanded);
+	const docked = $derived(!!chats?.panel && !chats.expanded);
 	let panelWidth = $state<number | null>(storedSize(PANEL_KEY));
 	const dock = $derived(docked ? (panelWidth ?? PANEL_DEFAULT) : 0);
 
 	// answers still being written when the page loaded carry on streaming
 	$effect(() => {
-		if (asking) threads.resume();
+		if (chats) threads.resume();
 	});
 
 	// lines picked in a diff that's no longer on screen can't be asked about
@@ -989,7 +989,7 @@
 				{#if view === 'files' && pr?.threads.length}
 					<ReviewNav threads={pr.threads} files={diff.files} />
 				{/if}
-				{#if asking && (view === 'files' || view === 'overview' || (view === 'guide' && diff.guide))}
+				{#if chats && (view === 'files' || view === 'overview' || (view === 'guide' && diff.guide))}
 					<!-- the agent panel: every chat about this diff, and a new one about the whole change -->
 					<Button
 						class="ml-3"
@@ -1040,12 +1040,12 @@
 		{/if}
 	{/snippet}
 
-	{#snippet askPanel()}
-		{#if asking && docking}
+	{#snippet chatsPanel()}
+		{#if chats && docking}
 			<!-- the worktree's session, as on the Agents page, back to it and the chats as a chat's -->
 			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 			<aside
-				data-ask-dock
+				data-chat-dock
 				class="flex min-h-0 flex-1 flex-col"
 				aria-label="Agent"
 				onkeydown={(event) => {
@@ -1087,14 +1087,14 @@
 						files={diff.files}
 					>
 						{#snippet attached()}
-							<AddedLines threads={asking} id="session:{docking.id}" onjump={showInDiff} />
+							<AddedLines threads={chats} id="session:{docking.id}" onjump={showInDiff} />
 						{/snippet}
 					</SessionView>
 				{/key}
 			</aside>
-		{:else if asking}
-			<AskLens
-				threads={asking}
+		{:else if chats}
+			<ChatsLens
+				threads={chats}
 				files={diff.files}
 				guide={view === 'guide' ? diff.guide : null}
 				docked
@@ -1243,10 +1243,10 @@
 			toolbar={viewToolbar}
 			layout={shownLayout}
 			{virtualize}
-			threads={asking}
+			threads={chats}
 			review={pr?.threads}
-			panel={docked ? askPanel : undefined}
-			onpanelclose={() => asking?.close()}
+			panel={docked ? chatsPanel : undefined}
+			onpanelclose={() => chats?.close()}
 			bind:panelWidth
 			onregenerate={guideHere}
 		/>
@@ -1365,8 +1365,8 @@
 			rail={view === 'overview' ? undefined : fileRail}
 			sizeKey={view === 'overview' ? 'pr-sidebar-width' : undefined}
 			defaultWidth={view === 'overview' ? 340 : undefined}
-			panel={docked ? askPanel : undefined}
-			onpanelclose={() => asking?.close()}
+			panel={docked ? chatsPanel : undefined}
+			onpanelclose={() => chats?.close()}
 			bind:panelWidth
 		>
 			<main class="flex min-w-0 flex-col gap-4 px-2 pt-2 pb-24">
@@ -1385,7 +1385,7 @@
 							{file}
 							layout={shownLayout}
 							{virtualize}
-							threads={asking}
+							threads={chats}
 							review={pr?.threads}
 							remember={data.repo}
 							floating
@@ -1403,9 +1403,9 @@
 	{/if}
 </div>
 
-{#if asking}
+{#if chats}
 	<!-- the question composer, the peek on markers and the lens, one of each for the page -->
-	<AskLayer threads={asking} files={diff.files} guide={view === 'guide' ? diff.guide : null} />
+	<ChatsLayer threads={chats} files={diff.files} guide={view === 'guide' ? diff.guide : null} />
 {/if}
 
 {#if dialog}

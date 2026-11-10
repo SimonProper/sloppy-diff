@@ -1,11 +1,11 @@
 <script lang="ts">
-	import type { Live } from '$lib/ask/threads.svelte';
-	import type { Step as AskStep } from '$lib/ask/types';
+	import type { Live } from '$lib/chats/threads.svelte';
+	import type { Step as ChatStep } from '$lib/chats/types';
 	import Step from '../chat/Step.svelte';
 	import Steps from '../chat/Steps.svelte';
 
 	interface Props {
-		steps: AskStep[];
+		steps: ChatStep[];
 		/** the answer being written, when it still is */
 		live?: Live;
 		thinkingMs?: number;

@@ -1,7 +1,7 @@
 import { flushSync } from 'svelte';
 import { describe, expect, test, vi } from 'vitest';
 
-vi.mock('./ask.remote', () => ({}));
+vi.mock('./chats.remote', () => ({}));
 vi.mock('$lib/pr/pr.remote', () => ({}));
 vi.mock('$lib/pr/refresh', () => ({}));
 

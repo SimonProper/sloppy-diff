@@ -2,14 +2,14 @@
 	import { untrack } from 'svelte';
 	import { replaceState } from '$app/navigation';
 	import { page } from '$app/state';
-	import { moveCursor, selectedSpan, span, startCursor, switchSide } from '$lib/ask/rows';
-	import type { Threads } from '$lib/ask/threads.svelte';
+	import { moveCursor, selectedSpan, span, startCursor, switchSide } from '$lib/chats/rows';
+	import type { Threads } from '$lib/chats/threads.svelte';
 	import type { DiffFile } from '$lib/diff/types';
 	import type { Guide } from '$lib/guide/types';
 	import { typing } from '$lib/keys';
-	import AskComposer from './AskComposer.svelte';
-	import AskLens from './AskLens.svelte';
-	import AskPeek from './AskPeek.svelte';
+	import CommentComposer from './CommentComposer.svelte';
+	import ChatsLens from './ChatsLens.svelte';
+	import ChatsPeek from './ChatsPeek.svelte';
 
 	interface Props {
 		threads: Threads;
@@ -123,10 +123,10 @@
 	</div>
 {/if}
 
-<AskComposer {threads} {files} {guide} />
-<AskPeek {threads} />
+<CommentComposer {threads} {files} {guide} />
+<ChatsPeek {threads} />
 <!-- the lens over the whole page. Docked, the page places it in its layout -->
-<AskLens {threads} {files} {guide} />
+<ChatsLens {threads} {files} {guide} />
 
 <style>
 	kbd {

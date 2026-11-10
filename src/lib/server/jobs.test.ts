@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { applyAskEvent, startAnswer } from '$lib/ask/answer';
-import type { AskEvent } from '$lib/ask/types';
+import { applyChatEvent, startAnswer } from '$lib/chats/answer';
+import type { ChatEvent } from '$lib/chats/types';
 import { jobQueue, watchJob, type Job } from './jobs';
 
 type Event = { type: 'tick'; n: number } | { type: 'done' } | { type: 'error'; message: string };
@@ -68,7 +68,7 @@ describe('watchJob', () => {
 });
 
 test('an answer keeps what was said on the way apart from the answer', () => {
-	const events: AskEvent[] = [
+	const events: ChatEvent[] = [
 		{ type: 'text', text: 'Let me look. ' },
 		{ type: 'tool', text: 'Reading src/a.ts' },
 		{ type: 'thinking', text: 'Hmm, ' },
@@ -77,7 +77,7 @@ test('an answer keeps what was said on the way apart from the answer', () => {
 		{ type: 'text', text: 'returns early.' },
 		{ type: 'thinking_tokens', tokens: 40 }
 	];
-	expect(events.reduce(applyAskEvent, startAnswer())).toEqual({
+	expect(events.reduce(applyChatEvent, startAnswer())).toEqual({
 		status: 'Answering',
 		steps: [
 			{ type: 'text', text: 'Let me look.' },

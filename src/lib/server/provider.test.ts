@@ -20,20 +20,20 @@ describe('agent settings', () => {
 	});
 
 	test('keeps Claude and Codex model overrides separate for every task', () => {
-		Object.assign(settings, { GUIDE_MODEL: 'claude-guide', ASK_MODEL: 'claude-ask' });
+		Object.assign(settings, { GUIDE_MODEL: 'claude-guide', CHAT_MODEL: 'claude-chat' });
 		expect(modelFor('claude', 'explainer')).toBe('claude-guide');
-		for (const purpose of ['guide', 'ask', 'explainer'] as const) {
+		for (const purpose of ['guide', 'chat', 'explainer'] as const) {
 			expect(modelFor('codex', purpose)).toBeUndefined();
 		}
 		settings.CODEX_MODEL = 'codex-default';
-		expect(modelFor('codex', 'ask')).toBe('codex-default');
+		expect(modelFor('codex', 'chat')).toBe('codex-default');
 		settings.CODEX_GUIDE_MODEL = 'codex-guide';
 		expect(modelFor('codex', 'explainer')).toBe('codex-guide');
 		settings.CODEX_EXPLAINER_MODEL = 'codex-explainer';
-		settings.CODEX_ASK_MODEL = 'codex-ask';
+		settings.CODEX_CHAT_MODEL = 'codex-chat';
 		expect(modelFor('codex', 'explainer')).toBe('codex-explainer');
-		expect(modelFor('codex', 'ask')).toBe('codex-ask');
+		expect(modelFor('codex', 'chat')).toBe('codex-chat');
 		expect(modelFor('claude', 'guide')).toBe('claude-guide');
-		expect(modelFor('claude', 'ask')).toBe('claude-ask');
+		expect(modelFor('claude', 'chat')).toBe('claude-chat');
 	});
 });

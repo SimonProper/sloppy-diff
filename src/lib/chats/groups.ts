@@ -32,6 +32,3 @@ export function sectionLabel(guide: Guide | null | undefined, hunk: string): str
 	const i = orderSections(guide.sections).findIndex((s) => s.hunks.includes(hunk));
 	return i < 0 ? undefined : `§${i + 1}`;
 }
-
-/** "L12–15", "L3 (old)" */
-export const shortLines = (label: string) => label.replace(/^lines? /, 'L');

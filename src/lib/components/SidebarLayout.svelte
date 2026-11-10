@@ -2,7 +2,7 @@
 	import type { Layout } from '$lib/diff/split';
 
 	/** the right panel's width, saved under this key when dragged */
-	export const PANEL_KEY = 'ask-panel-width';
+	export const PANEL_KEY = 'chat-panel-width';
 	export const PANEL_DEFAULT = 440;
 
 	// what surrounds the code in FileDiff: line number gutters, the left and right

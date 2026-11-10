@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { prContext } from './ask';
+import { prContext } from './chats';
 import {
 	addPrComment,
 	changePullRequest,

@@ -13,8 +13,8 @@
 	import Button from '$lib/components/Button.svelte';
 	import { errorText } from '$lib/errors';
 	import { readJson, readText, writeText } from '$lib/storage';
-	import AskField from '../ask/AskField.svelte';
-	import Editor from '../ask/Editor.svelte';
+	import ChatField from '../chat/ChatField.svelte';
+	import Editor from '../chat/Editor.svelte';
 	import Avatar from './Avatar.svelte';
 	import CommentEditor from './CommentEditor.svelte';
 
@@ -141,7 +141,7 @@
 		</div>
 	{/each}
 	{#if avatar === undefined}
-		<AskField
+		<ChatField
 			bind:value={reply}
 			{placeholder}
 			hints={['', hint]}
@@ -153,7 +153,7 @@
 	{:else}
 		<div class={['flex items-start gap-2 px-3 py-2', card]}>
 			<Avatar src={avatar} class="mt-0.5 size-4" />
-			<!-- one line until the text wraps, then up to six, as AskField grows -->
+			<!-- one line until the text wraps, then up to six, as ChatField grows -->
 			<Editor
 				bind:value={reply}
 				{placeholder}

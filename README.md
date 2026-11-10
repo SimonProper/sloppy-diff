@@ -66,12 +66,12 @@ Set these in the environment, or in a `.env` file:
 | `CODEX_MODEL`           | Codex CLI's default                    | default model for Codex jobs                                                |
 | `CODEX_GUIDE_MODEL`     | `CODEX_MODEL`                          | Codex model used to write guides                                            |
 | `CODEX_EXPLAINER_MODEL` | `CODEX_GUIDE_MODEL` or `CODEX_MODEL`   | Codex model used to write visual explainers                                 |
-| `CODEX_ASK_MODEL`       | `CODEX_MODEL`                          | Codex model used to answer questions                                        |
+| `CODEX_CHAT_MODEL`      | `CODEX_MODEL`                          | Codex model used to answer questions                                        |
 | `CLAUDE_BIN`            | `claude`                               | the Claude Code executable                                                  |
 | `CLANGD_BIN`            | `clangd`                               | the clangd executable, for the blast radius of C and C++                    |
 | `GUIDE_MODEL`           | Claude Code's default                  | Claude model used to write guides                                           |
 | `EXPLAINER_MODEL`       | `GUIDE_MODEL` or Claude Code's default | Claude model used to write visual explainers                                |
-| `ASK_MODEL`             | Claude Code's default                  | Claude model used to answer questions about lines                           |
+| `CHAT_MODEL`            | Claude Code's default                  | Claude model used to answer questions about lines                           |
 
 Codex runs in a read-only sandbox with approvals disabled, from an isolated temporary directory. It uses the CLI's existing sign-in while skipping user configuration and project integrations. Its JSON event stream supplies progress and token usage; Codex replies omit dollar costs because the CLI does not report them. Claude and Codex model settings are separate, so a Claude model name is never sent to Codex.
 

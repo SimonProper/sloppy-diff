@@ -1,4 +1,4 @@
-import { reveal } from '$lib/ask/rows';
+import { reveal } from '$lib/chats/rows';
 import { spanAt } from '$lib/diff/hunks';
 import type { DiffFile } from '$lib/diff/types';
 import type { ReviewThread } from './types';

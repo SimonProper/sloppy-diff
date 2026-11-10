@@ -46,7 +46,7 @@
 		language,
 		busy = false,
 		onsend,
-		action = 'Ask',
+		action = 'Send',
 		ontab,
 		onescape,
 		people = false,
