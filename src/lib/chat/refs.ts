@@ -7,9 +7,6 @@ import type { Anchor, LineSpan, Side } from '$lib/diff/span';
 export const REF =
 	/(?<![\w./@-])(\/?[\w@.+-][\w@.+\-[\]()]*(?:\/[\w@.+\-[\]()]+)*\.[A-Za-z]\w*):(\d+)(?:[-–](\d+))?(?::\d+)?(?!\w|:\d)/g;
 
-/** What an agent's told of refs, so it writes them as they're shown. */
-export const REFS_PROMPT = `Code references render as chips that open into the lines they point at, in their own place in the text. Write them as \`path:line\` or \`path:start-end\`, the path relative to the repository root, one for each point you make, starting a list item or on a line of their own rather than mid-sentence. Prefer a range that covers the whole relevant block. Don't paste code a reference already shows, quote only the few lines that make a point on their own. Don't put references in markdown links.`;
-
 /** Lines of a file an answer points at. */
 export interface Ref {
 	path: string;

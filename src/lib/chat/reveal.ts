@@ -235,7 +235,11 @@ function unclosed(seg: string): number {
 	return at === Infinity ? -1 : at;
 }
 
-const md = createMarkdown();
+// a drawing shows once the answer's done, from the server, which can make it safe to show
+const md = createMarkdown(
+	undefined,
+	() => '<figure class="diagram diagram-pending"><span>Drawing…</span></figure>\n'
+);
 
 /**
  * The top-level blocks of `markdown`, paragraphs, lists, tables, code blocks, each as its

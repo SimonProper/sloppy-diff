@@ -24,7 +24,7 @@ import {
 } from '@anthropic-ai/claude-agent-sdk';
 import { env } from '$env/dynamic/private';
 import { firstLine } from '$lib/markdown';
-import { parseRef, REFS_PROMPT, refsIn, saveRefs } from '$lib/chat/refs';
+import { parseRef, refsIn, saveRefs } from '$lib/chat/refs';
 import { slugOf } from '$lib/agents/branch';
 import type {
 	AgentSettings,
@@ -45,6 +45,7 @@ import { markdown } from './markdown';
 import { checkImageName, imagePath, imageUrl, keepImage, typeOfImage } from './images';
 import { baseRef, fetchNow, run } from './sync';
 import { notify } from './watch';
+import { skillsPrompt } from './skills';
 
 // ---- worktrees
 
@@ -1030,7 +1031,13 @@ async function baseOptions(cwd: string, repo: string): Promise<Options> {
 	const wrapper = wrapperArgs(settings.wrapper, cwd, repo);
 	return {
 		cwd,
-		systemPrompt: { type: 'preset', preset: 'claude_code', append: REFS_PROMPT },
+		systemPrompt: {
+			type: 'preset',
+			preset: 'claude_code',
+			// ponytail: every skill inline, a wrapper sandbox may not let it read them from
+			// elsewhere; named and read from a folder it's let into once the wrapper has one
+			append: skillsPrompt()
+		},
 		settingSources: ['user', 'project', 'local'],
 		// the user's own install and sign-in, never the SDK's bundled copy
 		pathToClaudeCodeExecutable: env.CLAUDE_BIN || 'claude',

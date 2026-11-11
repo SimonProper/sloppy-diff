@@ -8,8 +8,16 @@ import { parseRef, REF } from '$lib/chat/refs';
  * links. Images are off: one would load as soon as the page opens, a way to send data out
  * of a prompt injection.
  */
-export function createMarkdown(highlight?: (code: string, lang: string) => string) {
+export function createMarkdown(
+	highlight?: (code: string, lang: string) => string,
+	/** an `svg` fence as the drawing it is, null to show it as its code; none, its code */
+	diagram?: (source: string) => string | null
+) {
 	const md = new MarkdownIt({ html: false, linkify: true, highlight }).disable('image');
+	const fence = md.renderer.rules.fence!;
+	md.renderer.rules.fence = (tokens, i, options, env, self) =>
+		(tokens[i].info.trim() === 'svg' && diagram?.(tokens[i].content)) ||
+		fence(tokens, i, options, env, self);
 	// links open in a new tab instead of navigating the app away
 	md.renderer.rules.link_open = (tokens, i, options, _env, self) => {
 		tokens[i].attrSet('target', '_blank');
