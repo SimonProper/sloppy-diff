@@ -4,7 +4,7 @@
 	import { page } from '$app/state';
 	import { onMount, tick } from 'svelte';
 	import { Action, actions } from '$lib/actions/actions.svelte';
-	import { followWorktrees } from '$lib/agents/agents.remote';
+	import { live } from '$lib/live.svelte';
 	import {
 		firstTabs,
 		linkedPr,
@@ -35,10 +35,10 @@
 	 */
 	let { main, place, fetch = false }: { main: string; place: Place; fetch?: boolean } = $props();
 
-	const live = $derived(followWorktrees({ repo: main, fetch }));
+	const followed = $derived(live('worktrees', { repo: main, fetch }));
 	// kept while another page's following starts, not emptied going from one to another
 	let shown: WorktreeStatus[] | undefined;
-	const trees = $derived((shown = live.current?.worktrees ?? shown));
+	const trees = $derived((shown = followed.current?.worktrees ?? shown));
 	const prsQuery = $derived(getPullRequests(main));
 	const prs = $derived(prsQuery.error ? null : prsQuery.current);
 	const label = (t: WorktreeStatus) => t.branch ?? `detached ${t.head.slice(0, 7)}`;
@@ -393,10 +393,7 @@
 					<div data-tab={key} class={[pill(on, true), 'group', slides(key)]} {@attach drag(key)}>
 						<button
 							type="button"
-							class={[
-								fill,
-								loud && (loud.unread || loud.waiting) && !on && 'font-medium text-fg'
-							]}
+							class={[fill, loud && (loud.unread || loud.waiting) && !on && 'font-medium text-fg']}
 							aria-current={on ? 'page' : undefined}
 							title="{key}{shortcut(key)}"
 							onpointerdown={() => press(key)}

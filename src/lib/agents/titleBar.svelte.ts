@@ -5,7 +5,7 @@ import type { Place } from './places';
 export interface TitleBar {
 	main: string;
 	place: Place;
-	/** as the page's own `followWorktrees`, so they share it */
+	/** as the page's own worktrees stream, so they share it */
 	fetch?: boolean;
 }
 

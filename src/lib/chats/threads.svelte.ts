@@ -3,19 +3,14 @@ import { tick } from 'svelte';
 import { findHunk } from '$lib/diff/hunks';
 import type { DiffFile } from '$lib/diff/types';
 import { errorText } from '$lib/errors';
+import { stream } from '$lib/live.svelte';
 import { commentOnReview } from '$lib/pr/pr.remote';
 import type { Replying } from '$lib/pr/types';
 import { refresh } from '$lib/pr/refresh';
 import type { Effort } from '$lib/agents/types';
 import { readJson, writeJson, writeText } from '$lib/storage';
 import { startAnswer, type Answer } from './answer';
-import {
-	askQuestion,
-	followAnswer,
-	removeThread,
-	stopAnswer,
-	uploadChatImage
-} from './chats.remote';
+import { askQuestion, removeThread, stopAnswer, uploadChatImage } from './chats.remote';
 import { shrink, type Pasted } from '$lib/agents/images';
 import { spanLabel } from '$lib/diff/span';
 import { linesOf, type Anchor, type LineSpan, type Side } from '$lib/diff/span';
@@ -531,8 +526,7 @@ export class Threads {
 		this.live[id] = { ...startAnswer(), startedAt };
 		delete this.lost[id];
 		try {
-			const follow = crypto.randomUUID();
-			for await (const answer of followAnswer({ repo, scope, thread: id, follow })) {
+			for await (const answer of stream('answer', { repo, scope, thread: id })) {
 				this.live[id] = { ...answer, startedAt };
 				if (answer.thread) this.#upsert(answer.thread);
 				if (answer.error) this.#fail(id, answer.error);

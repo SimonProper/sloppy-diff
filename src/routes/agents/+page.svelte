@@ -17,6 +17,7 @@
 	import { storedSize } from '$lib/components/ResizeHandle.svelte';
 	import TerminalPanel from '$lib/components/agents/TerminalPanel.svelte';
 	import { getScripts, setScripts } from '$lib/agents/terminals.remote';
+	import { live } from '$lib/live.svelte';
 	import { readJson, readText, writeJson, writeText } from '$lib/storage';
 	import { drafts } from '$lib/agents/drafts.svelte';
 	import { inTabOrder } from '$lib/agents/tabs.svelte';
@@ -27,7 +28,6 @@
 	import CommandPalette from '$lib/components/agents/CommandPalette.svelte';
 	import {
 		getAgentSettings,
-		followWorktrees,
 		openClaudeCodeSession,
 		setAgentSettings,
 		abortWorktree,
@@ -55,11 +55,11 @@
 	let { data } = $props();
 
 	// the worktrees and their sessions as they change, told by the server rather than asked for
-	const live = $derived(followWorktrees({ repo: data.repo, fetch: true }));
+	const followed = $derived(live('worktrees', { repo: data.repo, fetch: true }));
 	// in the title strip's order, the ones without a tab after them
 	const trees = $derived({
-		current: live.current && inTabOrder(data.repo, live.current.worktrees),
-		error: live.error
+		current: followed.current && inTabOrder(data.repo, followed.current.worktrees),
+		error: followed.error
 	});
 	const sessionId = $derived(page.url.searchParams.get('session'));
 	const cwd = $derived(page.url.searchParams.get('cwd') ?? data.here);
@@ -120,10 +120,10 @@
 		if (last && tree?.sessions.some((s) => s.id === last && s.open)) open({ cwd, session: last });
 	});
 
-	const lastFetch = $derived(live.current?.fetch);
+	const lastFetch = $derived(followed.current?.fetch);
 	// what the server can't watch, an edit on Linux, is read again on coming back to the window
 	$effect(() => {
-		const stream = live;
+		const stream = followed;
 		const again = () => stream.reconnect();
 		addEventListener('focus', again);
 		return () => removeEventListener('focus', again);

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { followSubagent } from '$lib/agents/agents.remote';
+	import { live } from '$lib/live.svelte';
 	import { foldSteps, type Step } from '$lib/agents/steps';
 	import { createMarkdown } from '$lib/markdown';
 
@@ -21,8 +21,7 @@
 	let { repo, id, toolUseId, steps }: Props = $props();
 
 	const markdown = createMarkdown();
-	const live = $derived(followSubagent({ repo, id, toolUseId }));
-	const items = $derived(live.current);
+	const items = $derived(live('subagent', { repo, id, toolUseId }).current);
 	// the prompt's the step's already
 	const shown = $derived(foldSteps((items ?? []).filter((i) => i.type !== 'user')));
 </script>

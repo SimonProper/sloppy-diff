@@ -1,20 +1,16 @@
-import { command, getRequestEvent, query } from '$app/server';
-import { error } from '@sveltejs/kit';
+import { command, query } from '$app/server';
 import {
 	ask,
 	cancelChat,
-	getChatJob,
 	readChatImage,
 	saveChatImage,
 	sourceFor,
 	type Question
 } from '$lib/server/chats';
-import { watchJob } from '$lib/server/jobs';
 import { requestProvider } from '$lib/server/provider-request';
 import { badRequestOnError } from '$lib/server/requests';
 import { repoRoot } from '$lib/server/git';
 import { checkScope, checkThreadId, deleteThread, threadsElsewhere } from '$lib/server/threads';
-import { applyChatEvent, startAnswer } from './answer';
 
 type ThreadRef = { repo: string; scope: string; thread: string };
 
@@ -37,20 +33,6 @@ export const askQuestion = command(
 			const thread = await ask(source, question, requestProvider());
 			return { scope: source.scope, thread };
 		})
-);
-
-/**
- * The answer being written in a thread, from the start, until it's in. `follow`
- * only keys the stream: Kit keeps a finished one cached for a while, and the
- * thread's next answer mustn't pick it up.
- */
-export const followAnswer = query.live(
-	'unchecked',
-	async function* ({ repo, scope, thread }: ThreadRef & { follow: string }) {
-		const job = await badRequestOnError(() => getChatJob(repo, checkScope(scope), thread));
-		if (!job) error(404, 'The agent is not answering in this thread');
-		yield* watchJob(job, applyChatEvent, startAnswer(), getRequestEvent().request.signal);
-	}
 );
 
 /** The threads saved about the repo's other diffs, see threadsElsewhere. */

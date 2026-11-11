@@ -2,7 +2,8 @@ import { invalidateAll } from '$app/navigation';
 import { page } from '$app/state';
 import { errorText } from '$lib/errors';
 import { sameSha } from '$lib/refs';
-import { cancelGuide, followGuide, generateGuide } from './guides.remote';
+import { stream } from '$lib/live.svelte';
+import { cancelGuide, generateGuide } from './guides.remote';
 import type { GuideProgress } from './progress';
 
 interface Range {
@@ -52,7 +53,7 @@ class GuideJob {
 		Object.assign(this, { ...range, commits });
 		this.#reset();
 		try {
-			for await (const next of followGuide({ ...range, follow })) {
+			for await (const next of stream('guide', range)) {
 				// a later generation took over
 				if (this.#follow !== follow) return;
 				this.progress = next;

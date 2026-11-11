@@ -205,9 +205,9 @@ async function operationIn(path: string): Promise<Operation | undefined> {
 	const paths = (
 		await quiet(path, ['rev-parse', ...marks.flatMap(([mark]) => ['--git-path', mark])])
 	).split('\n');
-	// --git-path is relative to the worktree
-	const exists = (p: string) =>
-		p.trim() && existsSync(p.trim().startsWith('/') ? p.trim() : `${path}/${p.trim()}`);
+	// --git-path is relative to the worktree. Nothing at all from a worktree whose folder is gone
+	const exists = (p: string | undefined) =>
+		p?.trim() && existsSync(p.trim().startsWith('/') ? p.trim() : `${path}/${p.trim()}`);
 	return marks.find((_, i) => exists(paths[i]))?.[1];
 }
 

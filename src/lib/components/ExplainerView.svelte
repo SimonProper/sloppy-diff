@@ -4,10 +4,10 @@
 	import { onMount, tick } from 'svelte';
 	import { stackLayer } from '$lib/actions/layers.svelte';
 	import { errorText } from '$lib/errors';
+	import { stream } from '$lib/live.svelte';
 	import { explainerDocument } from '$lib/explainer/document';
 	import {
 		cancelExplainer,
-		followExplainer,
 		generateExplainer,
 		getExplainer
 	} from '$lib/explainer/explainers.remote';
@@ -169,8 +169,7 @@
 	async function follow(target: Range, serial: number) {
 		let terminal = false;
 		try {
-			const follow = crypto.randomUUID();
-			for await (const next of followExplainer({ ...target, follow })) {
+			for await (const next of stream('explainer', target)) {
 				if (!current(serial)) break;
 				progress = next;
 				if (next.error) {

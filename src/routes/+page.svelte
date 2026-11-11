@@ -35,7 +35,8 @@
 	import RefPicker from '$lib/components/RefPicker.svelte';
 	import { useTitleBar } from '$lib/agents/titleBar.svelte';
 	import { HEADER, modes, type Tab } from '$lib/tabs';
-	import { checkoutPr, followWorktrees } from '$lib/agents/agents.remote';
+	import { checkoutPr } from '$lib/agents/agents.remote';
+	import { live } from '$lib/live.svelte';
 	import {
 		LAST_SESSION_KEY,
 		linkedPr,
@@ -224,7 +225,7 @@
 	const main = $derived(data.main ?? data.repo);
 	const prsQuery = $derived(getPullRequests(main));
 	const prs = $derived<PrSummary[] | null | undefined>(prsQuery.error ? null : prsQuery.current);
-	const trees = $derived(followWorktrees({ repo: main, fetch: false }).current?.worktrees);
+	const trees = $derived(live('worktrees', { repo: main, fetch: false }).current?.worktrees);
 
 	/** where the page is, for the title strip's tabs */
 	const place = $derived<Place>(

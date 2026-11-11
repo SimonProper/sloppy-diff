@@ -1,7 +1,7 @@
 <script lang="ts">
 	import '@xterm/xterm/css/xterm.css';
 	import { sizeTerminal, typeInTerminal } from '$lib/agents/terminals.remote';
-	import type { TerminalEvent } from '$lib/agents/types';
+	import { follow } from '$lib/live.svelte';
 
 	let { id, onexit }: { id: string; onexit?: (code: number) => void } = $props();
 
@@ -60,14 +60,15 @@
 				term.onResize(size);
 				size();
 
-				const output = new EventSource(`/agents/terminal?id=${encodeURIComponent(id)}`);
-				// sent from the start again on a reconnect
-				output.onopen = () => term.reset();
-				output.onmessage = (message) => {
-					const event: TerminalEvent = JSON.parse(message.data);
-					if ('data' in event) term.write(event.data);
-					else (output.close(), onexit?.(event.exit));
-				};
+				const leave = follow(
+					'terminal',
+					{ id },
+					{
+						// sent from the start again on a reconnect
+						start: () => term.reset(),
+						value: (event) => ('data' in event ? term.write(event.data) : onexit?.(event.exit))
+					}
+				);
 
 				const resized = new ResizeObserver(() => el.offsetWidth && fit.fit());
 				resized.observe(el);
@@ -75,7 +76,7 @@
 				const themed = new MutationObserver(() => (term.options.theme = theme()));
 				themed.observe(document.documentElement, { attributeFilter: ['class'] });
 				cleanup = () => {
-					output.close();
+					leave();
 					resized.disconnect();
 					themed.disconnect();
 					term.dispose();

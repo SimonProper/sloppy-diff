@@ -18,7 +18,6 @@
 		changeMode,
 		changeEffort,
 		changeModel,
-		followSession,
 		seeSession,
 		forkAndSendMessage,
 		sendMessage,
@@ -27,6 +26,7 @@
 		stopAgent,
 		stopTurn
 	} from '$lib/agents/agents.remote';
+	import { live } from '$lib/live.svelte';
 	import { onMount, tick, untrack } from 'svelte';
 	import { Action, actions } from '$lib/actions/actions.svelte';
 	import { afterNavigate } from '$app/navigation';
@@ -88,10 +88,10 @@
 
 	// the session as the server has it, again with each change. Read where it's shown, so Kit
 	// closes the stream when it isn't, a quiet session's too
-	const live = $derived(followSession({ repo, id }));
-	const session = $derived(live.current ?? null);
+	const followed = $derived(live('session', { repo, id }));
+	const session = $derived(followed.current ?? null);
 	$effect(() => {
-		if (live.error) failure = errorText(live.error);
+		if (followed.error) failure = errorText(followed.error);
 	});
 
 	// a turn that ended while it's on screen was seen, the sidebar's check clears

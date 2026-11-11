@@ -1,5 +1,4 @@
-import { command, getRequestEvent, query } from '$app/server';
-import { error } from '@sveltejs/kit';
+import { command, query } from '$app/server';
 import {
 	cancelExplainerJob,
 	getExplainerJob,
@@ -7,10 +6,9 @@ import {
 	startExplainer
 } from '$lib/server/explainers';
 import { repoRoot, resolveCommit, resolveStart } from '$lib/server/git';
-import { watchJob } from '$lib/server/jobs';
 import { badRequestOnError } from '$lib/server/requests';
 import { requestProvider } from '$lib/server/provider-request';
-import { applyExplainerEvent, startExplainerProgress, type ExplainerRange } from './types';
+import type { ExplainerRange } from './types';
 
 async function resolveRange({ repo, start, stop }: ExplainerRange): Promise<ExplainerRange> {
 	const root = await repoRoot(repo);
@@ -36,21 +34,6 @@ export const generateExplainer = command(
 			startExplainer(resolved.repo, resolved.start, resolved.stop, pr, focus, requestProvider());
 			return resolved;
 		})
-);
-
-/** Follow a canonical range; `follow` gives each newly opened stream its own key. */
-export const followExplainer = query.live(
-	'unchecked',
-	async function* ({ repo, start, stop }: ExplainerRange & { follow: string }) {
-		const job = getExplainerJob(repo, start, stop);
-		if (!job) error(404, 'No visual explainer is being generated for this range');
-		yield* watchJob(
-			job,
-			applyExplainerEvent,
-			startExplainerProgress(),
-			getRequestEvent().request.signal
-		);
-	}
 );
 
 export const cancelExplainer = command('unchecked', ({ repo, start, stop }: ExplainerRange) =>

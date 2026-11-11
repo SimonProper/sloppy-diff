@@ -1,4 +1,4 @@
-import { command, getRequestEvent, query } from '$app/server';
+import { command, query } from '$app/server';
 import {
 	addPrWorktree,
 	addWorktree,
@@ -12,8 +12,6 @@ import {
 	interrupt,
 	stopTask,
 	listModels,
-	listSessions,
-	listWorktrees,
 	loadSettings,
 	mainCheckout,
 	markSeen,
@@ -26,22 +24,10 @@ import {
 	setMode,
 	setEffort,
 	setOpen,
-	setModel,
-	watchSession,
-	watchSubagent
+	setModel
 } from '$lib/server/agents';
-import {
-	abortOperation,
-	baseRef,
-	fetchIfDue,
-	fetchNow,
-	fetchState,
-	pull,
-	push,
-	rebase,
-	syncOf
-} from '$lib/server/sync';
-import { listen, notify, Watchers } from '$lib/server/watch';
+import { abortOperation, baseRef, fetchNow, pull, push, rebase } from '$lib/server/sync';
+import { notify } from '$lib/server/watch';
 import { badRequestOnError } from '$lib/server/requests';
 import { closeTerminal, listTerminals, loadScripts, openTerminal } from '$lib/server/terminals';
 import {
@@ -50,8 +36,7 @@ import {
 	MODES,
 	type AgentSettings,
 	type Effort,
-	type Mode,
-	type WorktreeStatus
+	type Mode
 } from './types';
 
 type Ref = { repo: string; id: string };
@@ -60,84 +45,6 @@ const checkMode = (mode: unknown): Mode => {
 	if (!MODES.some((m) => m.value === mode)) throw new Error('Not a permission mode');
 	return mode as Mode;
 };
-
-/** The repo's worktrees, where each stands and the agent sessions in each, and its last fetch. */
-async function snapshot(main: string) {
-	const trees = await listWorktrees(main);
-	const [sessions, base] = await Promise.all([
-		listSessions(
-			main,
-			trees.map((t) => t.path)
-		),
-		baseRef(main)
-	]);
-	const stats = await Promise.all(trees.map((t) => syncOf(t.path, t.main ? null : base)));
-	const worktrees: WorktreeStatus[] = trees.map((tree, i) => ({
-		...tree,
-		...stats[i],
-		sessions: sessions.filter((s) => s.cwd === tree.path)
-	}));
-	return { worktrees, base, fetch: fetchState(main) };
-}
-
-/** what's left after a burst of changes before it's read again, a rebase rewriting many files */
-const SETTLE_MS = 300;
-/** how often the remote is fetched while someone looks: nothing tells of it moving on */
-const FETCH_EVERY_MS = 60_000;
-
-/**
- * The repo's worktrees and sessions, wherever in the repo `repo` is: now, then again each time
- * something about them changes, rather than asked for every few seconds. Watched while followed:
- * the sessions, fetches, each worktree's git and its files, see Watchers. With `fetch`, the remote
- * is fetched every minute meanwhile, for the Agents page: the diff only follows along.
- */
-export const followWorktrees = query.live(
-	'unchecked',
-	async function* ({ repo, fetch: fetches }: { repo: string; fetch: boolean }) {
-		const main = await badRequestOnError(() => mainCheckout(repo));
-		const signal = getRequestEvent().request.signal;
-		const watchers = new Watchers(main);
-		let dirty = false;
-		let wake: (() => void) | undefined;
-		const stopListening = listen(main, () => {
-			dirty = true;
-			wake?.();
-		});
-		signal.addEventListener('abort', () => wake?.());
-		let now = await snapshot(main);
-		const fetchSoon = () => fetchIfDue(main, () => autoPull(now.worktrees, now.base));
-		const fetching = fetches ? setInterval(fetchSoon, FETCH_EVERY_MS) : undefined;
-		try {
-			if (fetches) fetchSoon();
-			for (;;) {
-				await watchers.follow(now.worktrees.map((t) => t.path));
-				yield now;
-				if (!dirty) await new Promise<void>((resolve) => (wake = resolve));
-				if (signal.aborted) return;
-				await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
-				dirty = false;
-				now = await snapshot(main);
-			}
-		} finally {
-			clearInterval(fetching);
-			stopListening();
-			watchers.close();
-		}
-	}
-);
-
-/**
- * After a fetch, with the setting on: the main checkout pulled when it's on the default branch,
- * clean, with nothing of its own and nobody working in it, t3code's rule.
- */
-async function autoPull(trees: WorktreeStatus[], base: string | null) {
-	if (!(await loadSettings()).autoPull) return;
-	const tree = trees.find((t) => t.main);
-	if (!tree || !base || tree.branch !== base.replace(/^[^/]+\//, '')) return;
-	const sync = await syncOf(tree.path, null);
-	if (!sync.behind || sync.ahead || sync.dirty || sync.conflicts || busyIn(tree.path)) return;
-	await pull(tree.path).catch(() => {});
-}
 
 /** Fetches now. */
 export const fetchRepo = command('unchecked', (repo: string) =>
@@ -280,23 +187,6 @@ export const seeSession = command('unchecked', ({ repo, id }: Ref) =>
 		await markSeen(await mainCheckout(repo), checkSessionId(id));
 		notify(await mainCheckout(repo));
 	})
-);
-
-/** The session as it is, then as it changes. */
-export const followSession = query.live('unchecked', async function* ({ repo, id }: Ref) {
-	const main = await badRequestOnError(() => mainCheckout(repo));
-	const signal = getRequestEvent().request.signal;
-	yield* watchSession(main, checkSessionId(id), signal);
-});
-
-/** A subagent's conversation, by the Agent call that started it, as it goes. */
-export const followSubagent = query.live(
-	'unchecked',
-	async function* ({ repo, id, toolUseId }: Ref & { toolUseId: string }) {
-		const main = await badRequestOnError(() => mainCheckout(repo));
-		const signal = getRequestEvent().request.signal;
-		yield* watchSubagent(main, checkSessionId(id), String(toolUseId), signal);
-	}
 );
 
 /**
