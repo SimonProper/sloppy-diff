@@ -316,12 +316,23 @@
 	const tokens = (n: number) => (n < 1000 ? `${n}` : `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)}k`);
 	/** done runs of steps start open or folded, as the diff's chats do */
 	const trailOpen = readJson<boolean>('sloppy-diff:chat-trail', false);
-	/** a tool call as the chats' steps name it, a read with its file */
+	/** what a tool call is doing, as the chats' steps name it, its icon picked by the verb */
+	const verbs: Record<string, string> = {
+		Read: 'Reading',
+		Edit: 'Editing',
+		Write: 'Writing',
+		Bash: 'Running',
+		Grep: 'Searching for',
+		Glob: 'Looking for',
+		WebFetch: 'Fetching',
+		WebSearch: 'Searching the web for',
+		Agent: 'Agent',
+		Task: 'Agent',
+		TodoWrite: 'Updating the todos,'
+	};
 	const stepText = (item: Extract<Item, { type: 'tool' }>) => {
 		const doing = taskOf(item.id)?.doing;
-		const verb =
-			item.name === 'Read' ? 'Reading' : /^(Grep|Glob)$/.test(item.name) ? 'Searching' : item.name;
-		return `${verb} ${item.title}`.trim() + (doing ? ` · ${doing}` : '');
+		return `${verbs[item.name] ?? item.name} ${item.title}`.trim() + (doing ? ` · ${doing}` : '');
 	};
 
 	// the page follows the end while the reader is there, scrolling up stops that until they're back
@@ -395,6 +406,8 @@
 
 {#snippet tool(item: Extract<Item, { type: 'tool' }>)}
 	{@const agent = item.name === 'Agent' || item.name === 'Task'}
+	<!-- a read is its file, as the chats show it: what it read isn't, but for why it couldn't -->
+	{@const shownOutput = item.output && (item.name !== 'Read' || item.failed)}
 	{@const pre =
 		'max-h-72 overflow-auto rounded-md bg-subtle px-2 py-1.5 text-[11px] leading-normal whitespace-pre-wrap'}
 	<StepRow
@@ -402,7 +415,7 @@
 		text={stepText(item)}
 		latest={!item.done}
 		failed={item.failed}
-		detail={item.detail || item.output || agent ? toolDetail : undefined}
+		detail={item.detail || shownOutput || agent ? toolDetail : undefined}
 		ontoggle={(isOpen) => {
 			if (!agent) return;
 			// closed, it stops following the subagent
@@ -424,7 +437,7 @@
 		{#if agent && openAgents.includes(item.id)}
 			<Subagent {repo} {id} toolUseId={item.id} {steps} />
 		{/if}
-		{#if item.output}
+		{#if shownOutput}
 			<pre class={[pre, item.failed && 'text-del']}>{item.output}</pre>
 		{/if}
 	{/snippet}

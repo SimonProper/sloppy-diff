@@ -179,30 +179,26 @@
 		return out;
 	});
 
-	// A question sent here goes to the top, its answer growing under it while the view
-	// stays still, its turn tall enough for that. The view follows the answer only once it
-	// outgrows the view and the reader is at the bottom, scrolling up stops that until they're
-	// back. It starts at the bottom, the lens makes a new one of these for each question
+	// the view follows the end while the reader is there, scrolling up stops that until they're
+	// back, as a session's does. A question sent is followed down to, wherever you'd scrolled
 	let body = $state<HTMLElement>();
-	let viewport = $state(0);
-	/** the body's padding, above and below */
-	let pad = $state({ top: 0, bottom: 0 });
 	let following = true;
-	/** the question sent last while this was open */
-	let sent = $state<number | null>(null);
+	/** where it was scrolled to last, to tell the reader scrolling up from the end being followed */
+	let lastTop = 0;
+	const atEnd = (el: HTMLElement) => el.clientHeight + el.scrollTop >= el.scrollHeight - 24;
+	// only a scroll up leaves the end: the view's own scrolls lag what's growing under them
+	const onscroll = () => {
+		if (!body) return;
+		following = atEnd(body) || (following && body.scrollTop >= lastTop);
+		lastTop = body.scrollTop;
+	};
+	const toEnd = () => body?.scrollTo({ top: body.scrollHeight });
 	let count = untrack(() => thread.messages.length);
 	$effect(() => {
 		const n = thread.messages.length;
 		if (n > count && thread.messages[n - 1].role === 'user') {
-			sent = n - 1;
-			tick().then(() => {
-				const turn = body?.querySelector(`[data-turn="${n - 1}"]`);
-				if (!body || !turn) return;
-				const top =
-					turn.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
-				const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-				body.scrollTo({ top: top - pad.top, behavior: reduced ? 'instant' : 'smooth' });
-			});
+			following = true;
+			tick().then(toEnd);
 		}
 		count = n;
 	});
@@ -233,37 +229,20 @@
 		{onclose}
 	/>
 
-	<div
-		bind:this={body}
-		bind:clientHeight={viewport}
-		class="min-h-0 flex-1 overflow-y-auto px-3 pt-4 pb-6"
-		onscroll={(e) => {
-			const el = e.currentTarget;
-			following = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
-		}}
-		{@attach (el) => {
-			const style = getComputedStyle(el);
-			pad = { top: parseFloat(style.paddingTop), bottom: parseFloat(style.paddingBottom) };
-		}}
-	>
+	<div bind:this={body} class="min-h-0 flex-1 overflow-y-auto px-3 pt-4 pb-6" {onscroll}>
 		<!-- as wide as a session's column -->
 		<div
 			class="mx-auto max-w-[48rem]"
 			{@attach (el) => {
 				const observer = new ResizeObserver(() => {
-					if (following && body) body.scrollTop = body.scrollHeight;
+					if (following) toEnd();
 				});
 				observer.observe(el);
 				return () => observer.disconnect();
 			}}
 		>
-			{#each turns as turn, t (turn.start)}
-				<div
-					data-turn={turn.start}
-					style:min-height={t === turns.length - 1 && sent === turn.start
-						? `${viewport - pad.top - pad.bottom}px`
-						: undefined}
-				>
+			{#each turns as turn (turn.start)}
+				<div>
 					{#each turn.items as message, j (j)}
 						{@const i = turn.start + j}
 						{@const last = i === thread.messages.length - 1}

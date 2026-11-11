@@ -4,7 +4,7 @@
 	/** A tool call as the progress shows it. A path is cut from its start so the file name shows. */
 	let { text }: { text: string } = $props();
 
-	const read = $derived(/^(Reading) (.+)$/.exec(text));
+	const read = $derived(/^(Reading|Editing|Writing) (.+)$/.exec(text));
 </script>
 
 {#if read}

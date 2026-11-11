@@ -22,6 +22,11 @@ export const icons = {
 	// the lines either side of a change drawn together, or pulled apart to show the whole file
 	fold: '<path d="M3 8h10M8 1.5v4M5.5 3 8 5.5 10.5 3M8 14.5v-4M5.5 13 8 10.5 10.5 13"/>',
 	unfold: '<path d="M3 8h10M8 5.5v-4M5.5 4 8 1.5 10.5 4M8 10.5v4M5.5 12 8 14.5 10.5 12"/>',
+	file: '<path d="M4 2h5l3 3v9H4z"/><path d="M9 2v3h3"/>',
+	terminal:
+		'<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m5 6.5 2 1.5-2 1.5M8.5 10h2.5"/>',
+	globe:
+		'<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c1.7 1.8 2.5 3.8 2.5 6S9.7 12.2 8 14C6.3 12.2 5.5 10.2 5.5 8S6.3 3.8 8 2z"/>',
 	search: '<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/>',
 	refresh: '<path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5V5h-2.5"/>',
 	history: '<path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5V5H5M8 5.5V8l1.75 1.25"/>',

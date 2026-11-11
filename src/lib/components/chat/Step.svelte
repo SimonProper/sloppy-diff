@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import ToolText from '../ToolText.svelte';
+	import Icon from '../Icon.svelte';
+	import type { IconName } from '$lib/icons';
 
 	/** One thing the agent did, in a run of Steps. */
 	interface Props {
@@ -16,21 +18,30 @@
 
 	let { kind, text, latest = false, failed = false, detail, ontoggle }: Props = $props();
 
-	const icon = $derived(
-		text.startsWith('Reading') ? '◧' : /^(Searching|Looking)/.test(text) ? '⌕' : '›'
-	);
+	/** what kind of step it is, by the verb it starts with: the agent's and the chats' alike */
+	const icons: [RegExp, IconName][] = [
+		[/^Reading/, 'file'],
+		[/^(Editing|Writing)/, 'pencil'],
+		[/^Running/, 'terminal'],
+		[/^(Searching the web|Fetching)/, 'globe'],
+		[/^(Searching|Looking)/, 'search'],
+		[/^Agent/, 'sparkle'],
+		[/^Updating the todos/, 'checklist']
+	];
+	const icon = $derived(icons.find(([verb]) => verb.test(text))?.[1] ?? 'caret-right');
 </script>
 
 {#snippet mark()}
 	{#if latest}
 		<span class="spin size-2.5 shrink-0 rounded-full border-[1.5px] border-ink-soft/40 border-t-ink"
 		></span>
-	{:else if failed}
-		<span class="grid w-3 shrink-0 place-items-center"
-			><span class="size-1.5 rounded-full bg-del"></span></span
-		>
 	{:else}
-		<span class="w-3 shrink-0 text-center text-faint">{icon}</span>
+		<!-- a failed one keeps its icon, in red: what failed, not only that something did -->
+		<Icon
+			name={icon}
+			class={['size-3 shrink-0', failed ? 'text-del' : 'text-faint']}
+			weight={1.75}
+		/>
 	{/if}
 {/snippet}
 
@@ -48,15 +59,14 @@
 			<summary
 				class="flex cursor-pointer list-none items-center gap-[7px] hover:text-fg [&::-webkit-details-marker]:hidden"
 			>
-				{#if latest || failed}
-					{@render mark()}
-				{:else}
-					<span
-						class="w-3 shrink-0 text-center text-faint transition-transform group-open:rotate-90"
-						>▸</span
-					>
-				{/if}
+				{@render mark()}
 				<ToolText {text} />
+				<!-- it opens: the icon stays what the step is, the chevron after it says so -->
+				<Icon
+					name="chevron-right"
+					class="size-3 shrink-0 text-faint opacity-0 transition-[opacity,transform] duration-150 group-open:rotate-90 group-open:opacity-100 group-hover:opacity-100"
+					weight={1.75}
+				/>
 			</summary>
 			<div class="mt-1 ml-5 flex flex-col gap-1.5">{@render detail()}</div>
 		</details>
