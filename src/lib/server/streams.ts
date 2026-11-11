@@ -174,4 +174,7 @@ async function* terminal({ id }: { id: string }, signal: AbortSignal) {
 export const streams = { worktrees, session, subagent, guide, answer, explainer, terminal };
 export type Streams = typeof streams;
 
-export const hub = createHub(streams);
+// the pages' connections kept when the dev server loads this again, their streams let go by
+// the hub that has them
+const kept = globalThis as { __liveConnections?: Parameters<typeof createHub>[1] };
+export const hub = createHub(streams, (kept.__liveConnections ??= new Map()));

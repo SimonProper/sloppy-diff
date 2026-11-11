@@ -2,6 +2,7 @@
 	import '@xterm/xterm/css/xterm.css';
 	import { sizeTerminal, typeInTerminal } from '$lib/agents/terminals.remote';
 	import { follow } from '$lib/live.svelte';
+	import { errorText } from '$lib/errors';
 
 	let { id, onexit }: { id: string; onexit?: (code: number) => void } = $props();
 
@@ -66,7 +67,13 @@
 					{
 						// sent from the start again on a reconnect
 						start: () => term.reset(),
-						value: (event) => ('data' in event ? term.write(event.data) : onexit?.(event.exit))
+						value: (event) => ('data' in event ? term.write(event.data) : onexit?.(event.exit)),
+						// gone, the server restarted say: said so, not left blank
+						end: (error) => {
+							if (!error) return;
+							term.write(`\r\n${errorText(error)}\r\n`);
+							onexit?.(-1);
+						}
 					}
 				);
 

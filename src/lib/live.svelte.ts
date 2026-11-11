@@ -26,13 +26,20 @@ const following = new Map<string, { name: Name; args: unknown; on: Handlers<unkn
 let source: EventSource | undefined;
 let conn: string | undefined;
 let next = 0;
+let retry: ReturnType<typeof setTimeout> | undefined;
 
 function connect() {
 	source?.close();
 	conn = undefined;
-	source = new EventSource('/live');
-	// a lost connection comes back by itself as a new one, everything followed again on it
-	source.onmessage = (message) => {
+	const opened = new EventSource('/live');
+	source = opened;
+	// a lost connection comes back by itself as a new one, everything followed again on it.
+	// Not after an error answer, the server reloading say: opened again in a moment then
+	opened.onerror = () => {
+		conn = undefined;
+		if (opened.readyState === EventSource.CLOSED && source === opened) reconnect();
+	};
+	opened.onmessage = (message) => {
 		const event: LiveEvent = JSON.parse(message.data);
 		if ('conn' in event) {
 			conn = event.conn;
@@ -47,15 +54,25 @@ function connect() {
 	};
 }
 
+/** Connects again in a moment, once however many ask. */
+function reconnect() {
+	conn = undefined;
+	retry ??= setTimeout(() => {
+		retry = undefined;
+		connect();
+	}, 1000);
+}
+
 function send(id: string) {
 	const followed = following.get(id);
 	if (!followed || !conn) return;
 	const on = conn;
 	followed.on.start?.();
 	followStream({ conn, id, name: followed.name, args: followed.args }).catch((e) => {
-		// the server lost the connection, restarted say: connected again, it's followed again
-		if (isHttpError(e, 404)) {
-			if (on === conn) connect();
+		// the server lost the connection or couldn't be reached, restarted say: connected again,
+		// it's followed again
+		if (!isHttpError(e) || e.status === 404) {
+			if (on === conn) reconnect();
 		} else if (following.get(id) === followed) {
 			following.delete(id);
 			followed.on.end?.(e);
@@ -113,6 +130,7 @@ class Live<N extends Name> {
 	#subscribe: () => void;
 
 	constructor(name: N, args: Args<N>, key: string) {
+		this.name = name;
 		// followed while an effect reads it, let go a moment after the last one stops, shared
 		// meanwhile
 		this.#subscribe = createSubscriber(() => {
@@ -133,6 +151,7 @@ class Live<N extends Name> {
 	}
 
 	#again: (() => void) | undefined;
+	readonly name: N;
 
 	/** Follows it again from the start, for what the server can't tell has changed. */
 	reconnect() {
@@ -155,4 +174,12 @@ class Live<N extends Name> {
 export function live<N extends Name>(name: N, args: Args<N>): Live<N> {
 	const key = JSON.stringify([name, args]);
 	return (shared.get(key) ?? new Live(name, args, key)) as Live<N>;
+}
+
+/**
+ * Follows every `name` on the page again from the start, for what the server can't tell has
+ * changed: a write to GitHub, which `invalidateAll` no longer reaches.
+ */
+export function reconnectAll(name: Name) {
+	for (const followed of shared.values()) if (followed.name === name) followed.reconnect();
 }

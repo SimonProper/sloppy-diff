@@ -58,6 +58,12 @@ test('streams go down one connection by id, stop when let go or when it closes',
 	expect(await events.next()).toEqual({ id: 'd', value: 'first' });
 	expect(stopped).toEqual(['c']);
 
+	// let go before the command following it was handled: never started
+	hub.leave(conn, 'g');
+	hub.follow(conn, 'g', 'count', { to: 1 });
+	hub.follow(conn, 'h', 'count', { to: 0 });
+	expect(await events.next()).toEqual({ id: 'h', end: true });
+
 	expect(() => hub.follow(conn, 'e', 'nothing', {})).toThrow();
 	await events.close();
 	await new Promise((resolve) => setTimeout(resolve, 10));

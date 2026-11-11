@@ -1,5 +1,6 @@
 import { invalidate, invalidateAll } from '$app/navigation';
 import { navigating, page } from '$app/state';
+import { reconnectAll } from '$lib/live.svelte';
 
 // when the page was last loaded again, by a write or by keepFresh
 let last = 0;
@@ -13,6 +14,8 @@ let busy = false;
  */
 export async function refresh() {
 	last = Date.now();
+	// which worktree has which pull request checked out, say
+	reconnectAll('worktrees');
 	try {
 		await invalidateAll();
 		await page.data.diff;

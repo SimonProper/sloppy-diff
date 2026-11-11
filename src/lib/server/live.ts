@@ -16,21 +16,28 @@ export type LiveEvent =
 /** keeps the connection from being taken for dead by whatever sits between */
 const PING_MS = 30_000;
 
+interface Connection {
+	send: (event: LiveEvent) => void;
+	running: Map<string, AbortController>;
+	/** let go, maybe before the command following it was handled: never started then */
+	left: Set<string>;
+}
+
 /**
  * Every stream a page follows, sent down one connection of its own rather than one each: a
  * browser keeps only six open to a host, the requests after them wait for one to close.
  * Followed and let go by commands, the streams stopped when the connection closes.
+ * `connections` outlives the hub where it's made again, a dev server reloading its code.
  */
-export function createHub(streams: Record<string, Stream<never>>) {
-	const connections = new Map<
-		string,
-		{ send: (event: LiveEvent) => void; running: Map<string, AbortController> }
-	>();
-
+export function createHub(
+	streams: Record<string, Stream<never>>,
+	connections = new Map<string, Connection>()
+) {
 	/** A page's connection, as server-sent events. */
 	function open(): Response {
 		const conn = crypto.randomUUID();
 		const running = new Map<string, AbortController>();
+		const left = new Set<string>();
 		let ping: ReturnType<typeof setInterval>;
 		const close = () => {
 			clearInterval(ping);
@@ -40,7 +47,7 @@ export function createHub(streams: Record<string, Stream<never>>) {
 		const body = new ReadableStream<string>({
 			start(controller) {
 				const send = (event: LiveEvent) => controller.enqueue(`data: ${JSON.stringify(event)}\n\n`);
-				connections.set(conn, { send, running });
+				connections.set(conn, { send, running, left });
 				send({ conn });
 				ping = setInterval(() => controller.enqueue(': ping\n\n'), PING_MS);
 			},
@@ -58,7 +65,9 @@ export function createHub(streams: Record<string, Stream<never>>) {
 		if (!connection) error(404, 'Not connected');
 		const stream = Object.hasOwn(streams, name) ? streams[name] : undefined;
 		if (!stream) error(400, `No stream called ${name}`);
-		const { send, running } = connection;
+		const { send, running, left } = connection;
+		// the two commands are separate requests, handled in whichever order they arrive
+		if (left.has(id)) return;
 		running.get(id)?.abort();
 		const stop = new AbortController();
 		running.set(id, stop);
@@ -85,9 +94,11 @@ export function createHub(streams: Record<string, Stream<never>>) {
 
 	/** Stops following `id`. */
 	function leave(conn: string, id: string) {
-		const running = connections.get(conn)?.running;
-		running?.get(id)?.abort();
-		running?.delete(id);
+		const connection = connections.get(conn);
+		if (!connection) return;
+		connection.left.add(id);
+		connection.running.get(id)?.abort();
+		connection.running.delete(id);
 	}
 
 	return { open, follow, leave };
