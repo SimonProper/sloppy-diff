@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
-	import { goto } from '$app/navigation';
+	import { goto, preloadCode, preloadData } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount, tick } from 'svelte';
 	import { Action, actions } from '$lib/actions/actions.svelte';
@@ -30,13 +30,15 @@
 	/**
 	 * The title bar: the repo, its pull requests, and a tab for each worktree you have open, saying
 	 * what its agent is doing, the main checkout's first. A pull request read without a worktree
-	 * gets a tab too. Each tab goes back to where you last were in it. `fetch` as the page's own
-	 * `followWorktrees`, so they share it.
+	 * gets a tab too. Each tab goes back to where you last were in it. Drawn by the layout, for
+	 * the page that asks for it with `useTitleBar`.
 	 */
 	let { main, place, fetch = false }: { main: string; place: Place; fetch?: boolean } = $props();
 
 	const live = $derived(followWorktrees({ repo: main, fetch }));
-	const trees = $derived(live.current?.worktrees);
+	// kept while another page's following starts, not emptied going from one to another
+	let shown: WorktreeStatus[] | undefined;
+	const trees = $derived((shown = live.current?.worktrees ?? shown));
 	const prsQuery = $derived(getPullRequests(main));
 	const prs = $derived(prsQuery.error ? null : prsQuery.current);
 	const label = (t: WorktreeStatus) => t.branch ?? `detached ${t.head.slice(0, 7)}`;
@@ -55,7 +57,9 @@
 	const lastKey = $derived(`worktree-tabs-last:${main}`);
 	const saved = $derived(readTabs(main));
 	const tabs = $derived(saved ?? (trees ? firstTabs(trees, prs) : null));
-	const keys = $derived(tabs && trees ? tabKeys(tabs, trees, prs) : []);
+	// none until the pull requests are in too, else one checked out in a worktree shows as a tab of
+	// its own and goes again
+	const keys = $derived(tabs && trees && prs !== undefined ? tabKeys(tabs, trees, prs) : []);
 	const save = (next: Tabs) => saveTabs(main, next);
 
 	// the tab you're on is open, and remembers where you are in it
@@ -95,6 +99,14 @@
 			? `/agents?${new URLSearchParams({ repo: main, cwd: key })}`
 			: `/?${new URLSearchParams({ repo: key })}`;
 	}
+
+	// both pages' code once, a tab's data from pressing it until letting go: an agent's changes
+	// move on while it works, a preload made any earlier is stale
+	$effect(() => {
+		void preloadCode('/');
+		void preloadCode('/agents');
+	});
+	const press = (key: string) => key !== here && void preloadData(hrefOf(key));
 
 	function go(key: string) {
 		choosing = false;
@@ -348,6 +360,7 @@
 						title="{pr ? `#${number} ${pr.title}` : `#${number}`}, not checked out{preview
 							? '. Double-click to keep the tab'
 							: ''}{shortcut(key)}"
+						onpointerdown={() => press(key)}
 						onclick={() => go(key)}
 						ondblclick={() => keep(number)}
 					>
@@ -369,6 +382,7 @@
 							class={[fill, '-mr-3 pr-3']}
 							aria-current={on ? 'page' : undefined}
 							title="{key}, the main checkout{shortcut(key)}"
+							onpointerdown={() => press(key)}
 							onclick={() => go(key)}
 						>
 							{@render status(loud)}
@@ -385,6 +399,7 @@
 							]}
 							aria-current={on ? 'page' : undefined}
 							title="{key}{shortcut(key)}"
+							onpointerdown={() => press(key)}
 							onclick={() => go(key)}
 						>
 							{@render status(loud)}

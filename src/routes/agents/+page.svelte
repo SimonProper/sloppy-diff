@@ -6,7 +6,7 @@
 	import { page } from '$app/state';
 	import Button from '$lib/components/Button.svelte';
 	import SegmentedControl from '$lib/components/SegmentedControl.svelte';
-	import WorktreeStrip from '$lib/components/WorktreeStrip.svelte';
+	import { useTitleBar } from '$lib/agents/titleBar.svelte';
 	import { HEADER, modes, type Tab } from '$lib/tabs';
 	import { LAST_SESSION_KEY, linkedPr, signal } from '$lib/agents/places';
 	import { getPullRequests } from '$lib/pr/pr.remote';
@@ -63,6 +63,7 @@
 	});
 	const sessionId = $derived(page.url.searchParams.get('session'));
 	const cwd = $derived(page.url.searchParams.get('cwd') ?? data.here);
+	useTitleBar(() => ({ main: data.repo, place: { kind: 'tree', path: cwd }, fetch: true }));
 	/** the new session goes in a worktree of its own, from the sidebar's New worktree */
 	const fresh = $derived(page.url.searchParams.has('new'));
 	const tree = $derived(trees.current?.find((t) => t.path === cwd));
@@ -435,9 +436,10 @@
 	/>
 {/if}
 
-<div class="min-h-screen font-sans">
-	<header class="sticky top-0 z-20 bg-canvas">
-		<WorktreeStrip main={data.repo} place={{ kind: 'tree', path: cwd }} fetch />
+<!-- the screen under the layout's title bar, no taller, so the page doesn't scroll by its height -->
+<div class="min-h-[calc(100vh-3rem)] font-sans">
+	<!-- under the layout's title bar -->
+	<header class="sticky top-12 z-20 bg-canvas">
 		<div class="flex h-11 items-center gap-1.5 px-3 min-[1351px]:gap-2 min-[1351px]:px-4">
 			<div class="shrink-0">
 				<SegmentedControl

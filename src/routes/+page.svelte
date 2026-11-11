@@ -33,7 +33,7 @@
 	import ExplainerView from '$lib/components/ExplainerView.svelte';
 	import ChangeMapView from '$lib/components/ChangeMapView.svelte';
 	import RefPicker from '$lib/components/RefPicker.svelte';
-	import WorktreeStrip from '$lib/components/WorktreeStrip.svelte';
+	import { useTitleBar } from '$lib/agents/titleBar.svelte';
 	import { HEADER, modes, type Tab } from '$lib/tabs';
 	import { checkoutPr, followWorktrees } from '$lib/agents/agents.remote';
 	import {
@@ -234,6 +234,7 @@
 				? { kind: 'pr', number: Number(data.inputs.pr), root: data.repo }
 				: { kind: 'prs' }
 	);
+	useTitleBar(() => ({ main, place }));
 	/** the worktree's own pull request, the last of its modes */
 	const ownPr = $derived.by(() => {
 		const tree = trees?.find((t) => t.path === data.repo);
@@ -642,9 +643,10 @@
 
 <svelte:window bind:innerWidth />
 
-<div class={['min-h-screen font-sans', width === 'full' && 'full-width']}>
-	<header class="sticky top-0 z-20 bg-canvas">
-		<WorktreeStrip {main} {place} />
+<!-- the screen under the layout's title bar, no taller, so the page doesn't scroll by its height -->
+<div class={['min-h-[calc(100vh-3rem)] font-sans', width === 'full' && 'full-width']}>
+	<!-- under the layout's title bar -->
+	<header class="sticky top-12 z-20 bg-canvas">
 		<!-- the mode bar: how the worktree on screen is looked at, no line under it, the panels
 		     floating up to it -->
 		<div class="flex h-11 items-center gap-1.5 px-3 min-[1351px]:gap-2 min-[1351px]:px-4">
