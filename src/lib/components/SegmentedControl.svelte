@@ -24,10 +24,14 @@
 		'absolute left-0 rounded-full bg-subtle transition-[translate,width] duration-200 ease-out motion-reduce:transition-none',
 		{ sm: 'inset-y-px', md: 'inset-y-0.5', lg: 'inset-y-0.5' }[size]
 	];
+
+	/** where each labelled control's background last sat, so one mounted again on another page
+	 * (the mode switch, between the diff and the agents) slides from there */
+	const lastPill = new Map<string, { x: number; width: number }>();
 </script>
 
 <script lang="ts" generics="T extends string">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 
 	interface Option {
 		value: T;
@@ -74,7 +78,9 @@
 
 	let buttons = $state<HTMLButtonElement[]>([]);
 	/** where the active option's background sits, measured once the buttons are laid out */
-	let pill = $state<{ x: number; width: number }>();
+	let pill = $state<{ x: number; width: number } | undefined>(
+		untrack(() => (label ? lastPill.get(label) : undefined))
+	);
 
 	// it slides from the option picked before. What's in the buttons can change their widths
 	$effect(() => {
@@ -82,6 +88,7 @@
 		if (!active) return;
 		const observer = new ResizeObserver(() => {
 			pill = { x: active.offsetLeft, width: active.offsetWidth };
+			if (label) lastPill.set(label, pill);
 		});
 		for (const button of buttons) if (button) observer.observe(button);
 		return () => observer.disconnect();
