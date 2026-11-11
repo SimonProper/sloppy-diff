@@ -275,6 +275,8 @@
 			? 'border-line bg-surface text-fg shadow-raised'
 			: 'border-transparent text-muted hover:bg-subtle hover:text-fg'
 	];
+	/** a tab's button over all of its pill but the closer, not only its text */
+	const fill = 'flex min-w-0 flex-1 items-center gap-1.5 self-stretch -ml-3 pl-3';
 </script>
 
 {#snippet status(s: SessionSummary | null)}
@@ -341,7 +343,7 @@
 				>
 					<button
 						type="button"
-						class={['flex min-w-0 items-center gap-1.5', preview && 'italic']}
+						class={[fill, preview && 'italic']}
 						aria-current={on ? 'page' : undefined}
 						title="{pr ? `#${number} ${pr.title}` : `#${number}`}, not checked out{preview
 							? '. Double-click to keep the tab'
@@ -364,7 +366,7 @@
 					<div data-tab={key} class={pill(on, true)}>
 						<button
 							type="button"
-							class="flex min-w-0 items-center gap-1.5"
+							class={[fill, '-mr-3 pr-3']}
 							aria-current={on ? 'page' : undefined}
 							title="{key}, the main checkout{shortcut(key)}"
 							onclick={() => go(key)}
@@ -378,7 +380,7 @@
 						<button
 							type="button"
 							class={[
-								'flex min-w-0 items-center gap-1.5',
+								fill,
 								loud && (loud.unread || loud.waiting) && !on && 'font-medium text-fg'
 							]}
 							aria-current={on ? 'page' : undefined}
