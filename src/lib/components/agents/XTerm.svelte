@@ -4,7 +4,8 @@
 	import { follow } from '$lib/live.svelte';
 	import { errorText } from '$lib/errors';
 
-	let { id, onexit }: { id: string; onexit?: (code: number) => void } = $props();
+	/** `onexit` with why when it's gone rather than exited, the server restarted say */
+	let { id, onexit }: { id: string; onexit?: (code: number, lost?: string) => void } = $props();
 
 	let el: HTMLDivElement;
 
@@ -68,12 +69,7 @@
 						// sent from the start again on a reconnect
 						start: () => term.reset(),
 						value: (event) => ('data' in event ? term.write(event.data) : onexit?.(event.exit)),
-						// gone, the server restarted say: said so, not left blank
-						end: (error) => {
-							if (!error) return;
-							term.write(`\r\n${errorText(error)}\r\n`);
-							onexit?.(-1);
-						}
+						end: (error) => void (error && onexit?.(-1, errorText(error)))
 					}
 				);
 

@@ -67,7 +67,7 @@ export function createHub(
 		if (!stream) error(400, `No stream called ${name}`);
 		const { send, running, left } = connection;
 		// the two commands are separate requests, handled in whichever order they arrive
-		if (left.has(id)) return;
+		if (left.delete(id)) return;
 		running.get(id)?.abort();
 		const stop = new AbortController();
 		running.set(id, stop);

@@ -107,7 +107,14 @@
 <div class="min-h-0 flex-1 py-1.5 pl-2">
 	{#if active}
 		{#key active.id}
-			<XTerm id={active.id} onexit={() => list.refresh()} />
+			<XTerm
+				id={active.id}
+				onexit={(_, lost) => {
+					// said above the panel, the terminal itself goes with the list read again
+					if (lost) failure = lost;
+					list.refresh();
+				}}
+			/>
 		{/key}
 	{/if}
 </div>
