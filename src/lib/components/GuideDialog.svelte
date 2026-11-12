@@ -230,7 +230,7 @@
 			</p>
 		{:else if guideJob.running}
 			<div class="flex-1 px-5 py-5">
-				<GuideRunning plate="var(--surface)" />
+				<GuideRunning />
 			</div>
 
 			<div class="flex items-center justify-between gap-2 border-t border-line px-5 py-3">

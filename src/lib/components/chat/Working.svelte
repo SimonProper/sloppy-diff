@@ -10,7 +10,7 @@
 	import type { Snippet } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import { cubicIn, cubicOut } from 'svelte/easing';
-	import RainOrb from '$lib/components/rain-orb/RainOrb.svelte';
+	import AgentOrb from '$lib/components/rain-orb/AgentOrb.svelte';
 
 	/**
 	 * The turn being worked on, one row at the end that stays from the send to the turn's end, as
@@ -39,11 +39,14 @@
 		<span class="size-1.5 shrink-0 rounded-full bg-mod"></span>
 		<span>Waiting for you</span>
 	{:else}
-		<!-- the rain orb at its inline size, in the row's colour, drawn in a worker -->
-		<RainOrb
-			size={20}
+		<!-- the morph orb's rain blob, in the row's colour, drawn in a worker. Its sphere fills only
+		     about half its canvas, so the canvas is bigger than the row and the margins keep the row's
+		     height and the label where it was -->
+		<AgentOrb
+			size={28}
+			intro={false}
 			label={activity ? `Working: ${activity}` : 'Working'}
-			class="-ml-1 text-fg"
+			class="-my-0.5 -mr-1 -ml-2 text-fg"
 		/>
 		<span class="shrink-0 tabular-nums">{label}</span>
 		<!-- the old one up and out as the new one comes up from below, in the same place: a grid
