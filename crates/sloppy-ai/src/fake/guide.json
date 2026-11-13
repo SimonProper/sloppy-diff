@@ -1,0 +1,30 @@
+{
+	"version": 1,
+	"repo": "/fake/repo",
+	"start": "111111111111",
+	"stop": "222222222222",
+	"createdAt": "2026-01-01T00:00:00.000Z",
+	"model": "fake",
+	"title": "Rename the greeting and add a farewell",
+	"summary": "The change renames the greeting helper and adds a matching **farewell**.",
+	"sections": [
+		{
+			"id": "s1",
+			"title": "Rename the greeting",
+			"kind": "core",
+			"rationale": "The helper now says what it does.",
+			"commits": ["222222222222"],
+			"hunks": ["h0fake01"],
+			"notes": [{ "hunk": "h0fake01", "text": "Callers keep working: the old name is gone everywhere, and `greet` keeps its signature. Nothing else in the repo calls the old one, so there is no deprecation shim to remove later and no migration for the callers outside this diff to read." }]
+		},
+		{
+			"id": "s2",
+			"title": "Add a farewell",
+			"kind": "supporting",
+			"rationale": "A second helper mirrors the first.",
+			"commits": ["222222222222"],
+			"hunks": ["h0fake02", "h0fake03"],
+			"notes": []
+		}
+	]
+}

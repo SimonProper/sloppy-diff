@@ -1,0 +1,29 @@
+[package]
+name = "sloppy-chat"
+description = "Chat AI: prompt, run, thread storage (50-ask)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sloppy-core.workspace = true
+sloppy-git.workspace = true
+sloppy-diff.workspace = true
+sloppy-ai.workspace = true
+sloppy-gh.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+futures.workspace = true
+async-stream.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+regex.workspace = true
+pulldown-cmark.workspace = true
+
+[dev-dependencies]
+sloppy-git = { workspace = true, features = ["testing"] }
+sloppy-diff = { workspace = true, features = ["testing"] }
+
+[lints]
+workspace = true

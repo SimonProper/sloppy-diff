@@ -1,0 +1,5 @@
+# ceiling path — files over 800 non-test lines when the rule started (2026-11-12); ceilings only go down
+987 crates/sloppy-app/src/ui/chat/editor/markdown.rs
+941 crates/sloppy-diff/src/highlight/tp/lang/javascript.rs
+872 crates/sloppy-app/src/ui/diff/rows.rs
+832 crates/sloppy-app/src/ui/guide/dialog.rs

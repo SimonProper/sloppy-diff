@@ -1,0 +1,590 @@
+[
+	{
+		"id": "file-0",
+		"oldPath": "src/label.ts",
+		"newPath": "src/label.ts",
+		"status": "modified",
+		"binary": false,
+		"hunks": [
+			{
+				"id": "h0fake01",
+				"header": "@@ -1 +1 @@",
+				"section": "",
+				"oldStart": 1,
+				"oldLines": 1,
+				"newStart": 1,
+				"newLines": 1,
+				"lines": [
+					{
+						"kind": "del",
+						"text": "export const label = \"café — crème\"; export const count = 1;",
+						"old": 1,
+						"new": null,
+						"tokens": [
+							{
+								"start": 0,
+								"end": 6,
+								"ty": "keyword"
+							},
+							{
+								"start": 7,
+								"end": 12,
+								"ty": "keyword"
+							},
+							{
+								"start": 13,
+								"end": 18,
+								"ty": "identifier"
+							},
+							{
+								"start": 19,
+								"end": 20,
+								"ty": "operator"
+							},
+							{
+								"start": 21,
+								"end": 39,
+								"ty": "string"
+							},
+							{
+								"start": 39,
+								"end": 40,
+								"ty": "punctuation"
+							},
+							{
+								"start": 41,
+								"end": 47,
+								"ty": "keyword"
+							},
+							{
+								"start": 48,
+								"end": 53,
+								"ty": "keyword"
+							},
+							{
+								"start": 54,
+								"end": 59,
+								"ty": "identifier"
+							},
+							{
+								"start": 60,
+								"end": 61,
+								"ty": "operator"
+							},
+							{
+								"start": 62,
+								"end": 63,
+								"ty": "number"
+							},
+							{
+								"start": 63,
+								"end": 64,
+								"ty": "punctuation"
+							}
+						],
+						"spans": [
+							[
+								62,
+								63
+							]
+						]
+					},
+					{
+						"kind": "add",
+						"text": "export const label = \"café — crème\"; export const count = 2;",
+						"old": null,
+						"new": 1,
+						"tokens": [
+							{
+								"start": 0,
+								"end": 6,
+								"ty": "keyword"
+							},
+							{
+								"start": 7,
+								"end": 12,
+								"ty": "keyword"
+							},
+							{
+								"start": 13,
+								"end": 18,
+								"ty": "identifier"
+							},
+							{
+								"start": 19,
+								"end": 20,
+								"ty": "operator"
+							},
+							{
+								"start": 21,
+								"end": 39,
+								"ty": "string"
+							},
+							{
+								"start": 39,
+								"end": 40,
+								"ty": "punctuation"
+							},
+							{
+								"start": 41,
+								"end": 47,
+								"ty": "keyword"
+							},
+							{
+								"start": 48,
+								"end": 53,
+								"ty": "keyword"
+							},
+							{
+								"start": 54,
+								"end": 59,
+								"ty": "identifier"
+							},
+							{
+								"start": 60,
+								"end": 61,
+								"ty": "operator"
+							},
+							{
+								"start": 62,
+								"end": 63,
+								"ty": "number"
+							},
+							{
+								"start": 63,
+								"end": 64,
+								"ty": "punctuation"
+							}
+						],
+						"spans": [
+							[
+								62,
+								63
+							]
+						]
+					}
+				]
+			}
+		],
+		"additions": 1,
+		"deletions": 1,
+		"language": "typescript"
+	},
+	{
+		"id": "file-1",
+		"oldPath": "src/util.ts",
+		"newPath": "src/util.ts",
+		"status": "modified",
+		"binary": false,
+		"hunks": [
+			{
+				"id": "h0fake02",
+				"header": "@@ -1,2 +1,3 @@",
+				"section": "",
+				"oldStart": 1,
+				"oldLines": 2,
+				"newStart": 1,
+				"newLines": 3,
+				"lines": [
+					{
+						"kind": "ctx",
+						"text": "export function clamp(value: number, min: number, max: number) {",
+						"old": 1,
+						"new": 1,
+						"tokens": [
+							{
+								"start": 0,
+								"end": 6,
+								"ty": "keyword"
+							},
+							{
+								"start": 7,
+								"end": 15,
+								"ty": "keyword"
+							},
+							{
+								"start": 16,
+								"end": 21,
+								"ty": "function"
+							},
+							{
+								"start": 21,
+								"end": 22,
+								"ty": "punctuation"
+							},
+							{
+								"start": 22,
+								"end": 27,
+								"ty": "identifier"
+							},
+							{
+								"start": 27,
+								"end": 28,
+								"ty": "punctuation"
+							},
+							{
+								"start": 29,
+								"end": 35,
+								"ty": "type"
+							},
+							{
+								"start": 35,
+								"end": 36,
+								"ty": "punctuation"
+							},
+							{
+								"start": 37,
+								"end": 40,
+								"ty": "identifier"
+							},
+							{
+								"start": 40,
+								"end": 41,
+								"ty": "punctuation"
+							},
+							{
+								"start": 42,
+								"end": 48,
+								"ty": "type"
+							},
+							{
+								"start": 48,
+								"end": 49,
+								"ty": "punctuation"
+							},
+							{
+								"start": 50,
+								"end": 53,
+								"ty": "identifier"
+							},
+							{
+								"start": 53,
+								"end": 54,
+								"ty": "punctuation"
+							},
+							{
+								"start": 55,
+								"end": 61,
+								"ty": "type"
+							},
+							{
+								"start": 61,
+								"end": 62,
+								"ty": "punctuation"
+							},
+							{
+								"start": 63,
+								"end": 64,
+								"ty": "punctuation"
+							}
+						]
+					},
+					{
+						"kind": "del",
+						"text": "\treturn Math.min(Math.max(value, min), max);",
+						"old": 2,
+						"new": null,
+						"tokens": [
+							{
+								"start": 1,
+								"end": 7,
+								"ty": "keyword"
+							},
+							{
+								"start": 8,
+								"end": 12,
+								"ty": "identifier"
+							},
+							{
+								"start": 12,
+								"end": 13,
+								"ty": "punctuation"
+							},
+							{
+								"start": 13,
+								"end": 16,
+								"ty": "function"
+							},
+							{
+								"start": 16,
+								"end": 17,
+								"ty": "punctuation"
+							},
+							{
+								"start": 17,
+								"end": 21,
+								"ty": "identifier"
+							},
+							{
+								"start": 21,
+								"end": 22,
+								"ty": "punctuation"
+							},
+							{
+								"start": 22,
+								"end": 25,
+								"ty": "function"
+							},
+							{
+								"start": 25,
+								"end": 26,
+								"ty": "punctuation"
+							},
+							{
+								"start": 26,
+								"end": 31,
+								"ty": "identifier"
+							},
+							{
+								"start": 31,
+								"end": 32,
+								"ty": "punctuation"
+							},
+							{
+								"start": 33,
+								"end": 36,
+								"ty": "identifier"
+							},
+							{
+								"start": 36,
+								"end": 38,
+								"ty": "punctuation"
+							},
+							{
+								"start": 39,
+								"end": 42,
+								"ty": "identifier"
+							},
+							{
+								"start": 42,
+								"end": 44,
+								"ty": "punctuation"
+							}
+						],
+						"spans": [],
+						"reformatted": true
+					},
+					{
+						"kind": "add",
+						"text": "\tif (Number.isFinite(value)) {",
+						"old": null,
+						"new": 2,
+						"tokens": [
+							{
+								"start": 1,
+								"end": 3,
+								"ty": "keyword"
+							},
+							{
+								"start": 4,
+								"end": 5,
+								"ty": "punctuation"
+							},
+							{
+								"start": 5,
+								"end": 11,
+								"ty": "identifier"
+							},
+							{
+								"start": 11,
+								"end": 12,
+								"ty": "punctuation"
+							},
+							{
+								"start": 12,
+								"end": 20,
+								"ty": "function"
+							},
+							{
+								"start": 20,
+								"end": 21,
+								"ty": "punctuation"
+							},
+							{
+								"start": 21,
+								"end": 26,
+								"ty": "identifier"
+							},
+							{
+								"start": 26,
+								"end": 28,
+								"ty": "punctuation"
+							},
+							{
+								"start": 29,
+								"end": 30,
+								"ty": "punctuation"
+							}
+						],
+						"spans": [
+							[
+								1,
+								29
+							]
+						]
+					},
+					{
+						"kind": "add",
+						"text": "\t\treturn Math.min(Math.max(value, min), max);",
+						"old": null,
+						"new": 3,
+						"tokens": [
+							{
+								"start": 2,
+								"end": 8,
+								"ty": "keyword"
+							},
+							{
+								"start": 9,
+								"end": 13,
+								"ty": "identifier"
+							},
+							{
+								"start": 13,
+								"end": 14,
+								"ty": "punctuation"
+							},
+							{
+								"start": 14,
+								"end": 17,
+								"ty": "function"
+							},
+							{
+								"start": 17,
+								"end": 18,
+								"ty": "punctuation"
+							},
+							{
+								"start": 18,
+								"end": 22,
+								"ty": "identifier"
+							},
+							{
+								"start": 22,
+								"end": 23,
+								"ty": "punctuation"
+							},
+							{
+								"start": 23,
+								"end": 26,
+								"ty": "function"
+							},
+							{
+								"start": 26,
+								"end": 27,
+								"ty": "punctuation"
+							},
+							{
+								"start": 27,
+								"end": 32,
+								"ty": "identifier"
+							},
+							{
+								"start": 32,
+								"end": 33,
+								"ty": "punctuation"
+							},
+							{
+								"start": 34,
+								"end": 37,
+								"ty": "identifier"
+							},
+							{
+								"start": 37,
+								"end": 39,
+								"ty": "punctuation"
+							},
+							{
+								"start": 40,
+								"end": 43,
+								"ty": "identifier"
+							},
+							{
+								"start": 43,
+								"end": 45,
+								"ty": "punctuation"
+							}
+						],
+						"spans": [],
+						"reformatted": true
+					}
+				]
+			},
+			{
+				"id": "h0fake03",
+				"header": "@@ -3 +4,3 @@",
+				"section": "",
+				"oldStart": 3,
+				"oldLines": 1,
+				"newStart": 4,
+				"newLines": 3,
+				"lines": [
+					{
+						"kind": "add",
+						"text": "\t}",
+						"old": null,
+						"new": 4,
+						"tokens": [
+							{
+								"start": 1,
+								"end": 2,
+								"ty": "punctuation"
+							}
+						],
+						"spans": [
+							[
+								1,
+								2
+							]
+						]
+					},
+					{
+						"kind": "add",
+						"text": "\treturn min;",
+						"old": null,
+						"new": 5,
+						"tokens": [
+							{
+								"start": 1,
+								"end": 7,
+								"ty": "keyword"
+							},
+							{
+								"start": 8,
+								"end": 11,
+								"ty": "identifier"
+							},
+							{
+								"start": 11,
+								"end": 12,
+								"ty": "punctuation"
+							}
+						],
+						"spans": [
+							[
+								1,
+								12
+							]
+						]
+					},
+					{
+						"kind": "ctx",
+						"text": "}",
+						"old": 3,
+						"new": 6,
+						"tokens": [
+							{
+								"start": 0,
+								"end": 1,
+								"ty": "punctuation"
+							}
+						]
+					}
+				]
+			}
+		],
+		"additions": 5,
+		"deletions": 1,
+		"language": "typescript"
+	}
+]

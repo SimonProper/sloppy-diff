@@ -1,0 +1,2 @@
+Release notes (draft)
+Added line item discounts to the cart.

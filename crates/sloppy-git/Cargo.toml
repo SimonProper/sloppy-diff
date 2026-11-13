@@ -1,0 +1,19 @@
+[package]
+name = "sloppy-git"
+description = "git CLI wrapper (30-diff-engine)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+testing = ["dep:tempfile"]
+
+[dependencies]
+sloppy-core.workspace = true
+tokio.workspace = true
+futures.workspace = true
+tempfile = { workspace = true, optional = true }
+
+[lints]
+workspace = true

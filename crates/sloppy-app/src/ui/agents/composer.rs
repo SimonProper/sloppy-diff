@@ -1,0 +1,259 @@
+//! owner: D8-WP9 — 80 §7.1: new-session composer
+
+use std::rc::Rc;
+
+use rune::{Cx, El, Key, KeyEvent, TextStyle, Tx, col, row, text};
+use sloppy_agents::StartSession;
+use sloppy_agents::branch::slug_of;
+use sloppy_core::types::{AgentProvider, Effort, Mode, cycles_mode, next_mode};
+
+use super::band::band;
+use super::page::{Page, act, label, open};
+use super::pickers::{PickersProps, agent_pickers};
+use crate::AppState;
+use crate::ui::chat::composer;
+use crate::ui::chat::editor::field::{ChatFieldOpts, chat_field};
+use crate::ui::visual::primitives::depth;
+use crate::ui::visual::{Depth, Opt, PillSelect, Spinner, pill_select, spinner, t, ty};
+
+/// `target`: a worktree's path, or `new` (R93).
+pub fn target(s: &AppState, p: &Page) -> String {
+    match &s.agents.where_ {
+        Some((at, v)) if *at == p.href => v.clone(),
+        _ if p.fresh => "new".into(),
+        _ => p.cwd.clone(),
+    }
+}
+
+/// The overrides, else the settings, else `auto` / `default` / `default`.
+fn picked(s: &AppState) -> (Mode, String, Effort) {
+    let a = &s.agents;
+    let set = a.settings.current.as_ref();
+    (
+        a.mode.or(set.map(|x| x.mode)).unwrap_or(Mode::Auto),
+        a.model
+            .clone()
+            .or(set.map(|x| x.model.clone()))
+            .unwrap_or_else(|| "default".into()),
+        a.effort.or(set.map(|x| x.effort)).unwrap_or_default(),
+    )
+}
+
+/// `start(text)` (R93).
+fn start(s: &mut AppState, repo: String, target: String, base: String, text: String) {
+    s.agents.starting = true;
+    let (mode, model, effort) = picked(s);
+    let fresh = target == "new";
+    let start = StartSession {
+        repo: repo.clone(),
+        cwd: (!fresh).then_some(target),
+        text,
+        mode,
+        model,
+        effort,
+        base: fresh.then_some(base),
+    };
+    act(
+        s,
+        async move { sloppy_agents::start_session(start).await },
+        move |s, tx, started| {
+            s.agents.starting = false;
+            if let Some(x) = started {
+                super::page::set_task(s, "");
+                s.agents.where_ = None;
+                open(s, tx, &repo, &[("cwd", &x.cwd), ("session", &x.id)]);
+            }
+        },
+    );
+}
+
+/// R93
+pub fn new_session(s: &AppState, cx: &mut Cx<AppState>, p: &Page) -> El {
+    let t = t();
+    let a = &s.agents;
+    let target = target(s, p);
+    let fresh = target == "new";
+    let main_branch = p.main_branch();
+    let task = a.task.trim();
+
+    let mut places: Vec<Opt<String>> = p
+        .trees
+        .iter()
+        .map(|x| Opt {
+            value: x.tree.path.clone(),
+            label: label(x),
+            title: Some(x.tree.path.clone()),
+        })
+        .collect();
+    places.push(Opt {
+        value: "new".into(),
+        label: "New worktree".into(),
+        title: Some("A worktree of its own, its branch named after what you ask".into()),
+    });
+    let at = p.href.clone();
+    let mut place = row()
+        .key("agents-page/where")
+        .gap(6.0)
+        .items_center()
+        .min_w(0.0)
+        .child(text("In").font(ty::UI).color(t.muted))
+        .child(pill_select(PillSelect {
+            options: places,
+            value: target.clone(),
+            on_change: Rc::new(move |s: &mut AppState, _: &mut Tx, v: String| s.agents.where_ = Some((at.clone(), v))),
+            label: "Where the agent works".into(),
+            disabled: false,
+        }));
+    if fresh {
+        let mut branches: Vec<String> = vec![];
+        for b in p.trees.iter().filter_map(|x| x.tree.branch.clone()) {
+            if !branches.contains(&b) {
+                branches.push(b);
+            }
+        }
+        if branches.is_empty() {
+            branches.push(main_branch.clone());
+        }
+        place = place
+            .child(text("off").font(ty::UI).color(t.muted))
+            .child(pill_select(PillSelect {
+                options: branches
+                    .into_iter()
+                    .map(|b| Opt {
+                        value: b.clone(),
+                        label: b,
+                        title: None,
+                    })
+                    .collect(),
+                value: a.base.clone().unwrap_or_else(|| main_branch.clone()),
+                on_change: Rc::new(|s: &mut AppState, _: &mut Tx, v: String| s.agents.base = Some(v)),
+                label: "The branch the worktree starts from".into(),
+                disabled: false,
+            }));
+        if !task.is_empty() {
+            place = place.child(
+                row()
+                    .min_w(0.0)
+                    .shrink()
+                    .gap(4.0)
+                    .child(text("as").font(ty::UI).color(t.muted))
+                    .child(
+                        text(slug_of(task))
+                            .font(ty::UI.mono())
+                            .color(t.fg)
+                            .truncate()
+                            .min_w(0.0),
+                    ),
+            );
+        }
+    }
+
+    let (repo, base) = (p.repo.clone(), a.base.clone().unwrap_or_else(|| main_branch.clone()));
+    let tgt = target.clone();
+    let field = chat_field(
+        &a.field,
+        |s: &mut AppState| &mut s.agents.field,
+        ChatFieldOpts {
+            key: format!("agents-page/composer/{}", a.asked),
+            placeholder: if fresh {
+                "Describe the change, its branch is named after it".into()
+            } else {
+                "Describe the change".into()
+            },
+            hints: [String::new(), "⌘↵ to start".into()],
+            busy: a.starting,
+            action: Some("Start".into()),
+            autofocus: true,
+            bare: true,
+            on_send: Some(Rc::new(move |s: &mut AppState, _: &mut Tx, text: String| {
+                start(s, repo.clone(), tgt.clone(), base.clone(), text)
+            })),
+            on_change: Some(Rc::new(|s: &mut AppState, _: &mut Tx, text: String| {
+                s.agents.task = text
+            })),
+            on_shift_tab: Some(Rc::new(|s: &mut AppState, _: &mut Tx| {
+                s.agents.mode = Some(next_mode(picked(s).0));
+                true
+            })),
+            ..ChatFieldOpts::default()
+        },
+    );
+    let (mode, model, effort) = picked(s);
+    let pickers = agent_pickers(
+        s,
+        cx,
+        PickersProps {
+            repo: p.repo.clone(),
+            mode: Some(mode),
+            model,
+            effort,
+            on_mode: Some(Rc::new(|s: &mut AppState, _: &mut Tx, m: Mode| s.agents.mode = Some(m))),
+            on_model: Rc::new(|s: &mut AppState, _: &mut Tx, m: String| s.agents.model = Some(m)),
+            on_effort: Rc::new(|s: &mut AppState, _: &mut Tx, e: Effort| s.agents.effort = Some(e)),
+            shortcut: true,
+            provider: AgentProvider::Claude,
+        },
+    );
+    // ⇧⇥ in its text cycles the mode (the field's `on_shift_tab`); from a non-text control, the card's `on_key`
+    let card = depth(
+        col()
+            .key("agents-page/composer")
+            .w_full()
+            .radius(composer::RADIUS)
+            .border(1.0, t.line)
+            .fill(t.surface)
+            // the text, the send button and the pickers' pills all sit `INSET` in, their radii concentric with it
+            .padding(composer::INSET)
+            .on_key(|s: &mut AppState, ev: &KeyEvent, tx: &mut Tx| {
+                let in_field = tx.focused().is_some_and(|k| k.ends_with("#field"));
+                if !cycles_mode(ev.key == Key::Tab, ev.mods.shift, false, in_field) {
+                    return false;
+                }
+                s.agents.mode = Some(next_mode(picked(s).0));
+                true
+            })
+            .child(field)
+            .child(row().mt(8.0).justify_between().items_center().child(pickers)),
+        Depth::Float,
+    );
+
+    let mut column = col()
+        .w_full()
+        .max_w(672.0)
+        .min_h(cx.layout_size("agents-page").map_or(0.0, |r| (r[1] - 192.0).max(0.0)))
+        .justify_center()
+        .gap(12.0)
+        .px(12.0)
+        .pb(96.0)
+        .child(
+            text("What should the agent do?")
+                .font(TextStyle::new(15.0, 500.0))
+                .color(t.fg),
+        )
+        .child(place)
+        .child(card);
+    if a.starting {
+        let said = if fresh {
+            format!(
+                "Fetching, creating the worktree {} and starting Claude Code…",
+                slug_of(task)
+            )
+        } else {
+            "Starting Claude Code…".into()
+        };
+        column = column.child(
+            row()
+                .key("agents-page/starting")
+                .px(4.0)
+                .gap(8.0)
+                .items_center()
+                .live_region(rune::LiveRegion::Polite)
+                .child(spinner(Spinner::Current, 12.0))
+                .child(text(said).font(ty::UI).color(t.muted)),
+        );
+    }
+    col()
+        .w_full()
+        .child(band(vec![text("New session").font(ty::TITLE_S).color(t.fg)]))
+        .child(row().w_full().justify_center().child(column))
+}

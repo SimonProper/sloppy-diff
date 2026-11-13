@@ -1,0 +1,25 @@
+#!/bin/sh
+# owner: INT — a build-queue lease (after Rune's RUNE_DEV_WRAP): run a command once one of
+# SLOPPY_LEASES (default 3) slots is free, so parallel worktrees don't oversubscribe the CPU.
+#   scripts/lease cargo test -p sloppy-app
+set -eu
+n=${SLOPPY_LEASES:-3}
+dir=${SLOPPY_LEASE_DIR:-${TMPDIR:-/tmp}/sloppy-build-lease}
+mkdir -p "$dir"
+while :; do
+  i=0
+  while [ "$i" -lt "$n" ]; do
+    slot="$dir/slot$i"
+    if mkdir "$slot" 2>/dev/null; then
+      echo $$ > "$slot/pid"
+      trap 'rm -rf "$slot"' EXIT INT TERM
+      "$@"
+      exit $?
+    fi
+    # a slot whose holder died is free again
+    pid=$(cat "$slot/pid" 2>/dev/null || echo)
+    if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then rm -rf "$slot"; continue; fi
+    i=$((i + 1))
+  done
+  sleep 2
+done

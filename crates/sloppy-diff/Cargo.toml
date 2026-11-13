@@ -1,0 +1,25 @@
+[package]
+name = "sloppy-diff"
+description = "Diff parse, token annotation, highlighting, tree, split, whole file (30-diff-engine)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+testing = ["sloppy-git/testing"]
+
+[dependencies]
+sloppy-core.workspace = true
+sloppy-git.workspace = true
+tokio.workspace = true
+futures.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+sloppy-git = { workspace = true, features = ["testing"] }
+
+[lints]
+workspace = true

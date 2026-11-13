@@ -1,0 +1,2 @@
+Release notes
+Added discounts to the cart.

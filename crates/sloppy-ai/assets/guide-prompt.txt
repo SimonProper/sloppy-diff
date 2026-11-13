@@ -1,0 +1,23 @@
+You are preparing a guided code review of the changes between commit {start} and commit {stop} in this repository. A reviewer will read your guide section by section instead of going through the diff file by file.
+
+{pr_block}<commits>
+{log}
+</commits>
+
+The diff between the two commits. Every hunk starts with its id in square brackets:
+
+<diff>
+{diff}
+</diff>
+
+Split the change into sections a reviewer should read in order.
+
+- Group hunks by purpose: one concept, behaviour or refactor per section, even when it spans several files. Treat commits as hints, not structure: fold fixup and follow-up commits into the section they belong to, and split a commit that does several unrelated things.
+- Order sections so the core of the change comes first (the hunks that implement the new behaviour), then supporting changes (types, plumbing, call sites, tests), then chores (formatting, renames, config, dependency and lockfile updates, generated files). Set `kind` to core, supporting or chore to match.
+- Give each section a short title and a rationale in markdown, one to four sentences, explaining why this part exists and what a reviewer should pay attention to. Don't narrate the diff line by line.
+- Every hunk id must appear in exactly one section. Use only ids that appear in the diff. Within a section, list hunks in the order they should be read.
+- `notes` are optional callouts on specific hunks: something subtle, risky, or worth a closer look, what the code alone doesn't say. Never restate what the lines plainly do, and don't invent concerns. Use them sparingly and leave the array empty when there is nothing to flag.
+- `commits` lists the short shas of the commits that contributed to each section.
+- `title` names the whole change; `summary` is two to four sentences of markdown on what it does and why.
+
+You may read, search and list files in the repository to understand the surrounding code. Don't modify anything.

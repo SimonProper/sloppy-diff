@@ -1,0 +1,27 @@
+[package]
+name = "sloppy-gh"
+description = "GitHub PR review via gh, GitHub markdown sanitising (70-pr)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sloppy-core.workspace = true
+sloppy-git.workspace = true
+sloppy-diff.workspace = true
+tokio.workspace = true
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+regex.workspace = true
+indexmap.workspace = true
+pulldown-cmark.workspace = true
+scraper.workspace = true
+reqwest.workspace = true
+
+[dev-dependencies]
+sloppy-git = { workspace = true, features = ["testing"] }
+
+[lints]
+workspace = true

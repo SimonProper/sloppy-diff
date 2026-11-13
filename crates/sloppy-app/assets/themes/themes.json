@@ -1,0 +1,1345 @@
+{
+	"ui": [
+		"canvas",
+		"surface",
+		"subtle",
+		"line",
+		"fg",
+		"muted",
+		"faint",
+		"add",
+		"del",
+		"mod",
+		"move",
+		"sidebar"
+	],
+	"tokens": [
+		[
+			"boolean",
+			"boolean"
+		],
+		[
+			"comment",
+			"comment"
+		],
+		[
+			"identifier",
+			"variable"
+		],
+		[
+			"keyword",
+			"keyword"
+		],
+		[
+			"number",
+			"number"
+		],
+		[
+			"operator",
+			"operator"
+		],
+		[
+			"punctuation",
+			"punct"
+		],
+		[
+			"regex",
+			"regex"
+		],
+		[
+			"string",
+			"string"
+		],
+		[
+			"template",
+			"string"
+		],
+		[
+			"attribute",
+			"attribute"
+		],
+		[
+			"builtin",
+			"builtin"
+		],
+		[
+			"class_name",
+			"type"
+		],
+		[
+			"constant",
+			"constant"
+		],
+		[
+			"decorator",
+			"decorator"
+		],
+		[
+			"lifetime",
+			"keyword"
+		],
+		[
+			"namespace",
+			"namespace"
+		],
+		[
+			"parameter",
+			"parameter"
+		],
+		[
+			"property",
+			"property"
+		],
+		[
+			"type",
+			"type"
+		],
+		[
+			"variable",
+			"variable"
+		],
+		[
+			"variant",
+			"constant"
+		],
+		[
+			"function",
+			"function"
+		],
+		[
+			"attr_name",
+			"attribute"
+		],
+		[
+			"doctype",
+			"comment"
+		],
+		[
+			"entity",
+			"escape"
+		],
+		[
+			"tag_name",
+			"tag"
+		],
+		[
+			"css_variable",
+			"variable"
+		],
+		[
+			"selector",
+			"tag"
+		],
+		[
+			"selector_class",
+			"type"
+		],
+		[
+			"selector_id",
+			"constant"
+		],
+		[
+			"selector_pseudo",
+			"keyword"
+		],
+		[
+			"unit",
+			"keyword"
+		],
+		[
+			"changed",
+			"mod"
+		],
+		[
+			"changed_marker",
+			"mod"
+		],
+		[
+			"deleted",
+			"del"
+		],
+		[
+			"deleted_marker",
+			"del"
+		],
+		[
+			"hash",
+			"comment"
+		],
+		[
+			"heading",
+			"heading"
+		],
+		[
+			"inserted",
+			"add"
+		],
+		[
+			"inserted_marker",
+			"add"
+		],
+		[
+			"label",
+			"comment"
+		],
+		[
+			"autolink",
+			"string"
+		],
+		[
+			"bold",
+			"fg"
+		],
+		[
+			"code",
+			"string"
+		],
+		[
+			"code_block",
+			"string"
+		],
+		[
+			"code_language",
+			"type"
+		],
+		[
+			"italic",
+			"fg"
+		],
+		[
+			"link_text",
+			"string"
+		],
+		[
+			"strike",
+			"fg"
+		],
+		[
+			"url",
+			"string"
+		],
+		[
+			"url_link",
+			"string"
+		],
+		[
+			"url_title",
+			"string"
+		],
+		[
+			"autolink_open",
+			"string"
+		],
+		[
+			"autolink_close",
+			"string"
+		],
+		[
+			"bold_open",
+			"fg"
+		],
+		[
+			"bold_close",
+			"fg"
+		],
+		[
+			"code_open",
+			"string"
+		],
+		[
+			"code_close",
+			"string"
+		],
+		[
+			"italic_open",
+			"fg"
+		],
+		[
+			"italic_close",
+			"fg"
+		],
+		[
+			"link_text_open",
+			"string"
+		],
+		[
+			"link_text_close",
+			"string"
+		],
+		[
+			"strike_open",
+			"fg"
+		],
+		[
+			"strike_close",
+			"fg"
+		],
+		[
+			"blockquote_marker",
+			"comment"
+		],
+		[
+			"code_fence",
+			"comment"
+		],
+		[
+			"front_matter_marker",
+			"comment"
+		],
+		[
+			"heading_marker",
+			"heading"
+		],
+		[
+			"hr",
+			"comment"
+		],
+		[
+			"list_marker",
+			"keyword"
+		],
+		[
+			"task_marker",
+			"add"
+		],
+		[
+			"escape",
+			"escape"
+		],
+		[
+			"hard_break",
+			"comment"
+		],
+		[
+			"expression",
+			"keyword"
+		],
+		[
+			"svelte_block",
+			"keyword"
+		],
+		[
+			"svelte_directive",
+			"attribute"
+		],
+		[
+			"output",
+			"fg"
+		],
+		[
+			"prompt",
+			"fg"
+		],
+		[
+			"prompt_prefix",
+			"keyword"
+		],
+		[
+			"raw_code_block",
+			"fg"
+		],
+		[
+			"raw_front_matter",
+			"fg"
+		],
+		[
+			"raw_json",
+			"fg"
+		],
+		[
+			"raw_markup",
+			"fg"
+		],
+		[
+			"raw_script",
+			"fg"
+		],
+		[
+			"raw_shell",
+			"fg"
+		],
+		[
+			"raw_style",
+			"fg"
+		],
+		[
+			"raw_svelte_expression",
+			"fg"
+		],
+		[
+			"string_escape",
+			"escape"
+		],
+		[
+			"format",
+			"escape"
+		],
+		[
+			"attr_sigil",
+			"keyword"
+		],
+		[
+			"bit",
+			"number"
+		],
+		[
+			"array_table_header",
+			"heading"
+		],
+		[
+			"datetime",
+			"number"
+		],
+		[
+			"block_scalar_header",
+			"keyword"
+		],
+		[
+			"directive",
+			"decorator"
+		],
+		[
+			"doc_marker",
+			"comment"
+		],
+		[
+			"plain_scalar",
+			"string"
+		],
+		[
+			"tag",
+			"type"
+		],
+		[
+			"null",
+			"constant"
+		]
+	],
+	"github": {
+		"light": {
+			"background_color": "#ffffff",
+			"boolean": "#0550ae",
+			"comment": "#6e7781",
+			"identifier": "#1f2328",
+			"keyword": "#cf222e",
+			"number": "#0550ae",
+			"operator": "#cf222e",
+			"punctuation": "#1f2328",
+			"regex": "#0a3069",
+			"string": "#0a3069",
+			"template": "#0a3069",
+			"attribute": "#0550ae",
+			"builtin": "#0550ae",
+			"class_name": "#953800",
+			"constant": "#0550ae",
+			"decorator": "#8250df",
+			"lifetime": "#cf222e",
+			"namespace": "#953800",
+			"parameter": "#953800",
+			"property": "#0550ae",
+			"type": "#0550ae",
+			"variable": "#1f2328",
+			"variant": "#0550ae",
+			"function": "#8250df",
+			"attr_name": "#0550ae",
+			"doctype": "#6e7781",
+			"entity": "#0550ae",
+			"tag_name": "#116329",
+			"css_variable": "#953800",
+			"selector": "#116329",
+			"selector_class": "#0550ae",
+			"selector_id": "#0550ae",
+			"selector_pseudo": "#0550ae",
+			"unit": "#cf222e",
+			"changed": "#953800",
+			"changed_marker": "#953800",
+			"deleted": "#82071e",
+			"deleted_marker": "#82071e",
+			"hash": "#6e7781",
+			"heading": "#0550ae",
+			"inserted": "#116329",
+			"inserted_marker": "#116329",
+			"label": "#6e7781",
+			"autolink": "#0a3069",
+			"bold": "#1f2328",
+			"code": "#0550ae",
+			"code_block": "#0550ae",
+			"code_language": "#0550ae",
+			"italic": "#1f2328",
+			"link_text": "#0a3069",
+			"strike": "#1f2328",
+			"url": "#0a3069",
+			"url_link": "#0a3069",
+			"url_title": "#0a3069",
+			"autolink_open": "#0a3069",
+			"autolink_close": "#0a3069",
+			"bold_open": "#1f2328",
+			"bold_close": "#1f2328",
+			"code_open": "#0550ae",
+			"code_close": "#0550ae",
+			"italic_open": "#1f2328",
+			"italic_close": "#1f2328",
+			"link_text_open": "#0a3069",
+			"link_text_close": "#0a3069",
+			"strike_open": "#1f2328",
+			"strike_close": "#1f2328",
+			"blockquote_marker": "#6e7781",
+			"code_fence": "#6e7781",
+			"front_matter_marker": "#6e7781",
+			"heading_marker": "#0550ae",
+			"hr": "#6e7781",
+			"list_marker": "#953800",
+			"task_marker": "#1a7f37",
+			"escape": "#116329",
+			"hard_break": "#6e7781",
+			"expression": "#cf222e",
+			"svelte_block": "#cf222e",
+			"svelte_directive": "#0550ae",
+			"output": "#0550ae",
+			"prompt": "#1f2328",
+			"prompt_prefix": "#0550ae",
+			"carriage_return": "inherit",
+			"newline": "inherit",
+			"space": "inherit",
+			"tab": "inherit",
+			"raw_code_block": "#1f2328",
+			"raw_front_matter": "#1f2328",
+			"raw_json": "#1f2328",
+			"raw_markup": "#1f2328",
+			"raw_script": "#1f2328",
+			"raw_shell": "#1f2328",
+			"raw_style": "#1f2328",
+			"raw_svelte_expression": "#1f2328",
+			"string_escape": "#116329",
+			"format": "#cf222e",
+			"attr_sigil": "#cf222e",
+			"bit": "#0550ae",
+			"array_table_header": "#116329",
+			"datetime": "#0550ae",
+			"block_scalar_header": "#6e7781",
+			"directive": "#cf222e",
+			"doc_marker": "#6e7781",
+			"plain_scalar": "#1f2328",
+			"tag": "#cf222e",
+			"null": "#0550ae"
+		},
+		"dark": {
+			"background_color": "#0d1117",
+			"boolean": "#79c0ff",
+			"comment": "#8b949e",
+			"identifier": "#e6edf3",
+			"keyword": "#ff7b72",
+			"number": "#79c0ff",
+			"operator": "#ff7b72",
+			"punctuation": "#e6edf3",
+			"regex": "#a5d6ff",
+			"string": "#a5d6ff",
+			"template": "#a5d6ff",
+			"attribute": "#79c0ff",
+			"builtin": "#79c0ff",
+			"class_name": "#ffa657",
+			"constant": "#79c0ff",
+			"decorator": "#d2a8ff",
+			"lifetime": "#ffa657",
+			"namespace": "#ffa657",
+			"parameter": "#ffa657",
+			"property": "#79c0ff",
+			"type": "#79c0ff",
+			"variable": "#e6edf3",
+			"variant": "#79c0ff",
+			"function": "#d2a8ff",
+			"attr_name": "#79c0ff",
+			"doctype": "#8b949e",
+			"entity": "#79c0ff",
+			"tag_name": "#7ee787",
+			"css_variable": "#ffa657",
+			"selector": "#7ee787",
+			"selector_class": "#79c0ff",
+			"selector_id": "#79c0ff",
+			"selector_pseudo": "#79c0ff",
+			"unit": "#ff7b72",
+			"changed": "#ffa657",
+			"changed_marker": "#ffa657",
+			"deleted": "#ffa198",
+			"deleted_marker": "#ffa198",
+			"hash": "#8b949e",
+			"heading": "#79c0ff",
+			"inserted": "#7ee787",
+			"inserted_marker": "#7ee787",
+			"label": "#8b949e",
+			"autolink": "#a5d6ff",
+			"bold": "#e6edf3",
+			"code": "#79c0ff",
+			"code_block": "#79c0ff",
+			"code_language": "#79c0ff",
+			"italic": "#e6edf3",
+			"link_text": "#a5d6ff",
+			"strike": "#e6edf3",
+			"url": "#a5d6ff",
+			"url_link": "#a5d6ff",
+			"url_title": "#a5d6ff",
+			"autolink_open": "#a5d6ff",
+			"autolink_close": "#a5d6ff",
+			"bold_open": "#e6edf3",
+			"bold_close": "#e6edf3",
+			"code_open": "#79c0ff",
+			"code_close": "#79c0ff",
+			"italic_open": "#e6edf3",
+			"italic_close": "#e6edf3",
+			"link_text_open": "#a5d6ff",
+			"link_text_close": "#a5d6ff",
+			"strike_open": "#e6edf3",
+			"strike_close": "#e6edf3",
+			"blockquote_marker": "#8b949e",
+			"code_fence": "#8b949e",
+			"front_matter_marker": "#8b949e",
+			"heading_marker": "#79c0ff",
+			"hr": "#8b949e",
+			"list_marker": "#ffa657",
+			"task_marker": "#3fb950",
+			"escape": "#7ee787",
+			"hard_break": "#8b949e",
+			"expression": "#ff7b72",
+			"svelte_block": "#ff7b72",
+			"svelte_directive": "#79c0ff",
+			"output": "#79c0ff",
+			"prompt": "#e6edf3",
+			"prompt_prefix": "#79c0ff",
+			"carriage_return": "inherit",
+			"newline": "inherit",
+			"space": "inherit",
+			"tab": "inherit",
+			"raw_code_block": "#e6edf3",
+			"raw_front_matter": "#e6edf3",
+			"raw_json": "#e6edf3",
+			"raw_markup": "#e6edf3",
+			"raw_script": "#e6edf3",
+			"raw_shell": "#e6edf3",
+			"raw_style": "#e6edf3",
+			"raw_svelte_expression": "#e6edf3",
+			"string_escape": "#7ee787",
+			"format": "#ff7b72",
+			"attr_sigil": "#ff7b72",
+			"bit": "#79c0ff",
+			"array_table_header": "#7ee787",
+			"datetime": "#79c0ff",
+			"block_scalar_header": "#8b949e",
+			"directive": "#ff7b72",
+			"doc_marker": "#8b949e",
+			"plain_scalar": "#e6edf3",
+			"tag": "#ff7b72",
+			"null": "#79c0ff"
+		},
+		"styles": {
+			"autolink": [
+				"underline"
+			],
+			"bold": [
+				"bold"
+			],
+			"heading": [
+				"bold"
+			],
+			"heading_marker": [
+				"bold"
+			],
+			"hr": [
+				"bold"
+			],
+			"italic": [
+				"italic"
+			],
+			"strike": [
+				"strikethrough"
+			]
+		}
+	},
+	"themes": [
+		{
+			"id": "catppuccin-latte",
+			"label": "Catppuccin Latte",
+			"dark": false,
+			"about": "github.com/catppuccin/catppuccin",
+			"credit": null,
+			"roles": {
+				"canvas": "#e6e9ef",
+				"surface": "#eff1f5",
+				"subtle": "#ccd0da",
+				"line": "#bcc0cc",
+				"fg": "#4c4f69",
+				"muted": "#6c6f85",
+				"faint": "#8c8fa1",
+				"add": "#40a02b",
+				"mod": "#1e66f5",
+				"move": "#ea76cb",
+				"del": "#d20f39",
+				"comment": "#7c7f93",
+				"keyword": "#8839ef",
+				"operator": "#04a5e5",
+				"punct": "#7c7f93",
+				"string": "#40a02b",
+				"escape": "#ea76cb",
+				"regex": "#ea76cb",
+				"number": "#fe640b",
+				"boolean": "#fe640b",
+				"constant": "#fe640b",
+				"function": "#1e66f5",
+				"type": "#df8e1d",
+				"namespace": "#df8e1d",
+				"property": "#7287fd",
+				"variable": "#4c4f69",
+				"parameter": "#e64553",
+				"builtin": "#d20f39",
+				"tag": "#1e66f5",
+				"attribute": "#df8e1d",
+				"decorator": "#df8e1d",
+				"heading": "#1e66f5"
+			},
+			"shape": []
+		},
+		{
+			"id": "high-contrast-light",
+			"label": "High Contrast Light",
+			"dark": false,
+			"about": "VS Code's Light High Contrast",
+			"credit": null,
+			"roles": {
+				"canvas": "#ffffff",
+				"surface": "#ffffff",
+				"line": "#0f4a85",
+				"fg": "#292929",
+				"muted": "#696969",
+				"add": "#374e06",
+				"mod": "#006bbd",
+				"del": "#ad0707",
+				"subtle": "#ececec",
+				"faint": "#6e6e6e",
+				"move": "#800080",
+				"comment": "#515151",
+				"keyword": "#0f4a85",
+				"operator": "#000000",
+				"punct": "#292929",
+				"string": "#0f4a85",
+				"escape": "#ee0000",
+				"regex": "#811f3f",
+				"number": "#096d48",
+				"boolean": "#0f4a85",
+				"constant": "#02715d",
+				"function": "#5e2cbc",
+				"type": "#185e73",
+				"namespace": "#185e73",
+				"property": "#001080",
+				"variable": "#001080",
+				"parameter": "#001080",
+				"builtin": "#0f4a85",
+				"tag": "#0f4a85",
+				"attribute": "#264f78",
+				"decorator": "#0f4a85",
+				"heading": "#0f4a85"
+			},
+			"shape": []
+		},
+		{
+			"id": "neobrutalism",
+			"label": "Neobrutalism",
+			"dark": false,
+			"about": "neobrutalism.dev",
+			"credit": "its colours, corners and shadows",
+			"roles": {
+				"canvas": "#dcebfe",
+				"surface": "#ffffff",
+				"subtle": "#dcebfe",
+				"line": "#000000",
+				"fg": "#000000",
+				"muted": "#404040",
+				"faint": "#737373",
+				"add": "#049e55",
+				"mod": "#af8f00",
+				"move": "#7a83ff",
+				"del": "#ff4d50",
+				"comment": "#737373",
+				"keyword": "#4c519e",
+				"operator": "#000000",
+				"punct": "#000000",
+				"string": "#038c4c",
+				"escape": "#9e3032",
+				"regex": "#9e3032",
+				"number": "#9e3032",
+				"boolean": "#9e3032",
+				"constant": "#9e3032",
+				"function": "#335c9e",
+				"type": "#7d6600",
+				"namespace": "#000000",
+				"property": "#000000",
+				"variable": "#000000",
+				"parameter": "#000000",
+				"builtin": "#4c519e",
+				"tag": "#335c9e",
+				"attribute": "#4c519e",
+				"decorator": "#4c519e",
+				"heading": "#000000"
+			},
+			"shape": [
+				[
+					"radius",
+					"5px"
+				],
+				[
+					"font-sans",
+					"'DM Sans', var(--sans-stack)"
+				],
+				[
+					"float",
+					"4px 4px 0 0 #000000"
+				],
+				[
+					"card",
+					"4px 4px 0 0 #000000"
+				],
+				[
+					"raised",
+					"2px 2px 0 0 #000000"
+				],
+				[
+					"pressed",
+					"0 0 #0000"
+				]
+			]
+		},
+		{
+			"id": "nextstep",
+			"label": "NeXTSTEP",
+			"dark": false,
+			"about": "NeXT Computer's NeXTSTEP",
+			"credit": "its greys, bezels, corners and font",
+			"roles": {
+				"canvas": "#aaaaaa",
+				"surface": "#ffffff",
+				"subtle": "#d4d4d4",
+				"line": "#777777",
+				"fg": "#000000",
+				"muted": "#333333",
+				"faint": "#555555",
+				"add": "#006000",
+				"mod": "#806000",
+				"move": "#600080",
+				"del": "#b00000",
+				"comment": "#555555",
+				"keyword": "#000000",
+				"operator": "#000000",
+				"punct": "#000000",
+				"string": "#555555",
+				"escape": "#555555",
+				"regex": "#555555",
+				"number": "#000000",
+				"boolean": "#000000",
+				"constant": "#000000",
+				"function": "#000000",
+				"type": "#000000",
+				"namespace": "#000000",
+				"property": "#000000",
+				"variable": "#000000",
+				"parameter": "#000000",
+				"builtin": "#000000",
+				"tag": "#000000",
+				"attribute": "#555555",
+				"decorator": "#555555",
+				"heading": "#000000"
+			},
+			"shape": [
+				[
+					"radius",
+					"0px"
+				],
+				[
+					"font-sans",
+					"Helvetica, var(--sans-stack)"
+				],
+				[
+					"control",
+					"var(--canvas)"
+				],
+				[
+					"raised",
+					"inset 1px 1px 0 #ffffff, inset -1px -1px 0 #555555, 1px 1px 0 #000000"
+				],
+				[
+					"pressed",
+					"inset 1px 1px 0 #555555, inset -1px -1px 0 #ffffff"
+				],
+				[
+					"sunken",
+					"-1px -1px 0 #555555, 1px 1px 0 #ffffff"
+				],
+				[
+					"card",
+					"-1px -1px 0 #555555, 1px 1px 0 #ffffff"
+				],
+				[
+					"strip",
+					"inset 0 1px 0 #ffffff, inset 0 0 0 100vmax var(--canvas)"
+				],
+				[
+					"float",
+					"inset 1px 1px 0 #ffffff, inset -1px -1px 0 #000000"
+				]
+			]
+		},
+		{
+			"id": "rose-pine-dawn",
+			"label": "Rosé Pine Dawn",
+			"dark": false,
+			"about": "github.com/rose-pine/neovim",
+			"credit": null,
+			"roles": {
+				"canvas": "#faf4ed",
+				"surface": "#fffaf3",
+				"subtle": "#f2e9e1",
+				"line": "#dfdad9",
+				"fg": "#464261",
+				"muted": "#797593",
+				"faint": "#9893a5",
+				"add": "#56949f",
+				"mod": "#d7827e",
+				"move": "#286983",
+				"del": "#b4637a",
+				"comment": "#797593",
+				"keyword": "#286983",
+				"operator": "#797593",
+				"punct": "#797593",
+				"string": "#ea9d34",
+				"escape": "#286983",
+				"regex": "#907aa9",
+				"number": "#ea9d34",
+				"boolean": "#d7827e",
+				"constant": "#ea9d34",
+				"function": "#d7827e",
+				"type": "#56949f",
+				"namespace": "#464261",
+				"property": "#56949f",
+				"variable": "#464261",
+				"parameter": "#907aa9",
+				"builtin": "#b4637a",
+				"tag": "#56949f",
+				"attribute": "#907aa9",
+				"decorator": "#907aa9",
+				"heading": "#56949f"
+			},
+			"shape": []
+		},
+		{
+			"id": "solaris-cde",
+			"label": "Solaris CDE",
+			"dark": false,
+			"about": "Sun's Common Desktop Environment on Solaris",
+			"credit": "its palette, Motif bevels, corners and font",
+			"roles": {
+				"canvas": "#aeb2c3",
+				"surface": "#dbdce4",
+				"subtle": "#c2c5d2",
+				"line": "#575962",
+				"fg": "#000000",
+				"muted": "#34353a",
+				"faint": "#60626b",
+				"add": "#1f6b35",
+				"mod": "#7a5a00",
+				"move": "#574c8f",
+				"del": "#a8243a",
+				"comment": "#60626b",
+				"keyword": "#574c8f",
+				"operator": "#000000",
+				"punct": "#000000",
+				"string": "#863a5c",
+				"escape": "#2c5864",
+				"regex": "#2c5864",
+				"number": "#2c5864",
+				"boolean": "#2c5864",
+				"constant": "#2c5864",
+				"function": "#4f5e86",
+				"type": "#863a5c",
+				"namespace": "#000000",
+				"property": "#000000",
+				"variable": "#000000",
+				"parameter": "#000000",
+				"builtin": "#574c8f",
+				"tag": "#574c8f",
+				"attribute": "#4f5e86",
+				"decorator": "#4f5e86",
+				"heading": "#574c8f"
+			},
+			"shape": [
+				[
+					"radius",
+					"0px"
+				],
+				[
+					"font-sans",
+					"Helvetica, var(--sans-stack)"
+				],
+				[
+					"control",
+					"var(--canvas)"
+				],
+				[
+					"raised",
+					"inset 2px 2px 0 #dbdce4, inset -2px -2px 0 #575962"
+				],
+				[
+					"pressed",
+					"inset 2px 2px 0 #575962, inset -2px -2px 0 #dbdce4, inset 0 0 0 100vmax #9497a6"
+				],
+				[
+					"sunken",
+					"-1px -1px 0 #575962, 1px 1px 0 #dbdce4"
+				],
+				[
+					"card",
+					"-1px -1px 0 #575962, 1px 1px 0 #dbdce4"
+				],
+				[
+					"strip",
+					"inset 0 1px 0 #dbdce4, inset 0 0 0 100vmax var(--canvas)"
+				],
+				[
+					"float",
+					"inset 2px 2px 0 #dbdce4, inset -2px -2px 0 #575962"
+				]
+			]
+		},
+		{
+			"id": "solarized-light",
+			"label": "Solarized Light",
+			"dark": false,
+			"about": "github.com/altercation/vim-colors-solarized",
+			"credit": null,
+			"roles": {
+				"canvas": "#eee8d5",
+				"surface": "#fdf6e3",
+				"subtle": "#eee8d5",
+				"line": "#dddccf",
+				"fg": "#657b83",
+				"muted": "#93a1a1",
+				"faint": "#bdc3bb",
+				"add": "#859900",
+				"mod": "#b58900",
+				"move": "#6c71c4",
+				"del": "#dc322f",
+				"comment": "#93a1a1",
+				"keyword": "#859900",
+				"operator": "#859900",
+				"punct": "#657b83",
+				"string": "#2aa198",
+				"escape": "#dc322f",
+				"regex": "#dc322f",
+				"number": "#2aa198",
+				"boolean": "#2aa198",
+				"constant": "#2aa198",
+				"function": "#268bd2",
+				"type": "#b58900",
+				"namespace": "#cb4b16",
+				"property": "#268bd2",
+				"variable": "#268bd2",
+				"parameter": "#268bd2",
+				"builtin": "#dc322f",
+				"tag": "#268bd2",
+				"attribute": "#657b83",
+				"decorator": "#cb4b16",
+				"heading": "#cb4b16"
+			},
+			"shape": []
+		},
+		{
+			"id": "catppuccin-mocha",
+			"label": "Catppuccin Mocha",
+			"dark": true,
+			"about": "github.com/catppuccin/catppuccin",
+			"credit": null,
+			"roles": {
+				"canvas": "#181825",
+				"surface": "#1e1e2e",
+				"subtle": "#313244",
+				"line": "#45475a",
+				"fg": "#cdd6f4",
+				"muted": "#a6adc8",
+				"faint": "#7f849c",
+				"add": "#a6e3a1",
+				"mod": "#89b4fa",
+				"move": "#f5c2e7",
+				"del": "#f38ba8",
+				"comment": "#9399b2",
+				"keyword": "#cba6f7",
+				"operator": "#89dceb",
+				"punct": "#9399b2",
+				"string": "#a6e3a1",
+				"escape": "#f5c2e7",
+				"regex": "#f5c2e7",
+				"number": "#fab387",
+				"boolean": "#fab387",
+				"constant": "#fab387",
+				"function": "#89b4fa",
+				"type": "#f9e2af",
+				"namespace": "#f9e2af",
+				"property": "#b4befe",
+				"variable": "#cdd6f4",
+				"parameter": "#eba0ac",
+				"builtin": "#f38ba8",
+				"tag": "#89b4fa",
+				"attribute": "#f9e2af",
+				"decorator": "#f9e2af",
+				"heading": "#89b4fa"
+			},
+			"shape": []
+		},
+		{
+			"id": "gruvbox-dark",
+			"label": "Gruvbox Dark",
+			"dark": true,
+			"about": "github.com/ellisonleao/gruvbox.nvim",
+			"credit": null,
+			"roles": {
+				"canvas": "#1d2021",
+				"surface": "#282828",
+				"subtle": "#32302f",
+				"line": "#3c3836",
+				"fg": "#ebdbb2",
+				"muted": "#a89984",
+				"faint": "#7c6f64",
+				"add": "#b8bb26",
+				"mod": "#fe8019",
+				"move": "#d3869b",
+				"del": "#fb4934",
+				"comment": "#928374",
+				"keyword": "#fb4934",
+				"operator": "#fe8019",
+				"punct": "#fe8019",
+				"string": "#b8bb26",
+				"escape": "#fe8019",
+				"regex": "#b8bb26",
+				"number": "#d3869b",
+				"boolean": "#d3869b",
+				"constant": "#d3869b",
+				"function": "#b8bb26",
+				"type": "#fabd2f",
+				"namespace": "#ebdbb2",
+				"property": "#83a598",
+				"variable": "#ebdbb2",
+				"parameter": "#83a598",
+				"builtin": "#fe8019",
+				"tag": "#fe8019",
+				"attribute": "#83a598",
+				"decorator": "#8ec07c",
+				"heading": "#b8bb26"
+			},
+			"shape": []
+		},
+		{
+			"id": "high-contrast-dark",
+			"label": "High Contrast Dark",
+			"dark": true,
+			"about": "VS Code's Dark High Contrast",
+			"credit": null,
+			"roles": {
+				"canvas": "#000000",
+				"surface": "#000000",
+				"line": "#6fc3df",
+				"fg": "#ffffff",
+				"muted": "#b2b2b2",
+				"add": "#33ff2e",
+				"mod": "#f38518",
+				"del": "#ff008f",
+				"subtle": "#1f1f1f",
+				"faint": "#7c7c7c",
+				"move": "#c586c0",
+				"comment": "#7ca668",
+				"keyword": "#569cd6",
+				"operator": "#d4d4d4",
+				"punct": "#ffffff",
+				"string": "#ce9178",
+				"escape": "#569cd6",
+				"regex": "#d16969",
+				"number": "#b5cea8",
+				"boolean": "#569cd6",
+				"constant": "#9cdcfe",
+				"function": "#dcdcaa",
+				"type": "#4ec9b0",
+				"namespace": "#4ec9b0",
+				"property": "#9cdcfe",
+				"variable": "#9cdcfe",
+				"parameter": "#9cdcfe",
+				"builtin": "#569cd6",
+				"tag": "#569cd6",
+				"attribute": "#9cdcfe",
+				"decorator": "#569cd6",
+				"heading": "#6796e6"
+			},
+			"shape": []
+		},
+		{
+			"id": "kanagawa-dragon",
+			"label": "Kanagawa Dragon",
+			"dark": true,
+			"about": "github.com/rebelot/kanagawa.nvim",
+			"credit": null,
+			"roles": {
+				"canvas": "#0d0c0c",
+				"surface": "#181616",
+				"subtle": "#282727",
+				"line": "#393836",
+				"fg": "#c5c9c5",
+				"muted": "#9e9b93",
+				"faint": "#625e5a",
+				"add": "#76946a",
+				"mod": "#dca561",
+				"move": "#a292a3",
+				"del": "#c34043",
+				"comment": "#737c73",
+				"keyword": "#8992a7",
+				"operator": "#c4746e",
+				"punct": "#9e9b93",
+				"string": "#8a9a7b",
+				"escape": "#c4746e",
+				"regex": "#c4746e",
+				"number": "#a292a3",
+				"boolean": "#b6927b",
+				"constant": "#b6927b",
+				"function": "#8ba4b0",
+				"type": "#8ea4a2",
+				"namespace": "#8ea4a2",
+				"property": "#c4b28a",
+				"variable": "#c5c9c5",
+				"parameter": "#a6a69c",
+				"builtin": "#c4746e",
+				"tag": "#949fb5",
+				"attribute": "#c4b28a",
+				"decorator": "#b6927b",
+				"heading": "#8ba4b0"
+			},
+			"shape": []
+		},
+		{
+			"id": "nord",
+			"label": "Nord",
+			"dark": true,
+			"about": "github.com/nordtheme/vim",
+			"credit": null,
+			"roles": {
+				"canvas": "#2e3440",
+				"surface": "#2e3440",
+				"subtle": "#3b4252",
+				"line": "#434c5e",
+				"fg": "#d8dee9",
+				"muted": "#9ca2ae",
+				"faint": "#4c566a",
+				"add": "#a3be8c",
+				"mod": "#ebcb8b",
+				"move": "#b48ead",
+				"del": "#bf616a",
+				"comment": "#616e88",
+				"keyword": "#81a1c1",
+				"operator": "#81a1c1",
+				"punct": "#eceff4",
+				"string": "#a3be8c",
+				"escape": "#ebcb8b",
+				"regex": "#ebcb8b",
+				"number": "#b48ead",
+				"boolean": "#81a1c1",
+				"constant": "#d8dee9",
+				"function": "#88c0d0",
+				"type": "#8fbcbb",
+				"namespace": "#d8dee9",
+				"property": "#d8dee9",
+				"variable": "#d8dee9",
+				"parameter": "#d8dee9",
+				"builtin": "#81a1c1",
+				"tag": "#81a1c1",
+				"attribute": "#8fbcbb",
+				"decorator": "#d08770",
+				"heading": "#88c0d0"
+			},
+			"shape": []
+		},
+		{
+			"id": "tokyo-night",
+			"label": "Tokyo Night",
+			"dark": true,
+			"about": "github.com/folke/tokyonight.nvim",
+			"credit": null,
+			"roles": {
+				"canvas": "#16161e",
+				"surface": "#1a1b26",
+				"subtle": "#292e42",
+				"line": "#3b4261",
+				"fg": "#c0caf5",
+				"muted": "#737aa2",
+				"faint": "#545c7e",
+				"add": "#449dab",
+				"mod": "#6183bb",
+				"move": "#bb9af7",
+				"del": "#914c54",
+				"comment": "#565f89",
+				"keyword": "#9d7cd8",
+				"operator": "#89ddff",
+				"punct": "#a9b1d6",
+				"string": "#9ece6a",
+				"escape": "#bb9af7",
+				"regex": "#b4f9f8",
+				"number": "#ff9e64",
+				"boolean": "#ff9e64",
+				"constant": "#ff9e64",
+				"function": "#7aa2f7",
+				"type": "#2ac3de",
+				"namespace": "#7dcfff",
+				"property": "#73daca",
+				"variable": "#c0caf5",
+				"parameter": "#e0af68",
+				"builtin": "#f7768e",
+				"tag": "#bb9af7",
+				"attribute": "#73daca",
+				"decorator": "#7dcfff",
+				"heading": "#7aa2f7"
+			},
+			"shape": []
+		},
+		{
+			"id": "vesper",
+			"label": "Vesper",
+			"dark": true,
+			"about": "github.com/raunofreiberg/vesper",
+			"credit": null,
+			"roles": {
+				"canvas": "#101010",
+				"surface": "#161616",
+				"subtle": "#1c1c1c",
+				"line": "#282828",
+				"fg": "#ffffff",
+				"muted": "#a0a0a0",
+				"faint": "#505050",
+				"add": "#99ffe4",
+				"mod": "#ffc799",
+				"del": "#ff8080",
+				"comment": "#575757",
+				"keyword": "#a0a0a0",
+				"operator": "#a0a0a0",
+				"punct": "#a0a0a0",
+				"string": "#99ffe4",
+				"escape": "#a0a0a0",
+				"regex": "#a0a0a0",
+				"number": "#ffc799",
+				"boolean": "#ffc799",
+				"constant": "#ffffff",
+				"function": "#ffc799",
+				"type": "#ffc799",
+				"namespace": "#ffc799",
+				"property": "#ffffff",
+				"variable": "#ffffff",
+				"parameter": "#ffffff",
+				"builtin": "#ffc799",
+				"tag": "#ffc799",
+				"attribute": "#a0a0a0",
+				"decorator": "#ffffff",
+				"heading": "#ffc799"
+			},
+			"shape": []
+		}
+	]
+}

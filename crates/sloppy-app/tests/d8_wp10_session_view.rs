@@ -1,0 +1,584 @@
+//! owner: D8-WP10 — 80 §7.2–7.4 (R95–R104): SessionView, Subagent, AgentPickers and Band, one Headless test per
+//! state. D8-WP5 is not merged, so every test seeds the followed session instead of streaming it; actions are
+//! checked by what they do at once (`act` clears `failure` before the backend call).
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use rune::{Cx, El, Tx, col, el};
+use sloppy_app::AppState;
+use sloppy_app::bridge::Bridge;
+use sloppy_app::testing::Headless;
+use sloppy_app::ui::agents::session_view::{self, SessionViewProps, session_view};
+use sloppy_app::ui::agents::{PickersProps, agent_pickers};
+use sloppy_core::types::{AgentProvider, Decision, Effort, Item, Mode, ModelOption, Session, SessionStatus, Task};
+
+const REPO: &str = "/repo";
+const ID: &str = "00000000-0000-4000-8000-0000000000aa";
+const P: &str = "agents/00000000-0000-4000-8000-0000000000aa";
+
+thread_local! {
+    static VIEW: RefCell<Option<Rc<dyn Fn(&AppState, &mut Cx<AppState>) -> El>>> = const { RefCell::new(None) };
+}
+
+fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
+    s.actions.begin_frame();
+    // nothing until the bridge is connected: the SessionView's marker needs it on its first layout
+    let f = VIEW.with_borrow(|v| v.clone());
+    let inner = match f {
+        Some(f) => f(s, cx),
+        None => el(),
+    };
+    col().w_full().h_full().child(inner)
+}
+
+fn props(docked: bool) -> SessionViewProps {
+    SessionViewProps {
+        repo: REPO.into(),
+        id: ID.into(),
+        branch: "fix-cart".into(),
+        review: "/?repo=/repo/wt&branch=fix-cart".into(),
+        on_fork: Rc::new(|_: &mut AppState, _: &mut Tx, _: String| {}),
+        docked,
+        // a focusable stand-in inside the composer card, so keys can come from "in the field": the real field's
+        // keys never reach El::on_key (GAP(D8-WP10-2), and ⌘. from it is the mounter's window key)
+        attached: Some(
+            el().key("probe#field")
+                .size(40.0, 10.0)
+                .focusable(true)
+                .on_press(|_: &mut AppState| {}),
+        ),
+        attach: None,
+        on_jump: Rc::new(|_: &mut AppState, _: &mut Tx, _| {}),
+    }
+}
+
+fn mount(state: AppState, docked: bool) -> Headless<AppState> {
+    sloppy_core::init_for_tests();
+    VIEW.set(None);
+    let mut h = Headless::new(state, view, (1000.0, 900.0));
+    // the window's keys: the actions the view attached (⌘. undocked)
+    h.rt.on_key = Some(sloppy_app::actions::dispatch);
+    let b = Bridge::for_test(h.updates());
+    let p = b.clone();
+    h.state_mut().shell.connect(b, || true);
+    VIEW.set(Some(Rc::new(move |s, cx| session_view(s, cx, props(docked)))));
+    let mut h = h.with_pending(move || p.pending());
+    // the marker's sync, then the scroller's measured height, each re-run the view once
+    for _ in 0..3 {
+        rerun(&mut h);
+    }
+    h
+}
+
+fn rerun(h: &mut Headless<AppState>) {
+    h.updates().update(|_, _| {});
+    h.frame();
+}
+
+fn models() -> Vec<ModelOption> {
+    vec![
+        ModelOption {
+            value: "default".into(),
+            label: "Default model".into(),
+            title: None,
+            efforts: vec![],
+        },
+        ModelOption {
+            value: "opus".into(),
+            label: "Opus".into(),
+            title: None,
+            efforts: vec![Effort::Low, Effort::High],
+        },
+    ]
+}
+
+fn session(status: SessionStatus, items: Vec<Item>) -> Session {
+    Session {
+        id: ID.into(),
+        repo: REPO.into(),
+        cwd: "/repo/wt".into(),
+        title: "Fix the cart".into(),
+        created_at: "2026-01-01T00:00:00.000Z".into(),
+        claude_session: None,
+        fork_of: None,
+        synced_at: None,
+        open: Some(true),
+        done_at: None,
+        seen_at: None,
+        mode: Mode::Auto,
+        model: None,
+        effort: None,
+        status,
+        items,
+        cost: 0.0,
+        cost_total: None,
+        context_tokens: None,
+        tasks: None,
+    }
+}
+
+/// The state as if the view were following `x` already.
+fn seeded(x: Session) -> AppState {
+    let mut s = AppState::default();
+    let sv = &mut s.agents.session_view;
+    sv.following = Some((REPO.into(), ID.into()));
+    sv.now = sloppy_core::json::now_ms();
+    Bridge::<AppState>::set(&mut sv.live.q, x);
+    Bridge::<AppState>::set(&mut s.agents.models, models());
+    s
+}
+
+fn user(text: &str) -> Item {
+    Item::User {
+        id: "u1".into(),
+        text: text.into(),
+        at: sloppy_core::json::now_iso(),
+        queued: false,
+    }
+}
+
+fn tool(id: &str, name: &str, title: &str, done: bool) -> Item {
+    Item::Tool {
+        id: id.into(),
+        name: name.into(),
+        title: title.into(),
+        detail: None,
+        output: None,
+        failed: None,
+        done,
+    }
+}
+
+fn texts(h: &Headless<AppState>) -> Vec<String> {
+    h.rt.elements()
+        .into_iter()
+        .filter(|e| !e.exiting)
+        .filter_map(|e| e.text)
+        .collect()
+}
+
+fn has(h: &Headless<AppState>, s: &str) -> bool {
+    texts(h).iter().any(|t| t.contains(s))
+}
+
+/// Shown and not playing its exit.
+fn shown(h: &Headless<AppState>, key: &str) -> bool {
+    h.rt.elements()
+        .into_iter()
+        .any(|e| !e.exiting && e.key.as_deref() == Some(key))
+}
+
+/// Lets transitions land.
+fn frames(h: &mut Headless<AppState>) {
+    for _ in 0..30 {
+        h.frame();
+    }
+}
+
+fn labelled(h: &Headless<AppState>, label: &str) -> bool {
+    h.rt.elements()
+        .into_iter()
+        .any(|e| !e.exiting && e.label.as_deref() == Some(label))
+}
+
+fn click_text(h: &mut Headless<AppState>, s: &str) {
+    let e =
+        h.rt.elements()
+            .into_iter()
+            .find(|e| !e.exiting && e.text.as_deref() == Some(s))
+            .unwrap_or_else(|| panic!("no text {s:?} in {:?}", texts(h)));
+    let [x, y, w, hh] = e.rect;
+    h.rt.pointer_down(x + w / 2.0, y + hh / 2.0);
+    h.rt.pointer_up(x + w / 2.0, y + hh / 2.0);
+    h.frame();
+}
+
+fn set_failure(h: &mut Headless<AppState>, f: &str) {
+    h.state_mut().agents.session_view.failure = f.into();
+}
+
+fn failure(h: &Headless<AppState>) -> String {
+    h.state().agents.session_view.failure.clone()
+}
+
+// R95, R102: the band while loading, then with the session
+#[test]
+fn band_loading_then_loaded() {
+    let mut s = AppState::default();
+    s.agents.drafts.insert(ID.into(), "half typed".into());
+    let h = mount(s, false);
+    assert!(shown(&h, "band"));
+    assert!(has(&h, "fix-cart"), "the branch");
+    // the fake's first session can land while mounting; the real (stub) stream never does
+    if h.state().agents.session_view.live.q.current.is_none() {
+        assert!(has(&h, "…"), "the title while loading");
+        assert!(!shown(&h, &format!("{P}/review")));
+    }
+    // the marker started following, the field holds the draft
+    assert_eq!(h.state().agents.session_view.following, Some((REPO.into(), ID.into())));
+    assert_eq!(h.state().agents.session_view.field.value(), "half typed");
+
+    let mut h2 = mount(seeded(session(SessionStatus::Idle, vec![])), false);
+    assert!(has(&h2, "Fix the cart"));
+    assert!(h2.find_key(&format!("{P}/review")).is_some());
+    h2.frame();
+    drop(h);
+}
+
+// R96, R99, R101: an empty session — the field, the pickers, nothing working
+#[test]
+fn empty_session() {
+    let h = mount(seeded(session(SessionStatus::Idle, vec![])), false);
+    assert!(shown(&h, &format!("{P}#field")), "the field (D5-WP9's)");
+    assert!(shown(&h, &format!("{P}/composer/card")));
+    assert!(!has(&h, "Working for"));
+    assert!(labelled(&h, "Permission mode, ⇧⇥ to switch"));
+    assert!(has(&h, "Auto"));
+    assert!(has(&h, "Default model"));
+    assert!(!labelled(&h, "Effort"), "the default model takes no levels");
+}
+
+// Docked: no band, every key under chat-dock/ (02 §4.4)
+#[test]
+fn docked_has_no_band() {
+    let h = mount(seeded(session(SessionStatus::Idle, vec![user("hi")])), true);
+    assert!(!shown(&h, "band"));
+    assert!(shown(&h, &format!("chat-dock/{P}")));
+    assert!(shown(&h, &format!("chat-dock/{P}/composer")));
+    assert!(!has(&h, "Review changes"));
+}
+
+// R98, R99: steps stream in while running, the working row says what it's on
+#[test]
+fn streaming_steps() {
+    let items = vec![
+        user("Explain the change"),
+        Item::Thinking {
+            text: "Reading the cart first.".into(),
+        },
+        tool("t1", "Read", "src/cart.ts", false),
+    ];
+    let mut h = mount(seeded(session(SessionStatus::Running, items.clone())), false);
+    assert!(has(&h, "Thought · read 1 file"), "{:?}", texts(&h));
+    assert!(has(&h, "src/cart.ts"), "a working run starts open");
+    assert!(has(&h, "Working for"));
+    assert!(has(&h, "· Read src/cart.ts"));
+
+    let mut more = items;
+    more[2] = tool("t1", "Read", "src/cart.ts", true);
+    more.push(Item::Text {
+        text: "The cart now totals with `format`.".into(),
+        refs: None,
+    });
+    Bridge::<AppState>::set(
+        &mut h.state_mut().agents.session_view.live.q,
+        session(SessionStatus::Running, more.clone()),
+    );
+    rerun(&mut h);
+    assert!(has(&h, "· Writing"));
+
+    more.push(Item::Turn {
+        duration_ms: Some(2400.0),
+        cost: Some(0.0125),
+        error: None,
+    });
+    Bridge::<AppState>::set(
+        &mut h.state_mut().agents.session_view.live.q,
+        session(SessionStatus::Idle, more),
+    );
+    rerun(&mut h);
+    assert!(!has(&h, "Working for"));
+    assert!(has(&h, "2s · $0.013"));
+    assert!(shown(&h, &format!("{P}/turn/4/copy")));
+}
+
+// R100: the permission prompt, approve and deny
+#[test]
+fn permission_prompt() {
+    let ask = Item::Approval {
+        id: "a1".into(),
+        tool: "Bash".into(),
+        title: "pnpm test".into(),
+        detail: None,
+        plan: None,
+        decision: None,
+    };
+    let mut h = mount(
+        seeded(session(SessionStatus::Running, vec![user("go"), ask.clone()])),
+        false,
+    );
+    assert!(has(&h, "Allow Bash?"));
+    assert!(has(&h, "pnpm test"));
+    assert!(has(&h, "Waiting for you"));
+    for name in ["allow", "always", "deny"] {
+        assert!(shown(&h, &format!("{P}/approval/a1/{name}")));
+    }
+    set_failure(&mut h, "old");
+    h.click(&format!("{P}/approval/a1/allow"));
+    assert_ne!(failure(&h), "old", "answer_approval was asked");
+    set_failure(&mut h, "old");
+    h.click(&format!("{P}/approval/a1/deny"));
+    assert_ne!(failure(&h), "old");
+
+    let mut decided = ask.clone();
+    if let Item::Approval { decision, .. } = &mut decided {
+        *decision = Some(Decision::Always);
+    }
+    Bridge::<AppState>::set(
+        &mut h.state_mut().agents.session_view.live.q,
+        session(SessionStatus::Running, vec![user("go"), decided]),
+    );
+    rerun(&mut h);
+    assert!(has(&h, "Always allowed"));
+    assert!(!shown(&h, &format!("{P}/approval/a1/allow")));
+
+    Bridge::<AppState>::set(
+        &mut h.state_mut().agents.session_view.live.q,
+        session(SessionStatus::Closed, vec![user("go"), ask]),
+    );
+    rerun(&mut h);
+    assert!(has(&h, "The session ended before this was answered"));
+
+    let plan = Item::Approval {
+        id: "a2".into(),
+        tool: "ExitPlanMode".into(),
+        title: String::new(),
+        detail: None,
+        plan: Some("1. Fix it".into()),
+        decision: None,
+    };
+    Bridge::<AppState>::set(
+        &mut h.state_mut().agents.session_view.live.q,
+        session(SessionStatus::Running, vec![user("go"), plan]),
+    );
+    rerun(&mut h);
+    assert!(has(&h, "Start on this plan?"));
+    assert!(has(&h, "Start"));
+    assert!(has(&h, "Keep planning"));
+    assert!(!shown(&h, &format!("{P}/approval/a2/always")));
+}
+
+// R99, R103: an Agent step opens onto its subagent's conversation and closes again
+#[test]
+fn subagent_expanded_and_collapsed() {
+    let mut agent = tool("t9", "Agent", "Audit", true);
+    if let Item::Tool { detail, .. } = &mut agent {
+        *detail = Some("Look for other callers".into());
+    }
+    let mut h = mount(seeded(session(SessionStatus::Idle, vec![user("go"), agent])), false);
+    assert!(has(&h, "1 agent"));
+    assert!(!has(&h, "Agent Audit"), "a finished run starts folded");
+    h.click(&format!("{P}/steps/t9"));
+    frames(&mut h);
+    click_text(&mut h, "Agent Audit");
+    assert!(h.state().agents.session_view.open_steps.contains("t9"));
+    assert!(has(&h, "Look for other callers"));
+    h.settle();
+    if sloppy_core::fixtures::enabled() {
+        assert!(has(&h, "Nothing else uses"), "the fake subagent's text");
+    }
+    h.state_mut().agents.session_view.subagents.insert("t9".into(), None);
+    rerun(&mut h);
+    assert!(has(&h, "No conversation of its own to show"));
+    h.state_mut().agents.session_view.subagents.insert(
+        "t9".into(),
+        Some(vec![
+            user("prompt"),
+            tool("n1", "Grep", "callers", true),
+            Item::Text {
+                text: "No other callers.".into(),
+                refs: None,
+            },
+            Item::Notice {
+                text: "Compacted".into(),
+            },
+        ]),
+    );
+    rerun(&mut h);
+    assert!(shown(&h, "subagent/t9"));
+    assert!(has(&h, "1 search"), "its steps through the parent's renderer");
+    assert!(has(&h, "No other callers."));
+    assert!(has(&h, "Compacted"));
+    assert!(!has(&h, "prompt"), "the prompt is the step's own");
+
+    frames(&mut h);
+    click_text(&mut h, "Agent Audit");
+    frames(&mut h);
+    let sv = &h.state().agents.session_view;
+    assert!(sv.open_steps.is_empty() && sv.subagents.is_empty());
+    assert!(!shown(&h, "subagent/t9"));
+}
+
+// R104: the mode, model and effort pickers
+#[test]
+fn pickers_mode_model_effort() {
+    let mut x = session(SessionStatus::Idle, vec![]);
+    x.model = Some("opus".into());
+    x.effort = Some(Effort::High);
+    let h = mount(seeded(x.clone()), false);
+    assert!(labelled(&h, "Permission mode, ⇧⇥ to switch"));
+    assert!(labelled(&h, "Model") && labelled(&h, "Effort"));
+    assert!(has(&h, "Opus") && has(&h, "High"));
+
+    // a model Claude Code no longer offers stays a choice
+    x.model = Some("sonnet-old".into());
+    let h = mount(seeded(x), false);
+    assert!(has(&h, "sonnet-old"));
+    assert!(!labelled(&h, "Effort"));
+
+    let opts = agent_pickers_options();
+    assert_eq!(opts.0, ["sonnet-old", "Default model", "Opus"]);
+    assert_eq!(opts.1, ["Default effort", "Low", "Medium", "High"]);
+}
+
+fn agent_pickers_options() -> (Vec<String>, Vec<String>) {
+    use sloppy_app::ui::agents::pickers::{effort_options, model_options};
+    let m = model_options(&models(), "sonnet-old")
+        .into_iter()
+        .map(|o| o.label)
+        .collect();
+    let e = effort_options(&[Effort::Low, Effort::High], Effort::Medium)
+        .into_iter()
+        .map(|o| o.label)
+        .collect();
+    (m, e)
+}
+
+// R104: Codex is asked as it's set up; no mode picker without `on_mode` (D5's)
+#[test]
+fn pickers_codex() {
+    sloppy_core::init_for_tests();
+    VIEW.set(Some(Rc::new(|s, cx| {
+        agent_pickers(
+            s,
+            cx,
+            PickersProps {
+                repo: REPO.into(),
+                mode: None,
+                model: "default".into(),
+                effort: Effort::Default,
+                on_mode: None,
+                on_model: Rc::new(|_: &mut AppState, _: &mut Tx, _| {}),
+                on_effort: Rc::new(|_: &mut AppState, _: &mut Tx, _| {}),
+                shortcut: false,
+                provider: AgentProvider::Codex,
+            },
+        )
+    })));
+    let h = Headless::new(AppState::default(), view, (600.0, 200.0));
+    assert!(has(&h, "Codex"));
+    assert!(!labelled(&h, "Model") && !labelled(&h, "Permission mode"));
+}
+
+// R101: ⇧⇥ in the field cycles the mode; a plain ⇥ doesn't
+#[test]
+fn shift_tab_cycles_the_mode() {
+    let mut h = mount(seeded(session(SessionStatus::Idle, vec![])), false);
+    h.click("probe#field");
+    set_failure(&mut h, "old");
+    h.key("shift+tab");
+    assert_ne!(failure(&h), "old", "change_mode(next_mode(Auto)) was asked");
+    // its answer lands first, or it would overwrite the marker below
+    h.settle();
+    h.click("probe#field");
+    set_failure(&mut h, "old");
+    h.key("tab");
+    assert_eq!(failure(&h), "old");
+}
+
+// R102: ⌘. stops the turn while running, only then
+#[test]
+fn cmd_dot_stops_while_running() {
+    let mut h = mount(seeded(session(SessionStatus::Idle, vec![user("go")])), false);
+    h.click("probe#field");
+    set_failure(&mut h, "old");
+    h.key("cmd+.");
+    assert_eq!(failure(&h), "old", "idle: nothing to stop");
+
+    let mut h = mount(seeded(session(SessionStatus::Running, vec![user("go")])), false);
+    h.click("probe#field");
+    set_failure(&mut h, "old");
+    h.key("cmd+.");
+    assert_ne!(failure(&h), "old", "stop_turn was asked");
+}
+
+// R98: subagents left in the background, one and several
+#[test]
+fn background_agents() {
+    let task = |id: &str, d: &str| Task {
+        id: id.into(),
+        tool_use_id: Some(format!("tool-{id}")),
+        description: d.into(),
+        background: true,
+        doing: Some("grep".into()),
+    };
+    let mut x = session(SessionStatus::Idle, vec![user("go")]);
+    x.tasks = Some(vec![task("k1", "Audit")]);
+    let mut h = mount(seeded(x.clone()), false);
+    assert!(has(&h, "An agent in the background"));
+    assert!(has(&h, "· Audit: grep"));
+    assert!(shown(&h, &format!("{P}/stop/k1")));
+    h.click(&format!("{P}/stop/k1"));
+    assert!(h.state().agents.session_view.stopping.contains("k1"));
+
+    x.tasks = Some(vec![task("k1", "Audit"), task("k2", "Docs")]);
+    let h = mount(seeded(x), false);
+    assert!(has(&h, "2 agents in the background"));
+    assert!(has(&h, "Docs: grep"));
+    assert!(shown(&h, &format!("{P}/stop/k2")));
+}
+
+// R97, R101: the busy banner, then "It's closed, send" echoes the message at once
+#[test]
+fn busy_banner_and_send() {
+    let mut s = seeded(session(SessionStatus::Idle, vec![]));
+    s.agents.session_view.busy = Some(150_000);
+    s.agents.drafts.insert(ID.into(), "  hello agent  ".into());
+    let mut h = mount(s, false);
+    assert!(has(
+        &h,
+        "This session was used in another Claude Code 3 min ago and may still be open there."
+    ));
+    assert!(has(&h, "Fork and send") && has(&h, "It's closed, send"));
+    h.click(&format!("{P}/busy/force"));
+    let sv = &h.state().agents.session_view;
+    assert!(sv.sending);
+    assert_eq!(sv.outgoing.as_deref(), Some("hello agent"));
+    assert!(!h.state().agents.drafts.contains_key(ID));
+    assert!(has(&h, "hello agent"), "the optimistic echo");
+    assert!(has(&h, "Working for"));
+    h.settle();
+    assert!(!h.state().agents.session_view.sending);
+
+    h.state_mut().agents.session_view.busy = Some(1000);
+    rerun(&mut h);
+    assert!(has(&h, "less than a minute"));
+    h.click(&format!("{P}/busy/cancel"));
+    assert_eq!(h.state().agents.session_view.busy, None);
+}
+
+// R101: queued messages wait above the field, not in the transcript
+#[test]
+fn queued_messages() {
+    let queued = Item::User {
+        id: "u2".into(),
+        text: "and the tests".into(),
+        at: String::new(),
+        queued: true,
+    };
+    let h = mount(seeded(session(SessionStatus::Running, vec![user("go"), queued])), false);
+    assert!(shown(&h, &format!("{P}/queued")));
+    assert!(has(&h, "Queued") && has(&h, "and the tests"));
+}
+
+// R97: the echo is given up after 10 s
+#[test]
+fn outgoing_times_out() {
+    let mut s = seeded(session(SessionStatus::Idle, vec![]));
+    s.agents.session_view.outgoing = Some("lost".into());
+    s.agents.session_view.sent_at = sloppy_core::json::now_ms() - 11_000.0;
+    let mut h = mount(s, false);
+    assert!(session_view::poll(h.state_mut()));
+    assert_eq!(h.state().agents.session_view.outgoing, None);
+}

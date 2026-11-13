@@ -1,0 +1,57 @@
+query($owner: String!, $repo: String!, $number: Int!) {
+  viewer { avatarUrl(size: 40) }
+  repository(owner: $owner, name: $repo) {
+    pullRequest(number: $number) {
+      id number title body bodyHTML url state isDraft mergeable mergeStateStatus viewerDidAuthor
+      viewerCanUpdate viewerCanUpdateBranch
+      author { login avatarUrl(size: 40) }
+      baseRefName headRefName baseRefOid headRefOid
+      headRef { id }
+      headRepositoryOwner { login }
+      baseRepository {
+        url sshUrl viewerPermission
+        mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed deleteBranchOnMerge
+      }
+      reviewRequests(first: 20) {
+        nodes {
+          requestedReviewer {
+            ... on User { login avatarUrl(size: 40) }
+            ... on Team { name avatarUrl(size: 40) }
+          }
+        }
+      }
+      latestReviews(first: 20) { nodes { author { login avatarUrl(size: 40) } state } }
+      commits(last: 1) {
+        nodes {
+          commit {
+            statusCheckRollup {
+              contexts(first: 100) {
+                nodes {
+                  ... on CheckRun {
+                    name status conclusion detailsUrl startedAt completedAt
+                    checkSuite { workflowRun { workflow { name } } }
+                  }
+                  ... on StatusContext { context state targetUrl }
+                }
+              }
+            }
+          }
+        }
+      }
+      closingIssuesReferences(first: 10) { nodes { number title url } }
+      comments(first: 100) { nodes { id author { login avatarUrl(size: 40) } body bodyHTML createdAt url viewerCanDelete viewerCanUpdate } }
+      reviews(states: PENDING, first: 1) { nodes { id } }
+      submitted: reviews(states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED], first: 100) {
+        nodes { id author { login avatarUrl(size: 40) } state body bodyHTML submittedAt url }
+      }
+      reviewThreads(first: 100) {
+        nodes {
+          id path line startLine diffSide subjectType isResolved isOutdated viewerCanResolve viewerCanUnresolve
+          comments(first: 100) {
+            nodes { id author { login avatarUrl(size: 40) } body bodyHTML createdAt url state diffHunk pullRequestReview { id } viewerCanDelete viewerCanUpdate }
+          }
+        }
+      }
+    }
+  }
+}
