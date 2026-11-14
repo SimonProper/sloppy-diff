@@ -235,29 +235,36 @@ pub(crate) fn pick_commits(s: &mut AppState, tx: &mut Tx, first: Option<String>,
     }
 }
 
-/// D1-R73.
-pub(super) fn check_out(s: &mut AppState, n: u64) {
+/// D1-R73: a PR (`Ok`) or a branch there already is (`Err`) into a worktree of its own, then to it.
+pub(super) fn check_out(s: &mut AppState, what: Result<u64, String>) {
     let Some(main) = derive(s).map(|d| d.main.to_string()) else {
         return;
     };
     let at = s.shell.location().to_href();
-    s.page.checking_out = Some(n);
+    s.page.checking_out = true;
     s.page.checkout_failure = None;
     let b = s.shell.bridge().clone();
-    let repo = main.clone();
+    let (repo, pr) = (main.clone(), what.clone().ok());
     b.command(
-        async move { sloppy_agents::checkout_pr(&repo, n).await },
+        async move {
+            match what {
+                Ok(n) => sloppy_agents::checkout_pr(&repo, n).await,
+                Err(branch) => sloppy_agents::checkout_branch(&repo, &branch).await,
+            }
+        },
         move |s: &mut AppState, tx, r| {
             match r {
                 Ok(path) => {
-                    super::super::places::checked_out(&main, n, &path);
+                    if let Some(n) = pr {
+                        super::super::places::checked_out(&main, n, &path);
+                    }
                     if s.shell.location().to_href() == at {
                         go(s, tx, &[("repo", Some(&path))], false, Nav::default());
                     }
                 }
                 Err(e) => s.page.checkout_failure = Some((at, e.to_string())),
             }
-            s.page.checking_out = None;
+            s.page.checking_out = false;
         },
     );
 }

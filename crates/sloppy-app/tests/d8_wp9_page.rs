@@ -194,6 +194,12 @@ fn a_new_session_starts_from_the_composer() {
     run(&mut h, |s, _| sloppy_app::ui::agents::page::set_task(s, "Fix the cart"));
     h.frame();
     assert!(has(&h, "fix-the-cart"), "{:?}", texts(&h));
+    // a branch there already is, in a worktree of its own: none picked yet, and no branch named after the task
+    let at = h.state().shell.location().to_href();
+    run(&mut h, |s, _| s.agents.where_ = Some((at, "checkout".into())));
+    h.frame();
+    assert!(has(&h, "on") && has(&h, "pick a branch"), "{:?}", texts(&h));
+    assert!(!has(&h, "fix-the-cart"));
     // ⌘N: the composer for the cwd, focused again
     let asked = h.state().agents.asked;
     h.key("cmd+n");

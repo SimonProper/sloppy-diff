@@ -58,6 +58,8 @@ pub struct AgentsUi {
     pub settings: Query<AgentSettings>,
     pub scripts: Query<Scripts>,
     pub models: Query<Vec<ModelOption>>,
+    /// the repo's branches, local and the remotes', for the composer's branch picker
+    pub branches: Query<Vec<sloppy_core::types::Branch>>,
     /// unsent text per session id, memory only (80 §3.5); SessionView reads and writes it, docked too
     pub drafts: HashMap<String, String>,
     pub session_view: SessionViewState,
@@ -262,8 +264,17 @@ pub fn really_close(s: &mut AppState, _: &mut Tx, repo: &str, x: &SessionSummary
 /// `new_session(path)`: the composer for `path`, focused again.
 pub fn new_session(s: &mut AppState, tx: &mut Tx, repo: &str, path: &str) {
     open(s, tx, repo, &[("cwd", path)]);
+    load_branches(s, repo);
     s.agents.asked += 1;
     s.agents.field.focus();
+}
+
+/// The repo's branches as they are now, for the composer's picker.
+fn load_branches(s: &mut AppState, repo: &str) {
+    let (b, main) = (bridge(s), repo.to_string());
+    b.query(s, |s| &mut s.agents.branches, async move {
+        sloppy_git::list_branches(&main).await
+    });
 }
 
 /// The composer's text, field included.
@@ -670,6 +681,7 @@ pub fn refresh_queries(s: &mut AppState, b: &Bridge<AppState>) {
     let Some(repo) = s.agents.here.current.as_ref().map(|h| h.repo.clone()) else {
         return;
     };
+    load_branches(s, &repo);
     b.query(s, |s| &mut s.agents.scripts, async move {
         sloppy_agents::get_scripts(&repo).await
     });

@@ -5,7 +5,7 @@ use std::rc::Rc;
 use rune::{Cx, El, Key, KeyEvent, TextStyle, Tx, col, row, text};
 use sloppy_agents::StartSession;
 use sloppy_agents::branch::slug_of;
-use sloppy_core::types::{AgentProvider, Effort, Mode, cycles_mode, next_mode};
+use sloppy_core::types::{AgentProvider, BranchKind, Effort, Mode, cycles_mode, next_mode};
 
 use super::band::band;
 use super::page::{Page, act, label, open};
@@ -13,10 +13,12 @@ use super::pickers::{PickersProps, agent_pickers};
 use crate::AppState;
 use crate::ui::chat::composer;
 use crate::ui::chat::editor::field::{ChatFieldOpts, chat_field};
+use crate::ui::shell::{RefPickerProps, RefTab, ref_pill_picker};
 use crate::ui::visual::primitives::depth;
 use crate::ui::visual::{Depth, Opt, PillSelect, Spinner, pill_select, spinner, t, ty};
 
-/// `target`: a worktree's path, or `new` (R93).
+/// `target`: a worktree's path, `new` for a worktree on a branch of its own, or `checkout` for one on a
+/// branch there already is (R93).
 pub fn target(s: &AppState, p: &Page) -> String {
     match &s.agents.where_ {
         Some((at, v)) if *at == p.href => v.clone(),
@@ -43,7 +45,8 @@ fn picked(s: &AppState) -> (Mode, String, Effort) {
 fn start(s: &mut AppState, repo: String, target: String, base: String, text: String) {
     s.agents.starting = true;
     let (mode, model, effort) = picked(s);
-    let fresh = target == "new";
+    let checkout = target == "checkout";
+    let fresh = checkout || target == "new";
     let start = StartSession {
         repo: repo.clone(),
         cwd: (!fresh).then_some(target),
@@ -52,6 +55,7 @@ fn start(s: &mut AppState, repo: String, target: String, base: String, text: Str
         model,
         effort,
         base: fresh.then_some(base),
+        checkout,
     };
     act(
         s,
@@ -73,7 +77,14 @@ pub fn new_session(s: &AppState, cx: &mut Cx<AppState>, p: &Page) -> El {
     let a = &s.agents;
     let target = target(s, p);
     let fresh = target == "new";
+    let checkout = target == "checkout";
     let main_branch = p.main_branch();
+    // off the main branch unless another is picked; to check out, one has to be
+    let base = match (&a.base, checkout) {
+        (Some(b), _) => b.clone(),
+        (None, true) => String::new(),
+        (None, false) => main_branch,
+    };
     let task = a.task.trim();
 
     let mut places: Vec<Opt<String>> = p
@@ -90,6 +101,11 @@ pub fn new_session(s: &AppState, cx: &mut Cx<AppState>, p: &Page) -> El {
         label: "New worktree".into(),
         title: Some("A worktree of its own, its branch named after what you ask".into()),
     });
+    places.push(Opt {
+        value: "checkout".into(),
+        label: "Existing branch".into(),
+        title: Some("A worktree of its own on a branch there already is, local or a remote's".into()),
+    });
     let at = p.href.clone();
     let mut place = row()
         .key("agents-page/where")
@@ -104,51 +120,51 @@ pub fn new_session(s: &AppState, cx: &mut Cx<AppState>, p: &Page) -> El {
             label: "Where the agent works".into(),
             disabled: false,
         }));
-    if fresh {
-        let mut branches: Vec<String> = vec![];
-        for b in p.trees.iter().filter_map(|x| x.tree.branch.clone()) {
-            if !branches.contains(&b) {
-                branches.push(b);
-            }
-        }
-        if branches.is_empty() {
-            branches.push(main_branch.clone());
-        }
-        place = place
-            .child(text("off").font(ty::UI).color(t.muted))
-            .child(pill_select(PillSelect {
-                options: branches
-                    .into_iter()
-                    .map(|b| Opt {
-                        value: b.clone(),
-                        label: b,
-                        title: None,
-                    })
-                    .collect(),
-                value: a.base.clone().unwrap_or_else(|| main_branch.clone()),
-                on_change: Rc::new(|s: &mut AppState, _: &mut Tx, v: String| s.agents.base = Some(v)),
-                label: "The branch the worktree starts from".into(),
-                disabled: false,
-            }));
-        if !task.is_empty() {
-            place = place.child(
-                row()
-                    .min_w(0.0)
-                    .shrink()
-                    .gap(4.0)
-                    .child(text("as").font(ty::UI).color(t.muted))
-                    .child(
-                        text(slug_of(task))
-                            .font(ty::UI.mono())
-                            .color(t.fg)
-                            .truncate()
-                            .min_w(0.0),
-                    ),
-            );
-        }
+    if fresh || checkout {
+        // a branch a worktree is on can't be on another
+        let taken = |name: &str| p.trees.iter().any(|x| x.tree.branch.as_deref() == Some(name));
+        let branches = a.branches.current.iter().flatten().filter(|b| match b.kind {
+            _ if !checkout => true,
+            BranchKind::Remote => !taken(b.name.split_once('/').map_or(b.name.as_str(), |(_, n)| n)),
+            _ => !taken(&b.name),
+        });
+        place = place.child(ref_pill_picker(
+            s,
+            "agents-base",
+            RefPickerProps {
+                label: if checkout { "on" } else { "off" }.into(),
+                compact: true,
+                value: base.clone(),
+                fallback: "pick a branch".into(),
+                branches: branches.cloned().collect(),
+                commits: Vec::new(),
+                more: Vec::new(),
+                more_label: String::new(),
+                prs: Vec::new(),
+                only: Some(vec![RefTab::Branches]),
+                placeholder: "Filter branches, local and the remotes'".into(),
+                on_select: Rc::new(|s: &mut AppState, _: &mut Tx, v: String| s.agents.base = Some(v)),
+            },
+        ));
+    }
+    if fresh && !task.is_empty() {
+        place = place.child(
+            row()
+                .min_w(0.0)
+                .shrink()
+                .gap(4.0)
+                .child(text("as").font(ty::UI).color(t.muted))
+                .child(
+                    text(slug_of(task))
+                        .font(ty::UI.mono())
+                        .color(t.fg)
+                        .truncate()
+                        .min_w(0.0),
+                ),
+        );
     }
 
-    let (repo, base) = (p.repo.clone(), a.base.clone().unwrap_or_else(|| main_branch.clone()));
+    let repo = p.repo.clone();
     let tgt = target.clone();
     let field = chat_field(
         &a.field,

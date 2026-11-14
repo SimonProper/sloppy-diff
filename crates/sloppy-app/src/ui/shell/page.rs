@@ -123,7 +123,7 @@ pub struct PageState {
     pub(crate) after_switch: Option<(View, AfterSwitch)>,
     pub(crate) last_sessions: HashMap<String, String>,
     pub(crate) in_session: bool,
-    pub(crate) checking_out: Option<u64>,
+    pub(crate) checking_out: bool,
     /// (href, error)
     pub(crate) checkout_failure: Option<(String, String)>,
     pub(crate) seen_prs: Option<(String, Vec<PrSummary>)>,
@@ -175,7 +175,7 @@ impl Default for PageState {
             last_sessions: HashMap::new(),
             // D1-R71
             in_session: true,
-            checking_out: None,
+            checking_out: false,
             checkout_failure: None,
             seen_prs: None,
             dialog: None,

@@ -140,6 +140,11 @@ fn ref_picker_states_and_keys() {
     assert!(h.find_text("origin/x").is_some());
     assert!(h.find_text("HEAD").is_some());
     assert!(h.find_text("abc1234 · main tip").is_some());
+    // the list and its rows span the panel, however short the widest row is
+    let width = |h: &Headless<AppState>, key: &str| h.find_key(key).unwrap()["rect"][2].as_f64().unwrap();
+    let panel = width(&h, "ref-picker/from/body");
+    assert!(width(&h, "ref-picker/from/list") >= panel - 2.0, "the list");
+    assert!(width(&h, "ref-picker/from/list/0") >= panel - 12.0, "a row");
 
     // ↓ then ↵ picks the second row and closes
     h.key("down");

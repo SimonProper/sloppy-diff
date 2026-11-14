@@ -12,7 +12,7 @@ use sloppy_core::{Error, Result};
 use crate::sessions;
 use crate::settings::{load_settings, normalise, save_settings};
 use crate::sync::notify;
-use crate::worktrees::{add_pr_worktree, add_worktree, branch_for, check_worktree, main_checkout};
+use crate::worktrees::{add_branch_worktree, add_pr_worktree, add_worktree, branch_for, check_worktree, main_checkout};
 
 /// `start_session`'s input (02 §10.1).
 #[derive(Debug, Clone, PartialEq)]
@@ -25,6 +25,8 @@ pub struct StartSession {
     pub effort: Effort,
     /// Some: a new worktree off this branch, named after `text`
     pub base: Option<String>,
+    /// the new worktree is on `base` itself, a branch there already is, with no branch of its own
+    pub checkout: bool,
 }
 
 /// `badRequestOnError`
@@ -59,6 +61,8 @@ pub async fn start_session(start: StartSession) -> Result<Started> {
             return Err(Error::bad("Say what to do first"));
         }
         let cwd = match &start.base {
+            Some(base) if start.checkout && base.is_empty() => return Err(Error::bad("Pick a branch first")),
+            Some(base) if start.checkout => add_branch_worktree(&main, base).await?,
             Some(base) => add_worktree(&main, &branch_for(&main, &start.text).await?, base).await?,
             None => check_worktree(&main, start.cwd.as_deref().unwrap_or("")).await?,
         };
@@ -78,6 +82,18 @@ pub async fn checkout_pr(repo: &str, number: u64) -> Result<String> {
     bad(async {
         let main = main_checkout(repo).await?;
         let path = add_pr_worktree(&main, number).await?;
+        setup_terminal(&main, &path).await?;
+        notify(&main);
+        Ok(path)
+    })
+    .await
+}
+
+/// As `checkout_pr`, for a branch there already is, local or a remote's.
+pub async fn checkout_branch(repo: &str, branch: &str) -> Result<String> {
+    bad(async {
+        let main = main_checkout(repo).await?;
+        let path = add_branch_worktree(&main, branch).await?;
         setup_terminal(&main, &path).await?;
         notify(&main);
         Ok(path)

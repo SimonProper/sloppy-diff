@@ -88,3 +88,28 @@ async fn nothing_to_abort() {
         format!("{}/x isn't a worktree of {}", r.root(), r.root())
     );
 }
+
+#[tokio::test]
+async fn a_branch_there_already_is_gets_a_worktree() {
+    let (r, _side) = repo();
+    let _w = sloppy_core::env::override_var("WORKTREES_DIR", Some(&format!("{}/trees", r.root())));
+    // a remote's branch, with no local one
+    let up = format!("{}/up", r.root());
+    git(r.root(), &["clone", "-q", "--bare", ".", &up]);
+    git(r.root(), &["remote", "add", "origin", &up]);
+    git(r.root(), &["push", "-q", "origin", "main:team/far"]);
+    git(r.root(), &["branch", "near"]);
+    let branch_of = async |path: &str| {
+        let trees = list_worktrees(r.root()).await.unwrap();
+        trees.into_iter().find(|w| w.path == path).unwrap().branch
+    };
+    let near = checkout_branch(r.root(), "near").await.unwrap();
+    assert_eq!(branch_of(&near).await.as_deref(), Some("near"));
+    let far = checkout_branch(r.root(), "origin/team/far").await.unwrap();
+    assert!(far.ends_with("/team-far"), "{far}");
+    assert_eq!(branch_of(&far).await.as_deref(), Some("team/far"));
+    // one already in a worktree, and none at all
+    assert!(checkout_branch(r.root(), "side").await.is_err());
+    let e = checkout_branch(r.root(), "nope").await.unwrap_err().to_string();
+    assert_eq!(e, "nope isn't a branch");
+}

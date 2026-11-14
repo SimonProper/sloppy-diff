@@ -35,6 +35,7 @@ fn start(repo: &str, cwd: &str, text: &str) -> StartSession {
         model: "default".into(),
         effort: Effort::Default,
         base: None,
+        checkout: false,
     }
 }
 

@@ -22,7 +22,7 @@ pub use list_nav::{ListNav, list_nav};
 pub use menu::close_tab;
 pub use page::{PageState, ShownDiff, View};
 pub use pickers::commit_list::{CommitListProps, commit_list};
-pub use pickers::ref_picker::{RefPickerProps, RefTab, ref_picker};
+pub use pickers::ref_picker::{RefPickerProps, RefTab, ref_picker, ref_pill_picker};
 pub use pickers::repo_list::{RepoListProps, repo_list};
 pub use places::{Glyph, LAST_SESSION_KEY, Place, Signal, Tabs};
 pub use resize::{Orientation, ResizeProps, resize_handle, stored_size};

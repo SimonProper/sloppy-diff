@@ -38,6 +38,7 @@ sloppy_core::io_fns! { api, fake;
     pub async fn change_effort(repo: &str, id: &str, effort: Effort) -> Result<()>;
     pub async fn change_mode(repo: &str, id: &str, mode: Mode) -> Result<()>;
     pub async fn change_model(repo: &str, id: &str, model: String) -> Result<()>;
+    pub async fn checkout_branch(repo: &str, branch: &str) -> Result<String>;
     pub async fn checkout_pr(repo: &str, number: u64) -> Result<String>;
     pub stream fn follow_session(repo: String, id: String) -> impl Stream<Item = Result<Session>> + Send + 'static;
     pub stream fn follow_subagent(repo: String, id: String, tool_use_id: String)

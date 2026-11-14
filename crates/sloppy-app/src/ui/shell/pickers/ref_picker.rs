@@ -9,6 +9,7 @@ use sloppy_core::types::{Branch, BranchKind, Commit, PrSummary, same_sha};
 use super::{ago, badge, empty_note, press_enter, rule};
 use crate::AppState;
 use crate::ui::shell::list_nav::{ListNav, list_nav};
+use crate::ui::visual::primitives::button::hover_border;
 use crate::ui::visual::space;
 use crate::ui::visual::theme::{Radius, alpha};
 use crate::ui::visual::{
@@ -252,6 +253,15 @@ fn choose(s: &mut AppState, tx: &mut Tx, id: &str, v: String, value: &str, on_se
 }
 
 pub fn ref_picker(s: &AppState, id: &str, p: RefPickerProps) -> El {
+    picker(s, id, p, false)
+}
+
+/// The picker behind a trigger the size and look of a `pill_select`, to sit in a row of them.
+pub fn ref_pill_picker(s: &AppState, id: &str, p: RefPickerProps) -> El {
+    picker(s, id, p, true)
+}
+
+fn picker(s: &AppState, id: &str, p: RefPickerProps, pill: bool) -> El {
     let t = t();
     let fallback = RefPickerState::default();
     let st = s.shell.pickers.refs.get(id).unwrap_or(&fallback);
@@ -291,6 +301,36 @@ pub fn ref_picker(s: &AppState, id: &str, p: RefPickerProps) -> El {
         ..Look::default()
     };
     let trigger = |_| {
+        if pill {
+            let r = t.radius(Radius::Full);
+            return row()
+                .role("button")
+                .label(label.clone())
+                .help(label.clone())
+                .h(24.0)
+                .max_w(240.0)
+                .items_center()
+                .gap(6.0)
+                .pl(10.0)
+                .pr(6.0)
+                .radius(r)
+                .border(1.0, t.line)
+                .fill(t.control)
+                .child(text(p.label.clone()).font(ty::SMALL).color(t.faint))
+                .child(
+                    text(shown.0.clone())
+                        .font(ty::SMALL)
+                        .color(t.muted)
+                        .group_color(t.fg)
+                        .truncate()
+                        .min_w(0.0),
+                )
+                .child(icon(Icon::ChevronDown, 12.0, t.muted))
+                .focusable(true)
+                .hover_group()
+                .child(hover_border(r, t.muted))
+                .focus_ring(1.0, -1.0, t.accent);
+        }
         let mut b = button(look).justify_start().help(label.clone()).label(label.clone());
         b = if p.compact {
             let b = b
@@ -326,7 +366,7 @@ pub fn ref_picker(s: &AppState, id: &str, p: RefPickerProps) -> El {
         let values: Rc<Vec<String>> = Rc::new(found.iter().map(|i| i.value.clone()).collect());
         let field = filter_field(id, &key, &list_key, st, &p, values);
 
-        let mut header = row().padding(8.0).gap(8.0).center_y().child(field);
+        let mut header = row().w_full().padding(8.0).gap(8.0).center_y().child(field);
         if offered.len() > 1 {
             let tab_id = id.to_owned();
             let mut seg = Segmented::new(
@@ -355,6 +395,7 @@ pub fn ref_picker(s: &AppState, id: &str, p: RefPickerProps) -> El {
             .key(list_key.clone())
             .role("listbox")
             .label(p.label.clone())
+            .w_full()
             .max_h(352.0)
             .scroll(ScrollSpec { stick_bottom: false })
             .padding(4.0);
@@ -392,7 +433,9 @@ pub fn ref_picker(s: &AppState, id: &str, p: RefPickerProps) -> El {
         }
 
         // a press on anything but a button or the field keeps focus in the filter
+        // as wide as the panel, whatever the widest row is
         col()
+            .w_full()
             .preserve_focus_on_press(true)
             .child(header)
             .child(rule())

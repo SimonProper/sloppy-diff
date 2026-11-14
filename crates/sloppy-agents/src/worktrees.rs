@@ -94,6 +94,27 @@ pub(crate) async fn add_worktree(repo: &str, branch: &str, base: &str) -> Result
     Ok(path)
 }
 
+/// A worktree on a branch there already is: `branch` itself if it's local, else the local branch git
+/// makes to track the remote one (`origin/x` as `x`).
+pub(crate) async fn add_branch_worktree(repo: &str, branch: &str) -> Result<String> {
+    let main = main_checkout(repo).await?;
+    let name = js_trim(&git(&main, &["check-ref-format", "--branch", js_trim(branch)]).await?).to_string();
+    let exists = async |r: String| git(&main, &["rev-parse", "--verify", "--quiet", &r]).await.is_ok();
+    let local = if exists(format!("refs/heads/{name}")).await {
+        name.as_str()
+    } else {
+        // the remote's copy as it is now
+        fetch_now(&main, None).await;
+        if !exists(format!("refs/remotes/{name}")).await {
+            return Err(Error::bad(format!("{name} isn't a branch")));
+        }
+        strip_remote(&name)
+    };
+    let path = worktree_path(&main, &local.replace('/', "-"));
+    git(&main, &["worktree", "add", &path, local]).await?;
+    Ok(path)
+}
+
 /// R51
 pub(crate) async fn add_pr_worktree(repo: &str, number: u64) -> Result<String> {
     let main = main_checkout(repo).await?;

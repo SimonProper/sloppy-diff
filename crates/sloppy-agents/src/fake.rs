@@ -190,6 +190,10 @@ pub async fn checkout_pr(repo: &str, number: u64) -> Result<String> {
     Ok(repo.to_string())
 }
 
+pub async fn checkout_branch(repo: &str, branch: &str) -> Result<String> {
+    Ok(repo.to_string())
+}
+
 pub async fn set_session_open(repo: &str, id: &str, open: bool) -> Result<()> {
     Ok(())
 }

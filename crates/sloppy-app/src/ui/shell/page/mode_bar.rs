@@ -313,6 +313,10 @@ pub(super) fn branch_pickers(s: &AppState, d: &Derived) -> Vec<El> {
             go(s, tx, &[("commits", None)], false, Nav::default())
         }));
     }
+    if unchecked_out(&i.name, &d.data.branches, trees(s)) {
+        let help = "A worktree of its own on this branch, set up as a new one is";
+        out.extend(check_out_button(s, help, Err(i.name.clone())));
+    }
     out
 }
 
@@ -422,33 +426,52 @@ pub(super) fn pr_pickers(s: &AppState, d: &Derived) -> Vec<El> {
         out.push(ref_picker(s, "mode-pr", p));
     }
     if let (true, Place::Pr { number, .. }) = (d.read_only(), d.place()) {
-        let busy = s.page.checking_out.is_some();
-        let look = Look {
-            size: Size::Lg,
-            ..Look::default()
-        };
-        let b = button(look)
-            .key("page-check-out")
-            .help("A worktree of its own with gh pr checkout, set up as a new one is")
-            .on_press(move |s: &mut AppState| check_out(s, number));
-        let b = if busy {
-            b.child(spinner(Spinner::Current, 12.0))
-                .child(look.label("Checking out…"))
-        } else {
-            b.child(look.label("Check out"))
-        };
-        out.push(disabled(b, busy));
-        let href = s.shell.location().to_href();
-        if let Some((_, e)) = s.page.checkout_failure.as_ref().filter(|(at, _)| *at == href) {
-            out.push(
-                text(e)
-                    .font(ty::SMALL)
-                    .color(t.del)
-                    .truncate()
-                    .role("alert")
-                    .help(e.clone()),
-            );
-        }
+        let help = "A worktree of its own with gh pr checkout, set up as a new one is";
+        out.extend(check_out_button(s, help, Ok(number)));
     }
     out
+}
+
+/// "Check out", and under it what the last one here failed with.
+fn check_out_button(s: &AppState, help: &str, what: Result<u64, String>) -> Vec<El> {
+    let t = t();
+    let busy = s.page.checking_out;
+    let look = Look {
+        size: Size::Lg,
+        ..Look::default()
+    };
+    let b = button(look)
+        .key("page-check-out")
+        .help(help)
+        .on_press(move |s: &mut AppState| check_out(s, what.clone()));
+    let b = if busy {
+        b.child(spinner(Spinner::Current, 12.0))
+            .child(look.label("Checking out…"))
+    } else {
+        b.child(look.label("Check out"))
+    };
+    let mut out = vec![disabled(b, busy)];
+    let href = s.shell.location().to_href();
+    if let Some((_, e)) = s.page.checkout_failure.as_ref().filter(|(at, _)| *at == href) {
+        out.push(
+            text(e)
+                .font(ty::SMALL)
+                .color(t.del)
+                .truncate()
+                .role("alert")
+                .help(e.clone()),
+        );
+    }
+    out
+}
+
+/// The local name of a branch no worktree is on, once the worktrees are known: `origin/x` is `x`.
+fn unchecked_out(name: &str, branches: &[sloppy_core::types::Branch], trees: Option<&[WorktreeStatus]>) -> bool {
+    let remote = branches.iter().any(|b| b.name == name && b.kind == BranchKind::Remote);
+    let local = if remote {
+        name.split_once('/').map_or(name, |(_, b)| b)
+    } else {
+        name
+    };
+    trees.is_some_and(|ts| !ts.iter().any(|t| t.tree.branch.as_deref() == Some(local)))
 }
