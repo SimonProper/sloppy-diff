@@ -289,6 +289,11 @@ fn handles_resize_by_key_and_drag_and_persist() {
 #[test]
 fn rail_items_show_a_tip() {
     let (_g, mut h) = start(1000.0, false);
+    // the rail's fill stays inside the card's 1 px border, drawn in the card's box
+    let card = rect(&h, "sidebar/aside").expect("the card");
+    let rail = rect(&h, "sidebar/rail").expect("the rail");
+    assert_eq!((rail[0], rail[2]), (card[0] + 1.0, card[2] - 2.0));
+    assert_eq!(rail[1] + rail[3], card[1] + card[3] - 1.0);
     let (x, y) = h.rt.find("rail-item").expect("rail item");
     h.rt.pointer_move(x, y);
     h.frame();

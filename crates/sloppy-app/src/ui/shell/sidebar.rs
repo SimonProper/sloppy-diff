@@ -610,12 +610,15 @@ pub fn sidebar_layout(s: &AppState, p: SidebarProps) -> El {
         }
         if let (true, Some(rail)) = (g.collapsed, p.rail) {
             let k = key.clone();
+            let card_r = t.radius(Radius::Xxl);
             aside_card = aside_card.child(
                 col()
                     .key(format!("{root}/rail"))
                     // the first item as far below the toggle as the toggle is from the rail's top (37.png), over the
                     // folded aside's header rule
-                    .pin(Some(0.0), Some(RAIL_CARD), Some(0.0), Some(0.0))
+                    // inside the card's border, which is drawn in its box and would be painted over
+                    .pin(Some(1.0), Some(RAIL_CARD), Some(1.0), Some(1.0))
+                    .corners([0.0, 0.0, card_r - 1.0, card_r - 1.0])
                     .fill(t.sidebar)
                     .items_center()
                     .gap(6.0)
