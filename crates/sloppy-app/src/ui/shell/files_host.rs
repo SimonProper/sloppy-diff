@@ -101,7 +101,7 @@ pub struct FilesProps {
     /// the shown layout (D3b-R25 fallback applied)
     pub layout: Layout,
     /// R133 `(margin_left, width)` inside the viewport less its 8 + 8 padding:
-    /// `middle_column(size_key, column_cap(layout, width, false))`
+    /// `middle_column(column_cap(layout, width, false))`
     pub column: (f32, f32),
     /// the single commit shown (the CommitCard row)
     pub commit: Option<CommitInfo>,

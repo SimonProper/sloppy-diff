@@ -33,7 +33,7 @@ fn the_guide_keeps_8_from_the_window_and_16_between_panels() {
         let toggle = rect(&els, "theme-toggle");
         assert_eq!(w - toggle[0] - toggle[2], EDGE, "{w}: the title bar");
         assert_eq!(span(&els, "page-mode-bar"), (EDGE, w - EDGE), "{w}: the mode bar");
-        let aside = rect(&els, "sidebar/sidebar-width/aside");
+        let aside = rect(&els, "sidebar/aside");
         assert_eq!(
             (aside[0], 700.0 - aside[1] - aside[3]),
             (EDGE, EDGE),

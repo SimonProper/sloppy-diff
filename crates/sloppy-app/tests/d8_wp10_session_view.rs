@@ -231,7 +231,7 @@ fn band_loading_then_loaded() {
 fn empty_session() {
     let h = mount(seeded(session(SessionStatus::Idle, vec![])), false);
     assert!(shown(&h, &format!("{P}#field")), "the field (D5-WP9's)");
-    assert!(shown(&h, &format!("{P}/composer/card")));
+    assert!(shown(&h, "agents/composer/card"));
     assert!(!has(&h, "Working for"));
     assert!(labelled(&h, "Permission mode, ⇧⇥ to switch"));
     assert!(has(&h, "Auto"));
@@ -245,7 +245,7 @@ fn docked_has_no_band() {
     let h = mount(seeded(session(SessionStatus::Idle, vec![user("hi")])), true);
     assert!(!shown(&h, "band"));
     assert!(shown(&h, &format!("chat-dock/{P}")));
-    assert!(shown(&h, &format!("chat-dock/{P}/composer")));
+    assert!(shown(&h, "chat-dock/agents/composer"));
     assert!(!has(&h, "Review changes"));
 }
 
@@ -581,4 +581,43 @@ fn outgoing_times_out() {
     let mut h = mount(s, false);
     assert!(session_view::poll(h.state_mut()));
     assert_eq!(h.state().agents.session_view.outgoing, None);
+}
+
+/// Another session in the same view: the composer's card and its pickers are the elements they were, whole on
+/// every frame (nothing leaves, nothing fades in), and what's the session's own is new.
+#[test]
+fn another_session_keeps_the_composer_and_its_pickers() {
+    const OTHER: &str = "00000000-0000-4000-8000-0000000000bb";
+    let mut h = mount(seeded(session(SessionStatus::Idle, vec![user("hello")])), false);
+    frames(&mut h);
+    let whole = |h: &Headless<AppState>, pick: &dyn Fn(&rune::ElementInfo) -> bool, what: &str| {
+        let found: Vec<_> = h.rt.elements().into_iter().filter(|e| pick(e)).collect();
+        assert_eq!(found.len(), 1, "{what}: {} of them", found.len());
+        assert!(
+            !found[0].exiting && found[0].opacity > 0.99,
+            "{what} is entering or leaving: {} exiting {} opacity {}",
+            found[0].path,
+            found[0].exiting,
+            found[0].opacity
+        );
+    };
+    let card = |e: &rune::ElementInfo| e.key.as_deref() == Some("agents/composer/card");
+    let model = |e: &rune::ElementInfo| e.label.as_deref() == Some("Model");
+    whole(&h, &card, "the card");
+    whole(&h, &model, "the model picker");
+    assert!(shown(&h, P), "the first session's scroller");
+    VIEW.set(Some(Rc::new(|s, cx| {
+        let p = SessionViewProps {
+            id: OTHER.into(),
+            ..props(false)
+        };
+        session_view(s, cx, p)
+    })));
+    for _ in 0..12 {
+        rerun(&mut h);
+        whole(&h, &card, "the card");
+        whole(&h, &model, "the model picker");
+    }
+    assert!(shown(&h, &format!("agents/{OTHER}")), "the other session's scroller");
+    assert!(!shown(&h, P), "the first session's is gone");
 }

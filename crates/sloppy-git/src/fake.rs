@@ -42,6 +42,10 @@ pub async fn read_file_at(root: &str, rev: &str, path: &str) -> Result<Option<St
     Ok(None)
 }
 
+pub async fn list_files(root: &str, rev: &str) -> Result<Vec<String>> {
+    Ok(vec![])
+}
+
 pub async fn list_branches(root: &str) -> Result<Vec<Branch>> {
     let branch = |name: &str, sha: &str, current: bool, subject: &str| Branch {
         name: name.into(),

@@ -15,7 +15,7 @@ thread_local! {
 
 fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
     s.actions.begin_frame();
-    let column = format!("{:?}", middle_column(KEY, Cap::Narrow));
+    let column = format!("{:?}", middle_column(Cap::Narrow));
     let mut p = SidebarProps::new(Layout::Unified, text(column).key("body"));
     p.size_key = KEY.into();
     p.toolbar = Some(text("bar").key("bar"));
@@ -77,16 +77,25 @@ fn rect(h: &Headless<AppState>, key: &str) -> Option<[f32; 4]> {
         .map(|e| e.target)
 }
 
+/// A part's element key: the frame's are the same in every view, the scrolling content is the view's.
+fn part(key: &str) -> String {
+    if key == "content" {
+        super::content_key(KEY)
+    } else {
+        format!("{}/{key}", super::ROOT)
+    }
+}
+
 fn width(h: &Headless<AppState>, key: &str) -> f32 {
-    rect(h, &format!("sidebar/{KEY}/{key}")).unwrap_or_else(|| panic!("no {key}"))[2]
+    rect(h, &part(key)).unwrap_or_else(|| panic!("no {key}"))[2]
 }
 
 fn has(h: &Headless<AppState>, key: &str) -> bool {
-    rect(h, &format!("sidebar/{KEY}/{key}")).is_some()
+    rect(h, &part(key)).is_some()
 }
 
 fn click(h: &mut Headless<AppState>, key: &str) {
-    h.click(&format!("sidebar/{KEY}/{key}"));
+    h.click(&part(key));
     settle(h);
 }
 
@@ -273,7 +282,7 @@ fn handles_resize_by_key_and_drag_and_persist() {
     assert_eq!(sb(&h).stored, Some(322.0));
     assert_eq!(stored_size(KEY), Some(322.0));
     assert_eq!(width(&h, "column"), 322.0);
-    let middle = rect_now(&h, &format!("sidebar/{KEY}/middle"));
+    let middle = rect_now(&h, "sidebar/middle");
     assert_eq!(middle.0, middle.1, "dragging an edge does not trigger FLIP");
 }
 
@@ -287,7 +296,7 @@ fn rail_items_show_a_tip() {
     assert_eq!((tip.text.as_str(), tip.item.as_str()), ("src/a.rs", "rail-item"));
     assert!(tip.at > Instant::now(), "the first tip waits 400 ms");
     h.frame();
-    let shown = rect(&h, &format!("sidebar/{KEY}/tip")).expect("tip element");
+    let shown = rect(&h, "sidebar/tip").expect("tip element");
     assert_eq!(shown[0], EDGE + RAIL_CARD + 6.0);
     // Wheel input hides the pending tip and still reaches the scroll viewport.
     h.rt.wheel_xy(x, y, 0.0, -40.0);
@@ -336,7 +345,7 @@ fn typing_keys_and_click_away_do_not_leak() {
         h.key("escape");
         assert!(sb(&h).opened, "{key} owns typing keys");
     }
-    let (x, y) = h.rt.find(&format!("sidebar/{KEY}/away")).unwrap();
+    let (x, y) = h.rt.find("sidebar/away").unwrap();
     h.rt.pointer_down(x, y);
     h.frame();
     assert!(!sb(&h).opened, "click-away acts on down, before release");
@@ -376,7 +385,7 @@ fn closing_hands_focus_to_the_toggle_and_window_keys_reach_the_rail() {
     h.key("escape");
     settle(&mut h);
     assert!(!sb(&h).opened);
-    assert!(focused(&h, &format!("sidebar/{KEY}/toggle")));
+    assert!(focused(&h, "sidebar/toggle"));
 }
 
 #[test]
@@ -388,16 +397,16 @@ fn keyboard_and_reduced_motion_snap_the_rail() {
     let aside =
         h.rt.elements()
             .into_iter()
-            .find(|e| e.key.as_deref() == Some("sidebar/test-sidebar/aside"))
+            .find(|e| e.key.as_deref() == Some("sidebar/aside"))
             .unwrap();
     assert_eq!(aside.rect, aside.target, "keyboard opens without travel");
     h.rt.set_system_reduced_motion(true);
     click(&mut h, "toggle");
-    h.click(&format!("sidebar/{KEY}/toggle"));
+    h.click("sidebar/toggle");
     let aside =
         h.rt.elements()
             .into_iter()
-            .find(|e| e.key.as_deref() == Some("sidebar/test-sidebar/aside"))
+            .find(|e| e.key.as_deref() == Some("sidebar/aside"))
             .unwrap();
     assert_eq!(aside.rect, aside.target, "Reduce Motion suppresses travel");
 }
@@ -414,7 +423,7 @@ fn panel_presence_flip_never_animates_column_width() {
         let middle =
             h.rt.elements()
                 .into_iter()
-                .find(|e| e.key.as_deref() == Some("sidebar/test-sidebar/middle"))
+                .find(|e| e.key.as_deref() == Some("sidebar/middle"))
                 .unwrap();
         assert_eq!(middle.rect[2], middle.target[2], "width lands immediately");
         if reduced {
@@ -443,7 +452,7 @@ fn no_aside_leaves_an_empty_column_and_keeps_the_panel() {
 /// from what's beside them; the rail toggle is as far from the rail's top as from its sides.
 #[test]
 fn the_cards_keep_the_edge_and_the_gap() {
-    let at = |h: &Headless<AppState>, k: &str| rect(h, &format!("sidebar/{KEY}/{k}")).unwrap();
+    let at = |h: &Headless<AppState>, k: &str| rect(h, &part(k)).unwrap();
     {
         let (_g, h) = start(2400.0, true);
         let (aside, middle, panel) = (at(&h, "aside"), at(&h, "middle"), at(&h, "panel"));

@@ -231,7 +231,7 @@ pub(super) fn body_el(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, body: Bo
             };
             // the guide's SidebarLayout holds the toolbar in its middle column, as the files layout's does: sized
             // for the whole window, its right cluster ran past the edge by the rail's width
-            let column = middle_column(crate::ui::guide::view::SIZE_KEY, column_cap(layout, s.page.width, true));
+            let column = middle_column(column_cap(layout, s.page.width, true));
             let toolbar = view_toolbar(s, cx, d, column, window_w);
             let props = GuideViewProps {
                 guide,
@@ -271,14 +271,17 @@ pub(super) fn close_panel() -> Action {
 
 /// D1-R93 row 12 (§7.5): SidebarLayout around the files view or the PR overview.
 pub(super) fn files_layout(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, window_w: f32) -> El {
-    let overview = d.view == View::Overview && d.pr.is_some();
+    let rev = d.range.map_or("", |r| r.to.as_str());
+    let browsed = super::super::browse::shown(s, &d.data.repo, rev);
+    let overview = d.view == View::Overview && d.pr.is_some() && browsed.is_none();
     let size_key = if overview { PR_SIDEBAR_KEY } else { SIDEBAR_KEY };
-    let layout = if overview {
+    // a file whole has one side
+    let layout = if overview || browsed.is_some() {
         Layout::Unified
     } else {
         d.shown_layout(window_w)
     };
-    let column = middle_column(size_key, column_cap(layout, s.page.width, true));
+    let column = middle_column(column_cap(layout, s.page.width, true));
     let toolbar = view_toolbar(s, cx, d, column, window_w);
     let children = match d.pr {
         Some(pr) if overview => {
@@ -290,6 +293,27 @@ pub(super) fn files_layout(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, win
             // the padding on a column inside: a scroll viewport's own bottom padding isn't in what it scrolls
             viewport("page-overview").child(col().w_full().gap(16.0).pt(8.0).px(space::EDGE).pb(96.0).child(inner))
         }
+        _ if browsed.is_some() => {
+            let b = browsed.unwrap();
+            let note = b.note.map(|n| text(n).font(ty::ROW).color(t().muted));
+            files_host::view(
+                s,
+                cx,
+                FilesProps {
+                    files: b.files,
+                    files_version: b.files_version,
+                    layout,
+                    column: middle_column(column_cap(layout, s.page.width, false)),
+                    commit: None,
+                    no_changes: note,
+                    // ponytail: no questions or review threads on a file outside the diff, they're keyed to its hunks
+                    asking: false,
+                    review: None,
+                    repo: d.data.repo.clone(),
+                    rev: None,
+                },
+            )
+        }
         _ => files_host::view(
             s,
             cx,
@@ -297,7 +321,7 @@ pub(super) fn files_layout(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, win
                 files: d.diff.files.clone(),
                 files_version: d.diff.files_version,
                 layout,
-                column: middle_column(size_key, column_cap(layout, s.page.width, false)),
+                column: middle_column(column_cap(layout, s.page.width, false)),
                 commit: d.commit.cloned(),
                 no_changes: Some(no_changes(d)),
                 asking: d.asking,
@@ -341,6 +365,7 @@ pub(super) fn files_layout(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, win
 /// A jump to a file from the sidebar or the rail: it is what's being read now, and an open rail closes
 /// (D1-R115). FileList's `on_pick` has no Tx, so the scroll runs on the next commit (R136).
 pub(super) fn jump_to_file(s: &mut AppState, id: &str) {
+    s.page.browse.close();
     files_host::jump_later(s, id);
     close_sidebar(s, SIDEBAR_KEY);
 }
@@ -348,7 +373,7 @@ pub(super) fn jump_to_file(s: &mut AppState, id: &str) {
 pub(super) fn file_sidebar(s: &AppState, d: &Derived) -> El {
     let mut aside = col().w_full().h_full().min_h(0.0);
     if let Some(side) = d.sidebar() {
-        let column = rune::memo::layout_size(&format!("sidebar/{SIDEBAR_KEY}/column")).map_or(0.0, |r| r[1]);
+        let column = rune::memo::layout_size("sidebar/column").map_or(0.0, |r| r[1]);
         let panel = col().key("page-commits").w_full();
         let panel = match s.page.commits_height {
             Some(h) if column > 0.0 => panel.h(h.min(column - 96.0)),

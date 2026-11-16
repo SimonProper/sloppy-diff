@@ -1,8 +1,10 @@
 //! owner: D8-WP10 — 80 §7.2: SessionView
-//! Element keys sit under the prefix `agents/<id>` (docked: `chat-dock/agents/<id>`, 02 §4.4): the view itself,
-//! `{p}/transcript`, `{p}/steps/<first step>`, `{p}/turn/<item>`, `{p}/approval/<id>/{allow,always,deny}`,
-//! `{p}/stop/<task>`, `{p}/busy/{fork,force,cancel}`, `{p}/queued`, `{p}/review`, `{p}/feed/…` (the marker whose
-//! layout runs the old `$effect`s), and the Composer's `{p}/composer…`.
+//! Element keys. What's a session's own sits under the prefix `agents/<id>` (docked: `chat-dock/agents/<id>`,
+//! 02 §4.4): what scrolls (the prefix itself), `{p}/transcript`, `{p}/steps/<first step>`, `{p}/turn/<item>`,
+//! `{p}/approval/<id>/{allow,always,deny}`, `{p}/stop/<task>`, `{p}/busy/{fork,force,cancel}`, `{p}/queued`,
+//! `{p}/review`, `{p}/feed/…` (the marker whose layout runs the old `$effect`s) and the field's text. The frame
+//! around it is keyed without the id (`agents/frame`, `agents/foot`, the Composer's `agents/composer…`), so
+//! another session keeps it: the card and its pickers don't come in again, only what they show changes.
 //!
 //! Wiring for the mounters (gaps/D8-WP10.md): `poll` belongs in `router::poll` (the 1 s clock and the 10 s
 //! outgoing timeout). ⌘. is the `session.stop` action on the agents page, and `session_key` while focus is
@@ -103,6 +105,9 @@ pub struct SessionViewState {
     pub field: EditorState,
     /// the scroller's height, so the column fills it (the old `min-h: 100dvh - 92px`)
     pub viewport: f32,
+    /// what the pickers last showed (mode, model, effort), kept from one session to the next: they stay up
+    /// while the next one is read
+    pub pickers: Option<(Mode, Option<String>, Option<Effort>)>,
     /// one StreamText state per text item index. A RefCell so the view can add the missing ones before it
     /// lends them out: StreamText keys its frames by the state's address.
     texts: RefCell<HashMap<usize, StreamTextState>>,
@@ -301,11 +306,11 @@ fn label(v: &View, sv: &SessionViewState) -> String {
 /// R96–R102. The draft is `s.agents.drafts[id]`.
 pub fn session_view(s: &AppState, cx: &mut Cx<AppState>, mut props: SessionViewProps) -> El {
     let t = t();
-    let prefix = if props.docked {
-        format!("chat-dock/agents/{}", props.id)
-    } else {
-        format!("agents/{}", props.id)
-    };
+    // what's the session's own (its transcript, what scrolls, its field's text) is keyed by its id and starts
+    // over with another session; the frame around it (the composer's card, its pickers, the foot) is keyed
+    // alike for every session, so Rune keeps it from one to the next and only what it shows changes
+    let chrome = if props.docked { "chat-dock/agents" } else { "agents" };
+    let prefix = format!("{chrome}/{}", props.id);
     BUILDING.set((prefix.clone(), props.repo.clone(), props.id.clone()));
     let sv = &s.agents.session_view;
     let v = derive(sv, &props.repo, &props.id);
@@ -320,7 +325,7 @@ pub fn session_view(s: &AppState, cx: &mut Cx<AppState>, mut props: SessionViewP
         .gap(8.0)
         .children(transcript(s, cx, &props, &prefix, &v));
     let column = row().w_full().justify_center().child(column);
-    let field = field(s, cx, &mut props, &prefix, &v);
+    let field = field(s, cx, &mut props, chrome, &prefix, &v);
 
     // the marker re-keys on what its `sync` reads, and every second while working
     let mut h = DefaultHasher::new();
@@ -345,13 +350,14 @@ pub fn session_view(s: &AppState, cx: &mut Cx<AppState>, mut props: SessionViewP
     if props.docked {
         // as tall as the panel, scrolling by itself; ⌘. only from in here
         return col()
-            .key(prefix.clone())
+            .key(format!("{chrome}/frame"))
             .w_full()
             .grow(1.0)
             .min_h(0.0)
             .on_key(session_key)
             .child(
                 col()
+                    .key(prefix.clone())
                     .w_full()
                     .grow(1.0)
                     .min_h(0.0)
@@ -408,10 +414,14 @@ pub fn session_view(s: &AppState, cx: &mut Cx<AppState>, mut props: SessionViewP
                 }),
         );
     }
-    // the field floats at the foot, what scrolls under it fading out above it
+    // the field floats at the foot, what scrolls under it fading out above it. Pinned to the view's foot, not
+    // stuck inside what scrolls: a sticky footer is placed from the height it will have, so while lines added
+    // above the field ease in its foot left the view's and came back down. Pinned, it grows upwards.
+    let foot_key = format!("{chrome}/foot");
+    let foot_h = cx.layout_size(&foot_key).map_or(0.0, |r| r[1]);
     let footer = col()
-        .w_full()
-        .sticky_bottom(0.0)
+        .key(foot_key)
+        .pin(Some(0.0), None, Some(0.0), Some(0.0))
         .pt(24.0)
         .linear_gradient(0.0, [(0.0, t.canvas), (0.7, t.canvas), (1.0, alpha(t.canvas, 0.0))])
         .child(
@@ -425,8 +435,8 @@ pub fn session_view(s: &AppState, cx: &mut Cx<AppState>, mut props: SessionViewP
         .attach([crate::actions::Action::new("session.stop", "Stop", |s, _| stop(s))
             .keys(&["super+period"])
             .when(is_running)]);
-    // as tall as the page under its header: the field at its foot when there's little above it
-    col()
+    // as tall as the page under its header; what scrolls ends above the field, by the field's height
+    let scroller = col()
         .key(prefix.clone())
         .w_full()
         .h_full()
@@ -445,9 +455,16 @@ pub fn session_view(s: &AppState, cx: &mut Cx<AppState>, mut props: SessionViewP
                 .min_h(sv.viewport)
                 .child(band(bar))
                 .child(column.grow(1.0).items_start())
-                .child(footer),
+                .child(el().key(format!("{prefix}/foot-room")).h(foot_h)),
         )
-        .child(feed)
+        .child(feed);
+    col()
+        .key(format!("{chrome}/frame"))
+        .w_full()
+        .h_full()
+        .min_h(0.0)
+        .child(scroller)
+        .child(footer)
 }
 
 #[cfg(test)]

@@ -338,7 +338,7 @@ pub fn guide_view(s: &AppState, cx: &mut Cx<AppState>, p: GuideViewProps) -> El 
     let st = &s.guide.view;
     let fresh = st.key == m.key;
     let chars = columns_of(&p.files) as u32;
-    let main_width = rune::memo::layout_size(&format!("sidebar/{SIZE_KEY}/middle")).map_or(0.0, |r| r[0]);
+    let main_width = rune::memo::layout_size("sidebar/middle").map_or(0.0, |r| r[0]);
     let c = Ctx {
         m: &m,
         layout: p.layout,

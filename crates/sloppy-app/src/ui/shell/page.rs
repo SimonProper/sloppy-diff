@@ -158,6 +158,8 @@ pub struct PageState {
     pub(crate) jump: Option<String>,
     /// ChangesToolbar's popover (its `open` lens)
     pub(crate) toolbar_open: bool,
+    /// a file of the repo open in the diff's place, and its finder (⌘P)
+    pub(crate) browse: super::browse::Browse,
 }
 
 impl Default for PageState {
@@ -199,6 +201,7 @@ impl Default for PageState {
             prefetched: (None, None),
             jump: None,
             toolbar_open: false,
+            browse: Default::default(),
         }
     }
 }
@@ -694,6 +697,10 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     let Some(d) = derive(s) else { return page };
     let width = cx.layout_size("page").map_or(1440.0, |r| r[0]);
     let b = s.shell.bridge();
+    // a file open off the finder takes the files layout, whatever the page showed
+    let rev = d.range.map_or("", |r| r.to.as_str());
+    let browsing = s.page.ready && super::browse::shown(s, &d.data.repo, rev).is_some();
+    let body = if browsing { Body::Layout } else { d.body() };
     let header = col()
         .key("page-header")
         .w_full()
@@ -704,7 +711,7 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .grow(1.0)
         .min_h(0.0)
         .w_full()
-        .child(body_el(s, cx, &d, d.body(), width));
+        .child(body_el(s, cx, &d, body, width));
     page = page.child(header).child(main);
     if d.asking {
         page = page.child(chats_layer(s, b, cx));
@@ -724,6 +731,13 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     // D1-R90's page keys, past what its parts attached: find, then an open offer's, before ChatsLayer's
     s.actions.attach(find_actions());
     s.actions.attach(offer_actions());
+    let (find, close) = super::browse::actions(&d.data.repo, rev, d.diff.files.clone());
+    s.actions.attach_global([find]);
+    s.actions.attach([close]);
+    if s.page.browse.finding() {
+        let _layer = s.actions.push_layer();
+        page = page.children(super::browse::finder(s));
+    }
     page.child(marker)
 }
 

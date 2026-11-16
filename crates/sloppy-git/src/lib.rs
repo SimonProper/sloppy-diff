@@ -31,6 +31,7 @@ sloppy_core::io_fns! { reads, fake;
     pub async fn former_tips(root: &str, name: &str) -> Result<Vec<String>>;
     pub fn is_default_branch(name: &str, default_base: Option<&str>) -> bool;
     pub async fn list_branches(root: &str) -> Result<Vec<Branch>>;
+    pub async fn list_files(root: &str, rev: &str) -> Result<Vec<String>>;
     pub async fn list_commits(root: &str, rev: &str, limit: usize) -> Result<Vec<Commit>>;
     pub async fn merge_base(root: &str, a: &str, b: &str) -> Result<Option<String>>;
     pub async fn read_diff(root: &str, from: &str, to: &str) -> Result<String>;

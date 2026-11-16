@@ -206,6 +206,7 @@ pub(super) fn follow(s: &mut AppState, repo: &str, id: &str) -> bool {
         following: Some(want),
         field: EditorState::new(&draft(s, id)),
         now: now_ms(),
+        pickers: s.agents.session_view.pickers.take(),
         ..SessionViewState::default()
     };
     let (repo, id) = (repo.to_string(), id.to_string());
@@ -228,6 +229,10 @@ pub(super) fn sync(s: &mut AppState, tx: &mut Tx, repo: &str, id: &str) {
     {
         sv.opened = Some(x.items.len());
         changed = true;
+    }
+    let pickers = session.map(|x| (x.mode, x.model.clone(), x.effort));
+    if pickers.is_some() && pickers != sv.pickers {
+        sv.pickers = pickers;
     }
     // a turn that ended while it's on screen was seen
     if let Some(x) = session.filter(|_| shown) {

@@ -175,10 +175,7 @@ fn a_squeezed_sidebar_lays_its_content_out_at_its_width() {
             .unwrap_or_else(|| panic!("{k}"))
             .rect
     };
-    let (aside, content) = (
-        rect("sidebar/sidebar-width/aside"),
-        rect("sidebar/sidebar-width/content"),
-    );
+    let (aside, content) = (rect("sidebar/aside"), rect("sidebar/sidebar-width/content"));
     assert!(aside[2] < 300.0, "squeezed: {aside:?}");
     assert_eq!(content[2], aside[2], "the content is the panel's width");
     let right = aside[0] + aside[2];

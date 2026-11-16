@@ -72,7 +72,7 @@ pub fn found(trees: &[&WorktreeStatus], query: &str) -> Vec<Found> {
 }
 
 /// `text` with the chars at `positions` semibold in `fg` (upstream: `mark` in `text-fg`).
-fn marked(s: &str, positions: &[usize], font: TextStyle) -> El {
+pub(crate) fn marked(s: &str, positions: &[usize], font: TextStyle) -> El {
     let t = t();
     let spans = s
         .char_indices()
@@ -135,7 +135,8 @@ pub fn command_palette(s: &AppState, _cx: &mut rune::Cx<AppState>, p: &Page) -> 
             if n > 0 {
                 let i = (s.agents.picked.min(n - 1) as i64 + step).rem_euclid(n as i64) as usize;
                 s.agents.picked = i;
-                tx.scroll_into_view_in(LIST, format!("{LIST}/{i}"));
+                // unscoped: the scope is matched against one path segment, and LIST has slashes; the row key is unique
+                tx.scroll_into_view(format!("{LIST}/{i}"));
             }
             true
         });

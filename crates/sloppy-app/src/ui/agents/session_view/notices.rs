@@ -112,7 +112,15 @@ pub(super) fn notices(s: &AppState, prefix: &str, v: &View, on_fork: &On<String>
 }
 
 /// R101: the field, its notices and the pickers.
-pub(super) fn field(s: &AppState, cx: &mut Cx<AppState>, p: &mut SessionViewProps, prefix: &str, v: &View) -> El {
+/// `chrome`: the key prefix of the composer, the same for every session; `prefix`: this session's.
+pub(super) fn field(
+    s: &AppState,
+    cx: &mut Cx<AppState>,
+    p: &mut SessionViewProps,
+    chrome: &str,
+    prefix: &str,
+    v: &View,
+) -> El {
     let sv = &s.agents.session_view;
     let id = p.id.clone();
     let blank = draft(s, &id).trim().is_empty();
@@ -172,15 +180,16 @@ pub(super) fn field(s: &AppState, cx: &mut Cx<AppState>, p: &mut SessionViewProp
         },
     );
     // how the agent works, under the field it is told what to do in
-    let below = v.session.map(|x| {
+    let shown = (v.session.map(|x| (x.mode, x.model.clone(), x.effort))).or_else(|| sv.pickers.clone());
+    let below = shown.map(|(mode, model, effort)| {
         agent_pickers(
             s,
             cx,
             PickersProps {
                 repo: p.repo.clone(),
-                mode: Some(x.mode),
-                model: x.model.clone().unwrap_or_else(|| "default".into()),
-                effort: x.effort.unwrap_or(Effort::Default),
+                mode: Some(mode),
+                model: model.unwrap_or_else(|| "default".into()),
+                effort: effort.unwrap_or(Effort::Default),
                 on_mode: Some(Rc::new(|s: &mut AppState, _: &mut Tx, mode: Mode| change_mode(s, mode))),
                 on_model: Rc::new(|s: &mut AppState, _: &mut Tx, model: String| {
                     let Some((repo, id)) = following(s) else { return };
@@ -202,7 +211,7 @@ pub(super) fn field(s: &AppState, cx: &mut Cx<AppState>, p: &mut SessionViewProp
         Some(sv.failure.clone())
     };
     composer(Composer {
-        key: prefix.to_string(),
+        key: chrome.to_string(),
         children: vec![input],
         above: p.attached.take(),
         below,

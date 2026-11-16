@@ -376,6 +376,12 @@ async fn reads_on_the_fixture() {
         Some("here\n")
     );
     assert_eq!(read_file_at(root, "", "gone.txt").await.unwrap(), None);
+    // every file at a rev, and in the working tree with the new one
+    let at_main = list_files(root, "main").await.unwrap();
+    assert!(at_main.contains(&before.0.to_string()), "{at_main:?}");
+    assert!(!at_main.contains(&"w.txt".to_string()));
+    assert!(list_files(root, "").await.unwrap().contains(&"w.txt".to_string()));
+    assert!(list_files(root, "--output=x").await.is_err());
     // untracked files with a space and a binary
     f.write("new file.txt", "hello\n");
     std::fs::write(format!("{root}/b.bin"), [0u8, 1, 2]).unwrap();

@@ -1,6 +1,7 @@
 //! owner: P0 (frozen wiring; INT after W1) — 10 §2, §3.2: app shell, router, page orchestrator, pickers
 //! Re-exports the 10 §3.2 surface so callers write `ui::shell::<name>`.
 
+pub mod browse;
 pub mod files_host;
 pub mod list_nav;
 pub mod menu;

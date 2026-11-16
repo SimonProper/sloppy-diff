@@ -85,7 +85,8 @@ pub fn composer(p: Composer) -> El {
         Depth::Float,
     );
     if let Some(above) = p.above {
-        card = card.child(col().key(k("/above")).px(4.0).pt(2.0).child(above));
+        // clipped: lines added show as their room opens, not whole over the field while it does
+        card = card.child(col().key(k("/above")).px(4.0).pt(2.0).clip_rounded(0.0).child(above));
     }
     card = card
         .children(

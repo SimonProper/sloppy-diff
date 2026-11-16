@@ -45,7 +45,7 @@ fn pill_x(h: &Headless<AppState>) -> Option<f32> {
 /// The left rail's frame: SidebarLayout's root, its aside and the resize divider.
 fn rail(h: &Headless<AppState>) -> Vec<(String, [f32; 4])> {
     live(h, |k, _| {
-        (k.starts_with("sidebar/") && (k.ends_with("-width") || k.ends_with("/aside"))) || k.starts_with("resize/")
+        k == "sidebar" || k == "sidebar/aside" || k.starts_with("resize/")
     })
     .into_iter()
     .map(|e| {

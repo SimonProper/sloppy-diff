@@ -99,6 +99,17 @@ pub async fn read_file_at(root: &str, rev: &str, path: &str) -> Result<Option<St
     Ok(git(root, &["cat-file", "blob", &format!("{rev}:{path}")]).await.ok())
 }
 
+/// Every file at `rev`; for the working tree (""), the tracked ones and the new ones git doesn't ignore.
+pub async fn list_files(root: &str, rev: &str) -> Result<Vec<String>> {
+    let out = if rev.is_empty() {
+        git(root, &["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).await?
+    } else {
+        check_rev(rev)?;
+        git(root, &["ls-tree", "-r", "-z", "--name-only", rev]).await?
+    };
+    Ok(out.split('\0').filter(|p| !p.is_empty()).map(str::to_string).collect())
+}
+
 /// Local branches, remote branches and tags, most recently touched first (D3a-R15).
 pub async fn list_branches(root: &str) -> Result<Vec<Branch>> {
     let format = [

@@ -144,11 +144,19 @@ pub fn column_cap(layout: Layout, width: Width, toolbar: bool) -> Cap {
     }
 }
 
-/// D1-R118: `(margin_left, width)` of D3b's page column in the middle column of the SidebarLayout keyed
-/// `size_key`, for what its children build (FileDiff rows, the CommitCard, the overlay header, the toolbar).
+/// The SidebarLayout's root key, and the prefix of its parts' (`sidebar/aside`, `sidebar/middle`, ...).
+pub const ROOT: &str = "sidebar";
+
+/// The aside's scrolling content, keyed by the view: another view's list starts at its own top.
+pub fn content_key(size_key: &str) -> String {
+    format!("{ROOT}/{size_key}/content")
+}
+
+/// D1-R118: `(margin_left, width)` of D3b's page column in the SidebarLayout's middle column, for what its
+/// children build (FileDiff rows, the CommitCard, the overlay header, the toolbar).
 /// Reads the columns' laid-out widths, so call it while the view builds.
-pub fn middle_column(size_key: &str, cap: Cap) -> (f32, f32) {
-    let w = |part: &str| rune::memo::layout_size(&format!("sidebar/{size_key}/{part}")).map_or(0.0, |r| r[0]);
+pub fn middle_column(cap: Cap) -> (f32, f32) {
+    let w = |part: &str| rune::memo::layout_size(&format!("{ROOT}/{part}")).map_or(0.0, |r| r[0]);
     // avail: the middle column less its EDGE side padding
     page_column(w("middle") - 2.0 * EDGE, w("column"), w("right"), cap)
 }
@@ -383,7 +391,9 @@ fn card(e: El) -> El {
 /// Three columns: aside | main | panel (D1-R111..R118).
 pub fn sidebar_layout(s: &AppState, p: SidebarProps) -> El {
     let key = p.size_key.clone();
-    let root = format!("sidebar/{key}");
+    // the frame's elements are keyed alike whichever view mounts it, so Rune keeps them from one view to the
+    // next (the rail isn't put up again); `size_key` names the state and the stored width, not the elements
+    let root = ROOT.to_string();
     let loaded;
     let st = match s.shell.sidebars.get(&key) {
         Some(st) => st,
@@ -526,12 +536,7 @@ pub fn sidebar_layout(s: &AppState, p: SidebarProps) -> El {
                     .on_press_tx(move |s: &mut AppState, tx: &mut Tx| dock(s, tx, &k, next, g, has_panel, &close)),
             );
         }
-        let mut content = col()
-            .key(format!("{root}/content"))
-            .grow(1.0)
-            .min_h(0.0)
-            .w_full()
-            .child(aside);
+        let mut content = col().key(content_key(&key)).grow(1.0).min_h(0.0).w_full().child(aside);
         if p.aside_scrolls {
             content = content.scroll(rune::ScrollSpec { stick_bottom: false });
         }

@@ -183,11 +183,11 @@ struct Built {
 /// the diffs' track capped (unified 960, split 1920) and the step column taking the rest, at least 448.
 fn geometry(s: &AppState, layout: Layout, wide: bool) -> ((f32, f32), f32) {
     if !wide {
-        let (m, w) = middle_column(SIZE_KEY, column_cap(layout, s.page.width, false));
+        let (m, w) = middle_column(column_cap(layout, s.page.width, false));
         return ((m, w.max(0.0)), 0.0);
     }
     let full = s.page.width == Width::Full;
-    let (_, avail) = middle_column(SIZE_KEY, Cap::Full);
+    let (_, avail) = middle_column(Cap::Full);
     let (cap, track) = match layout {
         Layout::Unified => (1664.0, 960.0),
         Layout::Split => (2624.0, 1920.0),
@@ -750,7 +750,7 @@ pub(crate) fn main(s: &AppState, cx: &mut Cx<AppState>, c: &Ctx, p: &GuideViewPr
                 .absolute(0.0, 0.0)
                 .on_layout_tx(move |s: &mut AppState, _, tx: &mut Tx| {
                     s.guide.rows.reveal = None;
-                    let list = format!("sidebar/{SIZE_KEY}/content");
+                    let list = crate::ui::shell::sidebar::content_key(SIZE_KEY);
                     reveal_in_list(&list, &format!("guide/step/{id}"), 0.0, tx);
                 }),
         );

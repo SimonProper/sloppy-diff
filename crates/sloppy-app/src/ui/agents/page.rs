@@ -23,7 +23,7 @@ use crate::bridge::{Bridge, LiveQuery, Query};
 use crate::nav::{Location, Route};
 use crate::ui::chat::editor::field::EditorState;
 use crate::ui::shell::places::{in_tab_order, linked_pr};
-use crate::ui::shell::{Nav, SidebarProps, sidebar_layout};
+use crate::ui::shell::{Nav, SidebarProps, browse, sidebar_layout};
 use crate::ui::visual::primitives::{depth, modal_layer};
 use crate::ui::visual::space;
 use crate::ui::visual::{Depth, Look, Opt, Radius, Segmented, Size, alpha, button, segmented, t, ty};
@@ -346,9 +346,14 @@ pub fn agents_page(s: &AppState, cx: &mut Cx<AppState>) -> El {
         let repo = p.repo.clone();
         let cwd = p.cwd.clone();
         col()
-            .key(format!("agents-page/session/{id}"))
+            // the same element for every session (SessionView keys what's a session's own by its id)
+            .key("agents-page/session")
             .w_full()
             .h_full()
+            // the middle column lands its changes at once (`Spring::NONE`, inherited); the session springs again,
+            // whole, as it does docked in the diff's panel: lines added above the field ease in, and the
+            // transcript gives way on the same spring as the composer grows
+            .motion(rune_motion::motion::DEFAULT)
             .child(session_view(
                 s,
                 cx,
@@ -361,8 +366,9 @@ pub fn agents_page(s: &AppState, cx: &mut Cx<AppState>) -> El {
                         open(s, tx, &repo, &[("cwd", &cwd), ("session", &id)])
                     }),
                     docked: false,
-                    attached: None,
-                    attach: None,
+                    // lines picked in a file found with ⌘P
+                    attached: Some(browse::picks(s)),
+                    attach: Some(Rc::new(browse::with_picks)),
                     on_jump: Rc::new(|_: &mut AppState, _: &mut Tx, _| {}),
                 },
             ))
@@ -370,14 +376,26 @@ pub fn agents_page(s: &AppState, cx: &mut Cx<AppState>) -> El {
         scrolling(composer::new_session(s, cx, &p))
     };
 
+    // a file found with ⌘P, from this worktree as it is now: beside the session, or in its place
+    let mut file = browse::panel(s, cx, &p.cwd, "");
+    let main = match file.take_if(|_| s.page.browse.wide) {
+        Some(file) => file,
+        None => main,
+    };
     let mut props = SidebarProps::new(Layout::Unified, main);
-    props.chars = 70;
+    // beside a file the session keeps less: the panel may take what's past 40 columns of it
+    props.chars = if file.is_some() { 40 } else { 70 };
     props.aside = Some(sidebar::sidebar(s, cx, &p));
     props.rail = Some(sidebar::rail(s, cx, &p));
     props.size_key = keys::AGENTS_SIDEBAR_WIDTH.into();
     props.default_width = 300.0;
     // GAP(D8-WP9-terminal): `panel = terminal ? TerminalPanel : none`, panelKey "agents-terminal-width" (R84, §7.6)
     props.panel_key = keys::AGENTS_TERMINAL_WIDTH.into();
+    props.panel = file;
+    // half the window until it's dragged
+    props.panel_width = s.page.browse.panel_width.or(Some(width * 0.5));
+    props.bind_panel_width = Some(|s| &mut s.page.browse.panel_width);
+    props.on_panel_close = Some(Rc::new(|s: &mut AppState, _: &mut Tx| s.page.browse.close()));
     let body = col()
         .key("agents-page/main")
         .grow(1.0)
@@ -402,9 +420,14 @@ pub fn agents_page(s: &AppState, cx: &mut Cx<AppState>) -> El {
         let _layer = s.actions.push_layer();
         root = root.children(palette::command_palette(s, cx, &p));
     }
+    if s.page.browse.finding() {
+        let _layer = s.actions.push_layer();
+        root = root.children(browse::finder(s));
+    }
     let [find, new] = page_actions();
-    s.actions.attach_global([find]);
-    s.actions.attach([new]);
+    let (find_file, close_file) = browse::actions(&p.cwd, "", Default::default());
+    s.actions.attach_global([find, find_file]);
+    s.actions.attach([new, close_file]);
     root
 }
 
