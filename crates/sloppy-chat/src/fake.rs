@@ -16,11 +16,17 @@ const AT: &str = "2026-01-01T00:00:00.000Z";
 const WORDS: [&str; 5] = ["The", "change", "renames", "the", "helper."];
 /// The saved thread's answer: refs into the fixture diff (`sloppy-diff`'s `files.json`), one outside it, and a
 /// drawing stepping through them.
-const ANSWER: &str = r##"The change guards `clamp` against values that aren't finite.
+const ANSWER: &str = r##"The change guards `clamp` against values that aren't finite. It checks the value before clamping it:
 
-- src/util.ts:2-3 checks the value before clamping it
-- src/util.ts:5 falls back to `min` for `NaN`
-- src/label.ts:1 bumps `count` on the same line
+src/util.ts:2-3
+
+and falls back to `min` for `NaN`:
+
+src/util.ts:5
+
+`count` is bumped on the same line:
+
+src/label.ts:1
 
 ```svg
 <svg viewBox="0 0 640 152">

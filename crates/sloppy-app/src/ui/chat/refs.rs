@@ -1,9 +1,9 @@
 //! owner: refs-svg — upstream 29b2e3d `Refs.svelte` / `RefCard.svelte`
 //! An answer's `path:line` refs as chips that open into the lines they point at: from the diff, else the
 //! file read whole, found again by what they read once the code has moved, kept as they were once gone.
-//! A ref opens under the block (paragraph, list item) it's written in, its chip lit.
-// GAP(refs-svg-1): the chip is an inline pill, not a full-width row the card replaces in place (Rune's
-// Markdown has no inline elements of an app's own); the card opens right after the chip's block.
+//! A ref on a line of its own is the header of its lines, which open under it in place. One written in a
+//! sentence is a chip (Rune's Markdown has no inline elements of an app's own), its lines opening under the
+//! block (paragraph, list item) it's in, the chip lit.
 
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
@@ -23,7 +23,7 @@ use crate::AppState;
 use crate::ui::agents::page::dialog;
 use crate::ui::chat::diagram::render_diagram;
 use crate::ui::chat::diagram_view::{DiagramProps, Shown, diagram_frame, drawn, placeholder, put_dialog};
-use crate::ui::chat::markdown::{ref_links, ref_names, ref_spans};
+use crate::ui::chat::markdown::{ref_lines, ref_links, ref_names, ref_spans};
 use crate::ui::chat::{MarkdownOpts, markdown, model_markdown};
 use crate::ui::chats::hunk_excerpt::hr;
 use crate::ui::diff::diff_rows;
@@ -190,30 +190,61 @@ fn blocks(src: &str) -> Vec<Range<usize>> {
     out
 }
 
-/// An answer's text with its refs as chips, each open one's lines after the block it's in.
+/// The refs a block is nothing but (bare, in code spans, a bullet's): the ones drawn as headers in its place.
+fn alone(md: &str, block: &Range<usize>, spans: &[(Range<usize>, String)]) -> Vec<String> {
+    let mut rest = md[block.clone()].to_string();
+    let mut keys = Vec::new();
+    for (at, key) in spans.iter().rev().filter(|(at, _)| block.contains(&at.start)) {
+        rest.replace_range(at.start - block.start..at.end.min(block.end) - block.start, "");
+        if !keys.contains(key) {
+            keys.insert(0, key.clone());
+        }
+    }
+    if rest.chars().all(|c| c.is_whitespace() || "`-*+".contains(c)) {
+        keys
+    } else {
+        Vec::new()
+    }
+}
+
+/// An answer's text with its refs: one on a line of its own the header of its lines, open or not, in the
+/// line's place; one in a sentence a chip, its lines after the block it's in once open.
 pub fn answer_with_refs(md: &str, r: &AnswerRefs, opts: MarkdownOpts) -> El {
     let spans = ref_spans(md);
     let names = ref_names(&spans);
     let blocks = blocks(md);
-    // each open ref once, where it's first written: (where its block ends, the ref)
-    let mut cuts: Vec<(usize, String)> = Vec::new();
+    // each ref's lines once: (the text up to here, on from here, the ref, a header in its block's place)
+    let mut cuts: Vec<(usize, usize, String, bool)> = Vec::new();
+    for b in &blocks {
+        let keys = alone(md, b, &spans);
+        // written alone a second time: left a chip, a key is one element
+        if keys.iter().any(|k| cuts.iter().any(|c| &c.2 == k)) {
+            continue;
+        }
+        for (i, key) in keys.into_iter().enumerate() {
+            cuts.push((if i == 0 { b.start } else { b.end }, b.end, key, true));
+        }
+    }
     let block_end = |at: usize| blocks.iter().find(|b| b.contains(&at)).map_or(md.len(), |b| b.end);
     for (at, key) in &spans {
-        if r.open.contains(key) && !cuts.iter().any(|(_, k)| k == key) {
-            cuts.push((block_end(at.start), key.clone()));
+        if r.open.contains(key) && !cuts.iter().any(|c| &c.2 == key) {
+            let end = block_end(at.start);
+            cuts.push((end, end, key.clone(), false));
         }
     }
     // a part of a drawing opened: under the drawing
     for key in &r.open {
         let part = [format!("data-ref=\"{key}\""), format!("data-ref='{key}'")];
         if let Some(at) = part.iter().filter_map(|p| md.find(p.as_str())).min()
-            && !cuts.iter().any(|(_, k)| k == key)
+            && !cuts.iter().any(|c| &c.2 == key)
         {
-            cuts.push((block_end(at), key.clone()));
+            let end = block_end(at);
+            cuts.push((end, end, key.clone(), false));
         }
     }
     cuts.sort_by_key(|c| c.0);
-    let shared = Rc::new(r.clone());
+    let me = Rc::new(r.clone());
+    let shared = me.clone();
     let on_ref: Rc<dyn Fn(&mut AppState, &str, &mut Tx)> = Rc::new(move |s, key, tx| press(s, tx, &shared, key));
     let shared = Rc::new(r.clone());
     let opts = MarkdownOpts {
@@ -241,12 +272,14 @@ pub fn answer_with_refs(md: &str, r: &AnswerRefs, opts: MarkdownOpts) -> El {
                 .child(markdown(&model_markdown(&ref_links(seg, &names, &open)), opts.clone())),
         )
     };
-    for (end, key) in &cuts {
-        out = part(out, *end, &mut from).child(card(
-            r,
+    for (to, resume, key, bar) in &cuts {
+        out = part(out, *to, &mut from).child(card(
+            &me,
             key,
             names.get(&parse_ref(key).map(|p| p.path).unwrap_or_default()),
+            *bar,
         ));
+        from = from.max(*resume);
     }
     part(out, md.len(), &mut from)
 }
@@ -313,10 +346,12 @@ const GHOST: Look = Look {
     pressed: false,
 };
 
-/// One open ref: its header, the chip turned down, then its lines.
-fn card(r: &AnswerRefs, key: &str, name: Option<&String>) -> El {
+/// One ref's lines: their header, then them once it's open. A `bar` is written on a line of its own, there
+/// in its place open or not; the other is under its chip's block while it's open.
+fn card(r: &Rc<AnswerRefs>, key: &str, name: Option<&String>, bar: bool) -> El {
     let th = t();
     let Some(rf) = parse_ref(key) else { return el() };
+    let open = !bar || r.open.contains(key);
     let saved = r.saved_of(key);
     let in_diff = find_ref(&r.files, &rf, saved).filter(|f| f.span.is_some() || f.changed.is_some());
     let path = r.path(key);
@@ -331,7 +366,7 @@ fn card(r: &AnswerRefs, key: &str, name: Option<&String>) -> El {
     };
     let found = in_diff.or_else(|| find_ref(&as_diff, &rf, saved));
     let label = match &found {
-        None => format!("line {}", rf.start),
+        None => ref_lines(&rf),
         Some(f) if f.span.is_some() => f.anchor.label.clone(),
         Some(_) => "changed since".into(),
     };
@@ -344,10 +379,10 @@ fn card(r: &AnswerRefs, key: &str, name: Option<&String>) -> El {
     let mono = ty::UI.mono();
     let mut header = row().h(30.0).pr(4.0).gap(8.0).items_center().child(
         row()
-            .key(format!("{id}/close"))
+            .key(format!("{id}/head"))
             .role("button")
             .focusable(true)
-            .help(format!("{}, click to close", rf.path))
+            .help(format!("{}, click to {}", rf.path, if open { "close" } else { "open" }))
             .h_full()
             .grow(1.0)
             .min_w(0.0)
@@ -356,7 +391,7 @@ fn card(r: &AnswerRefs, key: &str, name: Option<&String>) -> El {
             .gap(6.0)
             .items_center()
             .hover_group()
-            .child(text("▾").font(mono).color(th.faint))
+            .child(text(if open { "▾" } else { "▸" }).font(mono).color(th.faint))
             .child(
                 text(name.cloned().unwrap_or(rf.path.clone()))
                     .font(mono)
@@ -365,8 +400,9 @@ fn card(r: &AnswerRefs, key: &str, name: Option<&String>) -> El {
                     .truncate_head(),
             )
             .child(text(format!("· {label}")).font(mono).color(th.faint))
-            .on_press(move |s: &mut AppState| {
-                s.threads.refs.open.remove(&id);
+            .on_press_tx({
+                let (r, key) = (r.clone(), key.to_string());
+                move |s: &mut AppState, tx: &mut Tx| press(s, tx, &r, &key)
             }),
     );
     if let (Some(go), Some(anchor)) = (r.on_jump.clone(), jump) {
@@ -379,6 +415,7 @@ fn card(r: &AnswerRefs, key: &str, name: Option<&String>) -> El {
     }
     let note = |s: String, c| text(s).font(ty::UI).color(c).wrap().px(12.0).py(8.0);
     let body = match (&found, &whole) {
+        _ if !open => None,
         (None, Some(Err(_))) => Some(note(
             format!("Couldn't read {}", path.map(|p| p.2).unwrap_or_default()),
             th.faint,
@@ -402,7 +439,7 @@ fn card(r: &AnswerRefs, key: &str, name: Option<&String>) -> El {
     };
     let mut card = col()
         .key(format!("{}#{key}/card", r.owner))
-        .my(8.0)
+        .my(if bar { 4.0 } else { 8.0 })
         .w_full()
         .radius(8.0)
         .border(1.0, th.line)

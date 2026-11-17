@@ -250,6 +250,15 @@ pub fn ref_names(spans: &[(Range<usize>, String)]) -> HashMap<String, String> {
     sloppy_chat::short_names(&paths.iter().map(String::as_str).collect::<Vec<_>>())
 }
 
+/// The lines a ref is written to: `line 6`, `lines 2–4`.
+pub fn ref_lines(r: &sloppy_chat::Ref) -> String {
+    if r.start == r.end {
+        format!("line {}", r.start)
+    } else {
+        format!("lines {}–{}", r.start, r.end)
+    }
+}
+
 /// 29b2e3d: each ref in `src` as a `ref:` link whose text is its chip, `▸ name · line 6`, the name as short
 /// as `names` has it; `open` turns its chevron down. Before `model_markdown`, whose linkify would take
 /// `foo.md` for a domain.
@@ -260,11 +269,7 @@ pub fn ref_links(src: &str, names: &HashMap<String, String>, open: &dyn Fn(&str)
             continue;
         };
         let name = names.get(&r.path).cloned().unwrap_or_else(|| r.path.clone());
-        let lines = if r.start == r.end {
-            format!("line {}", r.start)
-        } else {
-            format!("lines {}–{}", r.start, r.end)
-        };
+        let lines = ref_lines(&r);
         let chevron = if open(&key) { '▾' } else { '▸' };
         let text = escape(&format!("{chevron} {name} · {lines}"));
         out.replace_range(at, &format!("[{text}](<{REF_SCHEME}{key}>)"));

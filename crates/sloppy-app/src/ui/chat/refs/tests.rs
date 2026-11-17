@@ -105,7 +105,7 @@ fn an_open_ref_shows_its_lines_under_its_paragraph_and_folds_back() {
     assert!(h.find_text("code 2").is_none());
     let y = |t: &str| h.find_text(t).unwrap()["rect"][1].as_f64().unwrap();
     assert!(y("See") < y("code 6") && y("code 6") < y("Then more."));
-    h.click("t/1#src/a.ts:6/close");
+    h.click("t/1#src/a.ts:6/head");
     h.settle();
     assert!(h.state().threads.refs.open.is_empty());
 }
@@ -123,4 +123,40 @@ fn a_ref_opens_after_its_paragraph_or_its_list_item() {
     assert_eq!(of("b.ts"), "- first b.ts:2");
     assert_eq!(of("second"), "- second");
     assert_eq!(of("last"), "last");
+}
+
+fn bar_view(s: &AppState, _: &mut Cx<AppState>) -> El {
+    let r = AnswerRefs::new(s, "t/3".into(), None, files());
+    // long enough to wrap: the header keeps its place and its height around it
+    let long = "The value is checked before it is clamped, which is the whole of the change here. ".repeat(4);
+    let md = format!("{long}\n\n`src/a.ts:6`\n\n- src/a.ts:2-3\n\nThen more.");
+    col().w_full().child(answer_with_refs(&md, &r, MarkdownOpts::default()))
+}
+
+#[test]
+fn a_ref_on_a_line_of_its_own_is_the_header_of_its_lines_and_opens_in_place() {
+    let mut h = Headless::new(AppState::default(), bar_view, (600.0, 900.0));
+    h.settle();
+    let rect = |h: &Headless<AppState>, k: &str| {
+        let e = h.find_key(k).unwrap_or_else(|| panic!("no {k}"));
+        [0, 1, 2, 3].map(|i| e["rect"][i].as_f64().unwrap() as f32)
+    };
+    let y = |h: &Headless<AppState>, t: &str| h.find_text(t).unwrap()["rect"][1].as_f64().unwrap() as f32;
+    // a header as wide as the answer for each, the bullet's too, no chip nor bullet left of them
+    let (a, b) = (rect(&h, "t/3#src/a.ts:6/card"), rect(&h, "t/3#src/a.ts:2-3/card"));
+    assert_eq!((a[2], a[3], b[2], b[3]), (600.0, 30.0, 600.0, 30.0));
+    assert!(y(&h, "The value") < a[1] && a[1] < b[1] && b[1] < y(&h, "Then more."));
+    assert!(h.find_text("▸ a.ts").is_none() && h.find_text("code 6").is_none());
+    h.click("t/3#src/a.ts:6/head");
+    // the card eases open
+    (0..40).for_each(|_| h.frame());
+    // open where it was, its lines under its header and the rest moved down
+    let open = rect(&h, "t/3#src/a.ts:6/card");
+    assert_eq!((open[0], open[1], open[2]), (a[0], a[1], a[2]));
+    assert!(open[3] > 100.0 && y(&h, "code 6") > open[1] && y(&h, "code 6") < open[1] + open[3]);
+    assert!(rect(&h, "t/3#src/a.ts:2-3/card")[1] >= open[1] + open[3]);
+    h.click("t/3#src/a.ts:6/head");
+    (0..40).for_each(|_| h.frame());
+    assert!(h.state().threads.refs.open.is_empty() && h.find_text("code 6").is_none());
+    assert_eq!(rect(&h, "t/3#src/a.ts:6/card"), a);
 }
