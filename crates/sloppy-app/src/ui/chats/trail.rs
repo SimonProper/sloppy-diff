@@ -22,6 +22,8 @@ pub struct Trail<'a> {
     pub thinking_ms: Option<f64>,
     pub thinking_tokens: u64,
     pub prefer_open: bool,
+    /// an answer is being written in this conversation (`Steps::live`)
+    pub live: bool,
 }
 
 thread_local! {
@@ -73,8 +75,9 @@ pub fn trail(p: Trail) -> Option<El> {
     }
     let th = t();
     let last = p.steps.len().saturating_sub(1);
-    let plain = |kind, text: &String, latest| {
+    let plain = |key: String, kind, text: &String, latest| {
         step(StepProps {
+            key,
             kind,
             text: text.clone(),
             latest,
@@ -114,6 +117,8 @@ pub fn trail(p: Trail) -> Option<El> {
                             .py(6.0)
                             .child(text(found.clone()).font(ty::META.lh(11.0 * 1.5)).color(th.fg).wrap());
                         step(StepProps {
+                            live: p.live,
+                            key: key.clone(),
                             kind: StepKind::Tool,
                             text: what.clone(),
                             detail: Some(pre),
@@ -128,9 +133,10 @@ pub fn trail(p: Trail) -> Option<El> {
                             ..Default::default()
                         })
                     }
-                    Step::Thinking { text } => plain(StepKind::Thinking, text, latest),
-                    Step::Text { text } => plain(StepKind::Text, text, latest),
-                    Step::Tool { text, .. } => plain(StepKind::Tool, text, latest),
+                    Step::Thinking { text } => plain(String::new(), StepKind::Thinking, text, latest),
+                    Step::Text { text } => plain(String::new(), StepKind::Text, text, latest),
+                    // keyed as it is with what it found: the same line when it finishes
+                    Step::Tool { text, .. } => plain(format!("{}/{i}", p.key), StepKind::Tool, text, latest),
                 }
             })
             .collect()
@@ -140,6 +146,7 @@ pub fn trail(p: Trail) -> Option<El> {
         summary: summary(p.steps, p.thinking_ms, p.thinking_tokens),
         working: p.working,
         prefer_open: p.prefer_open,
+        live: p.live,
         children,
     }))
 }

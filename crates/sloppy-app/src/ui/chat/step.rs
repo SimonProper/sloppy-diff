@@ -1,5 +1,4 @@
 //! owner: D5-WP6 — 50 §7.10: Step
-//! The live thought is keyed `step/thinking-live`.
 
 use std::f32::consts::FRAC_PI_2;
 use std::rc::Rc;
@@ -23,6 +22,11 @@ pub enum StepKind {
 /// Named `StepProps`, not `Step`: callers also hold `sloppy_core::types::Step`.
 #[derive(Default)]
 pub struct StepProps {
+    /// of a tool step, unique where it scrolls: pressed, its line is held in place as its detail opens
+    pub key: String,
+    /// the transcript it's in is being written. Pressed then, it isn't held in place: the transcript keeps
+    /// following its end, where what's written comes in. Otherwise its line stays under the pointer
+    pub live: bool,
     pub kind: StepKind,
     pub text: String,
     pub latest: bool,
@@ -45,15 +49,20 @@ fn glyph(s: &str) -> El {
         .child(text(s).font(TOOL).color(t().faint))
 }
 
-/// The spinner, the failed dot, or the step's icon.
+/// The spinner, the failed dot, or the step's icon, each in the same 12-wide cell: the text beside it stays put
+/// when one takes another's place.
 fn mark(p: &StepProps) -> El {
     if p.latest {
-        spinner(Spinner::InkFast, 10.0)
+        row().w(12.0).justify_center().child(spinner(Spinner::InkFast, 10.0))
     } else if p.failed {
         row()
             .w(12.0)
             .justify_center()
             .child(el().size(6.0, 6.0).radius(3.0).fill(t().del))
+    } else if p.detail.is_some() {
+        glyph("▸")
+            .rotate(if p.open { FRAC_PI_2 } else { 0.0 })
+            .rotate_motion(TW)
     } else if p.text.starts_with("Reading") {
         glyph("◧")
     } else if p.text.starts_with("Searching") || p.text.starts_with("Looking") {
@@ -66,44 +75,49 @@ fn mark(p: &StepProps) -> El {
 pub fn step(mut p: StepProps) -> El {
     let t = t();
     match p.kind {
-        // the thought being written: its last seven lines, the older ones fading out on top
-        StepKind::Thinking if p.latest => col()
-            .key("step/thinking-live")
-            .max_h(THINKING.line_height * 7.0)
-            .justify_end()
-            .clip_fade_linear(0.0, 2.5 * 12.0, 0.0, 0.0)
-            .child(text(p.text).font(THINKING).color(t.muted).wrap()),
-        StepKind::Thinking => text(p.text).font(THINKING).color(t.muted).wrap(),
-        StepKind::Text => text(p.text).font(ty::ROW).color(t.muted).wrap(),
-        StepKind::Tool => {
-            let line = |lead: El| {
-                row()
-                    .gap(7.0)
-                    .items_center()
-                    .min_w(0.0)
-                    .child(lead)
-                    .child(tool_text_in(&p.text, TOOL, Some(t.muted)))
-            };
-            let Some(detail) = p.detail.take() else {
-                return line(mark(&p));
-            };
-            let lead = if p.latest || p.failed {
-                mark(&p)
+        // the thought being written: its last seven lines, the older ones fading out on top. Written, it's the
+        // same elements without the clip, so it isn't taken out and put back when the next step starts
+        StepKind::Thinking => {
+            let out = col().child(text(p.text).font(THINKING).color(t.muted).wrap());
+            if p.latest {
+                out.max_h(THINKING.line_height * 7.0)
+                    .justify_end()
+                    .clip_fade_linear(0.0, 2.5 * 12.0, 0.0, 0.0)
             } else {
-                glyph("▸")
-                    .rotate(if p.open { FRAC_PI_2 } else { 0.0 })
-                    .rotate_motion(TW)
-            };
-            let summary = line(lead).role("button").focusable(true).expanded(p.open).hover_group();
-            let summary = match p.on_toggle {
-                Some(on) => summary.on_press_tx(move |s: &mut AppState, tx: &mut Tx| on(s, tx)),
-                None => summary,
-            };
-            let mut out = col().child(summary);
-            if p.open {
-                out = out.child(col().mt(4.0).ml(20.0).gap(6.0).child(detail));
+                out
             }
-            out
+        }
+        StepKind::Text => text(p.text).font(ty::ROW).color(t.muted).wrap(),
+        // one tree whether it's running or done, with a detail to open or none: a step that finishes keeps its
+        // line, where another shape would take it out and put it back (a fade out and in)
+        StepKind::Tool => {
+            let mut summary = row()
+                .gap(7.0)
+                .items_center()
+                .min_w(0.0)
+                .child(mark(&p))
+                .child(tool_text_in(&p.text, TOOL, Some(t.muted)));
+            // keyed with a detail or none: a key that came with the detail would take the line out and put it back
+            if !p.key.is_empty() {
+                summary = summary.key(p.key.clone());
+            }
+            let detail = p.detail.take();
+            if detail.is_some() {
+                summary = summary.role("button").focusable(true).expanded(p.open).hover_group();
+                if let Some(on) = p.on_toggle {
+                    let (key, live) = (p.key, p.live);
+                    summary = summary.on_press_tx(move |s: &mut AppState, tx: &mut Tx| {
+                        if !key.is_empty() && !live {
+                            tx.keep_on_screen(key.clone());
+                        }
+                        on(s, tx)
+                    });
+                }
+            }
+            let detail = detail
+                .filter(|_| p.open)
+                .map(|d| col().pt(4.0).ml(20.0).gap(6.0).child(d));
+            col().child(summary).child(super::steps::unfold(detail))
         }
     }
 }

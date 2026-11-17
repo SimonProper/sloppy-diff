@@ -15,7 +15,10 @@ pub struct Working {
 
 pub fn working(p: Working) -> El {
     let t = t();
+    // keyed: it's the last of its turn, and what comes in before it (a run of steps, the answer's text) would
+    // otherwise take its place in the turn and it would be taken out and put back, its orb starting over
     let out = row()
+        .key("working")
         .mt(2.0)
         .h(24.0)
         .gap(8.0)

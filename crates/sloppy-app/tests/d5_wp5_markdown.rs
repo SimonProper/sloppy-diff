@@ -351,3 +351,39 @@ fn reduced_motion_shows_at_once_and_settles_without_the_fade() {
     }
     assert!(state().settled(&p));
 }
+
+/// The answer as it's written and the answer all in are the same elements: nothing leaves and nothing comes in
+/// when it settles, so nothing fades out and in (a flicker, at the 240 ms the swap takes).
+#[test]
+fn settling_swaps_nothing_out() {
+    use sloppy_app::ui::chat::refs::AnswerRefs;
+    let text = "See `src/a.ts:6` here.\n\n```ts\nconst a = 1;\n```\n\nThen a second paragraph of it. ";
+    let refs = AnswerRefs::new(&AppState::default(), "t/1".into(), None, Default::default());
+    let mut p = StreamText {
+        text: text.into(),
+        streaming: true,
+        refs: Some(refs),
+        ..Default::default()
+    };
+    let mut h = mount(p.clone(), false);
+    for _ in 0..240 {
+        h.frame();
+    }
+    assert_eq!(state().shown(), text.len());
+    p.streaming = false;
+    props_now(&mut h, p.clone());
+    let mut settled_at = None;
+    for n in 0..60 {
+        h.frame();
+        settled_at = settled_at.or(state().settled(&p).then_some(n));
+        for e in h.rt.elements() {
+            // the 0×0 kicker that restarts the frames comes and goes, and paints nothing
+            if e.key.as_deref().is_some_and(|k| k.contains("stream-kick-")) {
+                continue;
+            }
+            assert!(!e.exiting, "frame {n}: {} is leaving", e.path);
+            assert!(e.opacity > 0.99, "frame {n}: {} is at {}", e.path, e.opacity);
+        }
+    }
+    assert!(settled_at.is_some(), "it settled");
+}

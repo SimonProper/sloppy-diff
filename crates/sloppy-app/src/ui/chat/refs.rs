@@ -251,6 +251,14 @@ pub fn answer_with_refs(md: &str, r: &AnswerRefs, opts: MarkdownOpts) -> El {
     part(out, md.len(), &mut from)
 }
 
+/// The answer still being written, in the elements `answer_with_refs` puts it in once it's all in (its first
+/// stretch of markdown): the same ones then, so nothing leaves and comes back, which would fade out and in.
+pub fn answer_unsettled(r: &AnswerRefs, md: El) -> El {
+    col()
+        .w_full()
+        .child(col().key(format!("{}/md1", r.owner)).w_full().child(md))
+}
+
 /// 35eaee8: an answer's drawing in its frame, and in its dialog while it's enlarged.
 fn drawing(r: &Rc<AnswerRefs>, src: &str) -> Option<El> {
     let d = render_diagram(src)?;

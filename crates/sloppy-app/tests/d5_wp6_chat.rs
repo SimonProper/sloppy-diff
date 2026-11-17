@@ -369,6 +369,7 @@ fn steps_view(key: &'static str, working: bool, prefer_open: bool) -> El {
         summary: "Thought for 6s · read 3 files".into(),
         working,
         prefer_open,
+        live: false,
         children: vec![text(format!("{key} step"))],
     })
 }
@@ -494,7 +495,10 @@ fn step_thinking_and_text() {
     assert!(has_text(&h, "Considering the change"));
     assert!(has_text(&h, "Let me look"));
     // the live thought shows only its last 7 lines (12 px × 1.55)
-    let live = info(&h, "step/thinking-live");
+    let all = h.rt.elements();
+    let written = all.iter().find(|e| e.text.as_deref() == Some(long.as_str())).unwrap();
+    let clip = written.path.rsplit_once('/').unwrap().0;
+    let live = all.iter().find(|e| e.path == clip).unwrap();
     assert!((live.rect[3] - 12.0 * 1.55 * 7.0).abs() < 0.5, "{:?}", live.rect);
     let t = elements(&h).into_iter().find(|e| e["text"] == long.as_str()).unwrap();
     let tr = rect(&t);
@@ -732,4 +736,96 @@ fn user_message_with_a_list_is_as_wide_as_it_reads() {
         "its right edge is at {}",
         bubble[0] + bubble[2]
     );
+}
+
+/// A step finishing (its spinner gone, its output there to open) is the same line: its text isn't taken out and
+/// put back, which fades out and in, and it stays where it was.
+#[test]
+fn step_finishing_keeps_its_line() {
+    let done = Rc::new(Cell::new(false));
+    let d = done.clone();
+    let mut h = mount(move || {
+        step(StepProps {
+            text: "Bash cargo test -p sloppy-app".into(),
+            latest: !d.get(),
+            detail: d.get().then(col),
+            ..Default::default()
+        })
+    });
+    let line = |h: &Headless<AppState>| {
+        h.rt.elements()
+            .into_iter()
+            .find(|e| !e.exiting && e.text.as_deref() == Some("Bash cargo test -p sloppy-app"))
+            .expect("the step's text")
+    };
+    for _ in 0..4 {
+        h.frame();
+    }
+    let before = line(&h).rect;
+    done.set(true);
+    rerun(&mut h);
+    for n in 0..30 {
+        let e = line(&h);
+        assert!(e.opacity > 0.99, "frame {n}: the text is at {}", e.opacity);
+        assert_eq!(e.rect, before, "frame {n}");
+        let leaving: Vec<_> =
+            h.rt.elements()
+                .into_iter()
+                .filter(|e| e.exiting && e.text.is_some())
+                .collect();
+        assert!(leaving.is_empty(), "frame {n}: {:?} is leaving", leaving[0].text);
+        h.frame();
+    }
+}
+
+/// The steps open and close as an accordion: what's under them moves with the lower edge of what opens, which
+/// is where it will be from the first frame, and is still drawn while it closes.
+#[test]
+fn steps_open_as_an_accordion() {
+    let mut h = mount(|| {
+        col()
+            .child(steps(Steps {
+                key: "xp".into(),
+                summary: "ran 3 commands".into(),
+                children: (0..3)
+                    .map(|i| {
+                        step(StepProps {
+                            text: format!("Bash step {i}"),
+                            ..Default::default()
+                        })
+                    })
+                    .collect(),
+                ..Default::default()
+            }))
+            .child(text("BELOW"))
+    });
+    for _ in 0..4 {
+        h.frame();
+    }
+    let below = |h: &Headless<AppState>| rect(&h.find_text("BELOW").unwrap())[1];
+    let first = |h: &Headless<AppState>| {
+        h.rt.elements()
+            .into_iter()
+            .find(|e| e.text.as_deref() == Some("Bash step 0"))
+    };
+    let closed = below(&h);
+    h.click("xp");
+    h.frame();
+    let (y0, early) = (first(&h).unwrap().rect[1], below(&h));
+    for _ in 0..60 {
+        h.frame();
+    }
+    let open = below(&h);
+    assert_eq!(first(&h).unwrap().rect[1], y0, "the steps don't move as they open");
+    assert!(closed < early && early < open, "{closed} < {early} < {open}");
+    h.click("xp");
+    h.frame();
+    let leaving = first(&h).expect("still drawn as it closes");
+    assert!(leaving.exiting && leaving.rect[1] == y0, "{:?}", leaving.rect);
+    assert!(below(&h) < open && below(&h) > closed);
+    for _ in 0..60 {
+        h.frame();
+    }
+    assert!(first(&h).is_none());
+    assert_eq!(below(&h), closed);
 }

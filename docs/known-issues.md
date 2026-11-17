@@ -30,6 +30,11 @@ every upstream commit. Feature specs live in `specs/`.
   by pointer only.
 - Markdown list items and quotes grow from no width, so in a box as wide as its content they wrap a word a line; a
   user message with one fills its 85% instead of fitting its text (`ui/chat/user_message.rs`).
+- A `stick_bottom` viewport follows its end as drawn, read from the last of what scrolls. The transcript ends on
+  a spacer for that (`ui/chat/transcript.rs`): springing while the transcript is written, so the foot stays still
+  and what's above eases up as something opens (landing at once, the view went to its new end in one frame);
+  landing at once when idle, where a disclosure pressed holds its line with `tx.keep_on_screen`
+  (`ui/chat/steps.rs`, `step.rs`) and a spacer still on its way made the view jump by what closed and slide back.
 
 ## Code quality
 - `dead_code` / `unused_variables` lints are still "allow"; turning them on surfaces unused fixture parameters

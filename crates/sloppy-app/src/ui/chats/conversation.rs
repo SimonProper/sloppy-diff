@@ -335,6 +335,7 @@ pub fn conversation(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, p
                 thinking_ms: m.thinking_ms,
                 thinking_tokens: m.thinking_tokens.unwrap_or(0),
                 prefer_open: threads.trail_open,
+                live: live.is_some(),
             }));
             if let Some(error) = &m.error {
                 // a stopped or failed turn's line, a session's too
@@ -427,6 +428,7 @@ pub fn conversation(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, p
     let body = transcript(Transcript {
         key: k("body"),
         turns: shown,
+        live: live.is_some(),
         ..Default::default()
     });
 

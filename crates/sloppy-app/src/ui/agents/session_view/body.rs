@@ -43,6 +43,12 @@ pub(super) fn pre(src: &str, max_h: f32, color: Color) -> El {
         .child(text(src).font(MONO_11).color(color).wrap_anywhere().selectable(true))
 }
 
+/// The session being built is running: its transcript is being written.
+fn running(s: &AppState) -> bool {
+    let (_, repo, id) = BUILDING.with_borrow(Clone::clone);
+    derive(&s.agents.session_view, &repo, &id).running
+}
+
 /// One tool step (R99), with its detail when opened.
 pub(super) fn tool(s: &AppState, cx: &mut Cx<AppState>, item: &Item) -> El {
     let Item::Tool {
@@ -100,6 +106,8 @@ pub(super) fn tool(s: &AppState, cx: &mut Cx<AppState>, item: &Item) -> El {
     });
     let tool_id = id.clone();
     step(StepProps {
+        live: running(s),
+        key: format!("{}/step/{id}", BUILDING.with_borrow(|b| b.0.clone())),
         kind: StepKind::Tool,
         text: step_text(name, title, id, tasks),
         latest: !done,
@@ -112,21 +120,9 @@ pub(super) fn tool(s: &AppState, cx: &mut Cx<AppState>, item: &Item) -> El {
     })
 }
 
-/// R99 Steps: a run of tool calls and thinking as one line, open for each step. Also the renderer a
-/// Subagent gets, so its own agents open the same way.
+/// The renderer a Subagent gets for its steps, so its own agents open the same way. The open/folded choice is
+/// kept per key: the run's first tool, else its first thought (a subagent's steps are read whole, not streamed).
 pub(super) fn render_steps(s: &AppState, cx: &mut Cx<AppState>, list: &[Step]) -> El {
-    let (prefix, repo, id) = BUILDING.with_borrow(Clone::clone);
-    let v = derive(&s.agents.session_view, &repo, &id);
-    let failed = list
-        .iter()
-        .filter(|x| matches!(x, Item::Tool { failed: Some(true), .. }))
-        .count();
-    let mut summary = summarize(list);
-    if failed > 0 {
-        summary.push_str(&format!(" · {failed} failed"));
-    }
-    let is_last = |x: &Item| v.last == Some(x);
-    // the open/folded choice is kept per key: the run's first tool, else its first thought
     let first = list
         .iter()
         .find_map(|x| match x {
@@ -138,23 +134,42 @@ pub(super) fn render_steps(s: &AppState, cx: &mut Cx<AppState>, list: &[Step]) -
             list.first().map(|x| format!("{x:?}")).hash(&mut h);
             format!("{:x}", h.finish())
         });
+    steps_run(s, cx, list, &first, false)
+}
+
+/// R99 Steps: a run of tool calls and thinking as one line, open for each step. `name` is its place in the
+/// transcript, the same from its first step to its last: a key from what's in it would change as it's written
+/// (a thought's text, then the first tool's id), and the run would be taken out and put back each time.
+/// `working`: it's what the agent is on, so it's open, and a thought at its end is being written.
+pub(super) fn steps_run(s: &AppState, cx: &mut Cx<AppState>, list: &[Step], name: &str, working: bool) -> El {
+    let prefix = BUILDING.with_borrow(|b| b.0.clone());
+    let failed = list
+        .iter()
+        .filter(|x| matches!(x, Item::Tool { failed: Some(true), .. }))
+        .count();
+    let mut summary = summarize(list);
+    if failed > 0 {
+        summary.push_str(&format!(" · {failed} failed"));
+    }
     let children = list
         .iter()
-        .map(|x| match x {
+        .enumerate()
+        .map(|(i, x)| match x {
             Item::Thinking { text } => step(StepProps {
                 kind: StepKind::Thinking,
                 text: text.clone(),
-                latest: v.running && is_last(x),
+                latest: working && i + 1 == list.len(),
                 ..StepProps::default()
             }),
             _ => tool(s, cx, x),
         })
         .collect();
     steps(Steps {
-        key: format!("{prefix}/steps/{first}"),
+        key: format!("{prefix}/steps/{name}"),
         summary,
-        working: v.running && list.iter().any(is_last),
+        working,
         prefer_open: prefs().get_or(keys::CHAT_TRAIL, false),
+        live: running(s),
         children,
     })
 }
@@ -383,10 +398,19 @@ pub(super) fn turns_shown(
             })
             .collect::<Vec<_>>()
             .join("\n\n");
-        for shown in fold_steps(&raw) {
+        let folded = fold_steps(&raw);
+        // what shows nothing yet doesn't end a run: a text that's still blank
+        let blank = |x: &Shown| matches!(x, Shown::Item(Item::Text { text, .. }) if text.trim().is_empty());
+        let mut runs = 0;
+        for (k, shown) in folded.iter().enumerate() {
             let item = match shown {
                 Shown::Steps(list) => {
-                    out.push(render_steps(s, cx, &list));
+                    // the agent's on it until something shows after it. Not "its last step is the session's last
+                    // item": an empty thought between two tools is the last item and in no run, and the run
+                    // folded and opened again around each one
+                    let on_it = v.running && n + 1 == turns.len() && folded[k + 1..].iter().all(blank);
+                    out.push(steps_run(s, cx, list, &format!("{n}.{runs}"), on_it));
+                    runs += 1;
                     continue;
                 }
                 Shown::Item(item) => item,
@@ -419,7 +443,7 @@ pub(super) fn turns_shown(
                         },
                     )));
                 }
-                Item::Approval { .. } => out.push(approval(prefix, &item, v.open)),
+                Item::Approval { .. } => out.push(approval(prefix, item, v.open)),
                 Item::Turn {
                     duration_ms,
                     cost,

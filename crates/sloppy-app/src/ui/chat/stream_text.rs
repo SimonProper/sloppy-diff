@@ -164,7 +164,7 @@ pub fn stream_text(
             None => markdown(&model_markdown(md), opts),
         }
     } else {
-        markdown(
+        let md = markdown(
             &model_markdown(&r.source[..r.shown]),
             MarkdownOpts {
                 streaming: p.streaming,
@@ -176,7 +176,11 @@ pub fn stream_text(
                 }),
                 ..Default::default()
             },
-        )
+        );
+        match &p.refs {
+            Some(r) => super::refs::answer_unsettled(r, md),
+            None => md,
+        }
     };
     let mut out = col().w_full().child(md);
     if st.needs_frames(&p) {

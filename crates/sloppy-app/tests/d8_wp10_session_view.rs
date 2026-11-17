@@ -369,7 +369,7 @@ fn subagent_expanded_and_collapsed() {
     let mut h = mount(seeded(session(SessionStatus::Idle, vec![user("go"), agent])), false);
     assert!(has(&h, "1 agent"));
     assert!(!has(&h, "Agent Audit"), "a finished run starts folded");
-    h.click(&format!("{P}/steps/t9"));
+    h.click(&format!("{P}/steps/0.0"));
     frames(&mut h);
     click_text(&mut h, "Agent Audit");
     assert!(h.state().agents.session_view.open_steps.contains("t9"));
@@ -659,4 +659,241 @@ fn a_message_sent_comes_in_at_the_foot() {
         );
         assert!(turn[3] < 200.0, "docked {docked}: the turn is {} tall", turn[3]);
     }
+}
+
+/// A turn as it streams, step by step: (what happened, the session then).
+fn story() -> Vec<(&'static str, Session)> {
+    let think = |t: &str| Item::Thinking { text: t.into() };
+    let say = |t: &str| Item::Text {
+        text: t.into(),
+        refs: None,
+    };
+    let done = |id: &str, name: &str, title: &str, out: &str| {
+        let mut t = tool(id, name, title, true);
+        if let Item::Tool { output, .. } = &mut t {
+            *output = Some(out.into());
+        }
+        t
+    };
+    let run = |items: Vec<Item>| session(SessionStatus::Running, items);
+    let u = || user("go");
+    let (t1, t1d) = (
+        || tool("t1", "Read", "src/a.ts", false),
+        || done("t1", "Read", "src/a.ts", "const a = 1;"),
+    );
+    let (t2, t2d) = (
+        || tool("t2", "Bash", "cargo test", false),
+        || done("t2", "Bash", "cargo test", "ok"),
+    );
+    let (t3, t3d) = (
+        || tool("t3", "Bash", "cargo clippy", false),
+        || done("t3", "Bash", "cargo clippy", "ok"),
+    );
+    let th = "Let me look at the cart first, then the totals.";
+    let part = "The cart adds the clip twice. ";
+    let whole = "The cart adds the clip twice. It should add it once, in `src/a.ts`. ";
+    vec![
+        ("sent", run(vec![u()])),
+        ("a thought starts", run(vec![u(), think("")])),
+        ("the thought is written", run(vec![u(), think("Let me look")])),
+        ("the thought is whole", run(vec![u(), think(th)])),
+        ("a tool starts", run(vec![u(), think(th), t1()])),
+        ("the tool is done", run(vec![u(), think(th), t1d()])),
+        ("an empty thought", run(vec![u(), think(th), t1d(), think("")])),
+        (
+            "a second tool starts",
+            run(vec![u(), think(th), t1d(), think(""), t2()]),
+        ),
+        (
+            "the second tool is done",
+            run(vec![u(), think(th), t1d(), think(""), t2d()]),
+        ),
+        (
+            "a third starts",
+            run(vec![u(), think(th), t1d(), think(""), t2d(), t3()]),
+        ),
+        (
+            "the third is done",
+            run(vec![u(), think(th), t1d(), think(""), t2d(), t3d()]),
+        ),
+        (
+            "text starts",
+            run(vec![u(), think(th), t1d(), think(""), t2d(), t3d(), say("")]),
+        ),
+        (
+            "text is written",
+            run(vec![u(), think(th), t1d(), think(""), t2d(), t3d(), say(part)]),
+        ),
+        (
+            "text is whole",
+            run(vec![u(), think(th), t1d(), think(""), t2d(), t3d(), say(whole)]),
+        ),
+        (
+            "the turn ends",
+            session(
+                SessionStatus::Idle,
+                vec![
+                    u(),
+                    think(th),
+                    t1d(),
+                    think(""),
+                    t2d(),
+                    t3d(),
+                    say(whole),
+                    Item::Turn {
+                        duration_ms: Some(4000.0),
+                        cost: None,
+                        error: None,
+                    },
+                ],
+            ),
+        ),
+    ]
+}
+
+/// A turn as it streams settles in place: nothing that stays is taken out and put back (it would fade out and
+/// in) or dips, the run of steps stays open from its first step to its last, across the empty thoughts between
+/// its tools, and folds once, when the answer starts.
+#[test]
+fn a_streaming_turn_settles_in_place() {
+    let story = story();
+    let mut h = mount(seeded(story[0].1.clone()), false);
+    for _ in 0..30 {
+        h.frame();
+    }
+    for (what, x) in story.into_iter().skip(1) {
+        let before: Vec<String> = texts(&h);
+        Bridge::<AppState>::set(&mut h.state_mut().agents.session_view.live.q, x);
+        rerun(&mut h);
+        let mut left: Vec<String> = Vec::new();
+        for n in 0..40 {
+            let now = texts(&h);
+            for e in h.rt.elements() {
+                // the working row's activity flies out and in as it changes, in its own place
+                let Some(t) = e.text.filter(|t| !t.is_empty() && !t.starts_with('·')) else {
+                    continue;
+                };
+                if e.exiting {
+                    assert!(!now.contains(&t), "{what}, frame {n}: {t:?} was taken out and put back");
+                    if !left.contains(&t) {
+                        left.push(t);
+                    }
+                } else if before.contains(&t) {
+                    assert!(e.opacity > 0.99, "{what}, frame {n}: {t:?} is at {}", e.opacity);
+                }
+            }
+            h.frame();
+        }
+        let steps_left = left.iter().any(|t| t == "Bash cargo test");
+        match what {
+            "text is written" => assert!(steps_left, "the run folds as the answer starts: {left:?}"),
+            "the turn ends" => assert_eq!(left.len(), 1, "the working row gives way to the turn's line: {left:?}"),
+            _ => assert!(left.is_empty(), "{what}: {left:?} left"),
+        }
+    }
+}
+
+/// A run of steps pressed at the end of a transcript stays under the pointer as it opens and as it closes, docked
+/// and on the agents page: what scrolls follows its end, and without the hold the line pressed moved by what it
+/// opened (and, with room for the floating field under the transcript, jumped by what it closed and slid back).
+#[test]
+fn a_run_pressed_at_the_transcripts_end_stays_put() {
+    let long: String = (0..60).map(|i| format!("Paragraph {i} of the answer.\n\n")).collect();
+    let say = |text: &str| Item::Text {
+        text: text.into(),
+        refs: None,
+    };
+    let items = vec![
+        user("go"),
+        say(&long),
+        tool("t1", "Bash", "cargo test", true),
+        tool("t2", "Bash", "cargo clippy", true),
+        tool("t3", "Bash", "cargo fmt", true),
+        say("Done with it."),
+        Item::Turn {
+            duration_ms: Some(4000.0),
+            cost: None,
+            error: None,
+        },
+    ];
+    for docked in [true, false] {
+        let mut h = mount(seeded(session(SessionStatus::Idle, items.clone())), docked);
+        for _ in 0..60 {
+            h.frame();
+        }
+        let key = if docked {
+            format!("chat-dock/{P}/steps/0.0")
+        } else {
+            format!("{P}/steps/0.0")
+        };
+        let top = |h: &Headless<AppState>| {
+            let all = h.rt.elements();
+            let at = |e: &rune::ElementInfo| e.rect[1];
+            let toggle = all.iter().find(|e| e.key.as_deref() == Some(key.as_str())).map(at);
+            let under = all.iter().find(|e| e.text.as_deref() == Some("Done with it.")).map(at);
+            (toggle.expect("the run's line"), under.expect("the text under it"))
+        };
+        let (toggle, closed) = top(&h);
+        for (pressed, opens) in [("opened", true), ("closed", false)] {
+            let before = top(&h).1;
+            h.click(&key);
+            for n in 0..90 {
+                h.frame();
+                let (now, under) = top(&h);
+                assert_eq!(now, toggle, "docked {docked}, {pressed}, frame {n}");
+                // what's under it moves the one way, never past where it started or will end
+                let (lo, hi) = if opens { (before, f32::MAX) } else { (closed, before) };
+                assert!(
+                    under >= lo - 0.5 && under <= hi + 0.5,
+                    "docked {docked}, {pressed}, frame {n}: {under}"
+                );
+            }
+        }
+        assert!((top(&h).1 - closed).abs() < 0.5, "docked {docked}: closed again");
+    }
+}
+
+/// While the agent's working, a run pressed at the transcript's end isn't held: the transcript keeps following
+/// its end, where what's written comes in, and the run's line gives way instead.
+#[test]
+fn a_run_pressed_while_working_leaves_the_end_followed() {
+    let long: String = (0..60).map(|i| format!("Paragraph {i} of the answer.\n\n")).collect();
+    let items = vec![
+        user("go"),
+        Item::Text { text: long, refs: None },
+        tool("t1", "Bash", "cargo test", true),
+        tool("t2", "Bash", "cargo clippy", true),
+        Item::Text {
+            text: "Now the rest of it.".into(),
+            refs: None,
+        },
+    ];
+    let mut h = mount(seeded(session(SessionStatus::Running, items)), true);
+    for _ in 0..240 {
+        h.frame();
+    }
+    let key = format!("chat-dock/{P}/steps/0.0");
+    let top = |h: &Headless<AppState>, key: &str| {
+        let all = h.rt.elements();
+        all.iter()
+            .find(|e| e.key.as_deref() == Some(key) && !e.exiting)
+            .map(|e| e.rect[1])
+    };
+    let (run, end) = (top(&h, &key).unwrap(), top(&h, "working").unwrap());
+    h.click(&key);
+    for n in 0..90 {
+        h.frame();
+        assert_eq!(top(&h, "working"), Some(end), "frame {n}: the end stays where it is");
+        if n == 0 {
+            let at = top(&h, &key).unwrap();
+            assert!(
+                at < run && at > run - 20.0,
+                "the run's line eases up, it doesn't jump: {run} to {at}"
+            );
+        }
+    }
+    assert!(
+        top(&h, &key).unwrap() < run - 20.0,
+        "the run's line moved up by what it opened"
+    );
 }

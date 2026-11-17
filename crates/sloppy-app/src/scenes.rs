@@ -11,6 +11,7 @@ pub const SCENES: &[Scene] = &[
     ("ask-open", chat_open),
     ("pr", pr_open),
     ("agents-new", agents_new),
+    ("agents-session", agents_session),
     ("pr-diff", pr_diff),
 ];
 
@@ -30,6 +31,13 @@ fn pr_open(s: &mut AppState) {
 fn agents_new(s: &mut AppState) {
     s.shell.location.route = crate::nav::Route::Agents;
     start_at(s, "session", "");
+}
+
+/// The agents page on the fixture session (`sloppy-agents`' fake): its items arrive one at a time, then it's idle,
+/// so frames of its first second show a turn streaming and settling.
+fn agents_session(s: &mut AppState) {
+    s.shell.location.route = crate::nav::Route::Agents;
+    start_at(s, "session", sloppy_agents::fake::SESSION);
 }
 
 /// The fixture pull request's diff, with the review marks of its threads in the gutter.

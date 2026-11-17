@@ -1,6 +1,6 @@
 //! owner: D8-WP10 — 80 §7.2: SessionView
 //! Element keys. What's a session's own sits under the prefix `agents/<id>` (docked: `chat-dock/agents/<id>`,
-//! 02 §4.4): what scrolls (the prefix itself), `{p}/steps/<first step>`, `{p}/turn/<n>`, `{p}/meta/<item>`,
+//! 02 §4.4): what scrolls (the prefix itself), `{p}/steps/<turn>.<run>`, `{p}/turn/<n>`, `{p}/meta/<item>`,
 //! `{p}/approval/<id>/{allow,always,deny}`, `{p}/stop/<task>`, `{p}/busy/{fork,force,cancel}`, `{p}/queued`,
 //! `{p}/review`, `{p}/feed/…` (the marker whose layout runs the old `$effect`s) and the field's text. The frame
 //! around it is keyed without the id (`agents/frame`, `agents/foot`, the Composer's `agents/composer…`), so
@@ -347,6 +347,7 @@ pub fn session_view(s: &AppState, cx: &mut Cx<AppState>, mut props: SessionViewP
             .child(transcript(Transcript {
                 key: prefix.clone(),
                 turns,
+                live: v.running,
                 marks: vec![feed],
                 ..Default::default()
             }))
@@ -426,6 +427,7 @@ pub fn session_view(s: &AppState, cx: &mut Cx<AppState>, mut props: SessionViewP
         turns,
         head: Some(band(bar)),
         foot: foot_h,
+        live: v.running,
         marks: vec![feed],
     });
     col()
