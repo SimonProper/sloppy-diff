@@ -388,6 +388,21 @@ pub(crate) async fn push(path: &str, base: Option<&str>) -> Result<()> {
     Ok(())
 }
 
+/// Onto a branch there already is, in place: a remote's as the local branch git makes to track it. What's
+/// uncommitted comes along, or git refuses and says which files are in the way.
+pub(crate) async fn switch(path: &str, branch: &str) -> Result<()> {
+    let exists = async |r: String| run(path, &["rev-parse", "--verify", "--quiet", &r]).await.is_ok();
+    let local = if exists(format!("refs/heads/{branch}")).await {
+        branch
+    } else if exists(format!("refs/remotes/{branch}")).await {
+        strip_remote(branch)
+    } else {
+        return Err(Error::bad(format!("{branch} isn't a branch")));
+    };
+    run(path, &["switch", "--quiet", local]).await?;
+    Ok(())
+}
+
 // ---- the commands (R63)
 
 pub(crate) fn notify(main: &str) {
@@ -436,6 +451,14 @@ pub async fn rebase_worktree(repo: &str, cwd: &str) -> Result<RebaseOutcome> {
 pub async fn push_worktree(repo: &str, cwd: &str) -> Result<()> {
     let (main, path) = idle(repo, cwd).await?;
     push(&path, base_ref(&main).await.as_deref()).await?;
+    notify(&main);
+    Ok(())
+}
+
+/// `switch(idle)` → notify.
+pub async fn switch_worktree(repo: &str, cwd: &str, branch: &str) -> Result<()> {
+    let (main, path) = idle(repo, cwd).await?;
+    switch(&path, branch).await?;
     notify(&main);
     Ok(())
 }

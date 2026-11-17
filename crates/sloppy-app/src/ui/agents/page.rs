@@ -23,7 +23,8 @@ use crate::bridge::{Bridge, LiveQuery, Query};
 use crate::nav::{Location, Route};
 use crate::ui::chat::editor::field::EditorState;
 use crate::ui::shell::places::{in_tab_order, linked_pr};
-use crate::ui::shell::{Nav, SidebarProps, browse, sidebar_layout};
+use crate::ui::shell::{Nav, RefPickerProps, RefTab, SidebarProps, browse, ref_pill_picker, sidebar_layout};
+use crate::ui::visual::PopoverStack;
 use crate::ui::visual::primitives::{depth, modal_layer};
 use crate::ui::visual::space;
 use crate::ui::visual::{Depth, Look, Opt, Radius, Segmented, Size, alpha, button, segmented, t, ty};
@@ -277,6 +278,59 @@ fn load_branches(s: &mut AppState, repo: &str) {
     });
 }
 
+/// The worktree's branch as a picker: another one is switched to in place, the sessions staying with the
+/// worktree. One that another worktree is on can't be on this one too, so picking it goes to that worktree.
+/// It sits in the band stuck at the top of the scroller keyed `within`: its list opens under where the band is
+/// held, not where it would have scrolled to.
+pub fn branch_switch(s: &AppState, p: &Page, tree: &WorktreeStatus, within: &str) -> El {
+    // the 24 pt pill in the middle of the 44 pt band
+    PopoverStack::in_sticky(within, Some(10.0), None, || switch_picker(s, p, tree))
+}
+
+fn switch_picker(s: &AppState, p: &Page, tree: &WorktreeStatus) -> El {
+    let on = tree.tree.branch.clone();
+    // `current` as `list_branches` has it is the main checkout's
+    let branches = s.agents.branches.current.iter().flatten().cloned().map(|mut b| {
+        b.current = Some(&b.name) == on.as_ref();
+        b
+    });
+    let held: Vec<(String, String)> = p
+        .trees
+        .iter()
+        .filter_map(|x| Some((x.tree.branch.clone()?, x.tree.path.clone())))
+        .collect();
+    let (repo, cwd) = (p.repo.clone(), p.cwd.clone());
+    ref_pill_picker(
+        s,
+        "agents-switch",
+        RefPickerProps {
+            label: "on".into(),
+            compact: true,
+            value: label(tree),
+            fallback: String::new(),
+            branches: branches.collect(),
+            commits: Vec::new(),
+            more: Vec::new(),
+            more_label: String::new(),
+            prs: Vec::new(),
+            only: Some(vec![RefTab::Branches]),
+            placeholder: "Switch this worktree to a branch, local or a remote's".into(),
+            on_select: Rc::new(move |s: &mut AppState, tx: &mut Tx, v: String| {
+                if let Some((_, path)) = held.iter().find(|(b, _)| *b == v) {
+                    return open(s, tx, &repo, &[("cwd", path)]);
+                }
+                let (r, c, again) = (repo.clone(), cwd.clone(), repo.clone());
+                act(
+                    s,
+                    async move { sloppy_agents::switch_worktree(&r, &c, &v).await },
+                    // a remote's branch has a local one now
+                    move |s, _, _| load_branches(s, &again),
+                );
+            }),
+        },
+    )
+}
+
 /// The composer's text, field included.
 pub fn set_task(s: &mut AppState, text: &str) {
     s.agents.task = text.to_string();
@@ -361,6 +415,7 @@ pub fn agents_page(s: &AppState, cx: &mut Cx<AppState>) -> El {
                     repo: p.repo.clone(),
                     id: id.clone(),
                     branch: tree.map_or_else(|| p.cwd.clone(), label),
+                    switch: tree.map(|t| branch_switch(s, &p, t, &format!("agents/{id}"))),
                     review: review.to_href(),
                     on_fork: Rc::new(move |s: &mut AppState, tx: &mut Tx, id: String| {
                         open(s, tx, &repo, &[("cwd", &cwd), ("session", &id)])

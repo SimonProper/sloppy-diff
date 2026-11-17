@@ -67,6 +67,7 @@ sloppy_core::io_fns! { sync, fake;
     pub async fn pull_worktree(repo: &str, cwd: &str) -> Result<PullOutcome>;
     pub async fn push_worktree(repo: &str, cwd: &str) -> Result<()>;
     pub async fn rebase_worktree(repo: &str, cwd: &str) -> Result<RebaseOutcome>;
+    pub async fn switch_worktree(repo: &str, cwd: &str, branch: &str) -> Result<()>;
 }
 
 sloppy_core::io_fns! { terminals, fake;

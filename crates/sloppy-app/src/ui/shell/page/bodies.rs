@@ -512,6 +512,7 @@ pub(super) fn chats_panel(s: &AppState, cx: &mut Cx<AppState>, d: &Derived) -> E
         repo: d.main.to_string(),
         id: id.clone(),
         branch: branch.unwrap_or_else(|| d.data.repo.clone()),
+        switch: None,
         review: String::new(),
         on_fork: Rc::new(|s: &mut AppState, _: &mut Tx, id: String| follow_session(s, &id)),
         docked: true,

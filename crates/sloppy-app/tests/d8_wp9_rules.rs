@@ -7,7 +7,7 @@ use rune::{Cx, El, col, el};
 use sloppy_app::AppState;
 use sloppy_app::bridge::Bridge;
 use sloppy_app::testing::Headless;
-use sloppy_app::ui::agents::page::{Page, window_title};
+use sloppy_app::ui::agents::page::{Page, branch_switch, window_title};
 use sloppy_app::ui::agents::palette::{Entry, found};
 use sloppy_app::ui::agents::sidebar::{
     Kind, action_label, action_title, actions, age, conflicted, rail, remove_dialog, resolution, sidebar, standing,
@@ -477,4 +477,123 @@ fn a_press_anywhere_on_a_card_picks_it() {
         Some("s"),
         "the session is shown"
     );
+}
+
+const LONG: &str = "feature/a-branch-named-at-such-length-that-no-header-has-the-room-to-show-all-of-it";
+
+fn switch_view(s: &AppState, cx: &mut Cx<AppState>) -> El {
+    begin_frame(&s.theme, cx);
+    let snap = SNAP.with_borrow(|x| x.clone()).unwrap();
+    let p = Page::new(s, &here(), Some(&snap), None);
+    let tree = p.trees.iter().find(|t| !t.tree.main).unwrap();
+    // the root is as wide as the window
+    col().items_start().child(
+        rune::row()
+            .w(400.0)
+            .child(el().grow(1.0))
+            .child(branch_switch(s, &p, tree, "nowhere"))
+            .child(el().key("after").w(100.0).h(24.0)),
+    )
+}
+
+/// As the session view has it: in the band stuck at the top of what scrolls, over a transcript taller than the view.
+fn banded_view(s: &AppState, cx: &mut Cx<AppState>) -> El {
+    begin_frame(&s.theme, cx);
+    let snap = SNAP.with_borrow(|x| x.clone()).unwrap();
+    let p = Page::new(s, &here(), Some(&snap), None);
+    let tree = p.trees.iter().find(|t| !t.tree.main).unwrap();
+    let scroller = col()
+        .key("vp")
+        .w_full()
+        .h(400.0)
+        .scroll(rune::ScrollSpec { stick_bottom: false })
+        .child(sloppy_app::ui::agents::band(vec![
+            el().grow(1.0),
+            branch_switch(s, &p, tree, "vp"),
+        ]))
+        .child(el().w_full().h(3000.0));
+    col()
+        .key("root")
+        .w_full()
+        .h_full()
+        .child(scroller)
+        .children(sloppy_app::ui::visual::PopoverStack::layer())
+}
+
+/// User report: in a session long enough to scroll, pressing the branch picker did nothing. Its list was placed
+/// from where the band would have scrolled to, far above the window.
+#[test]
+fn the_branch_picker_opens_under_the_band_of_a_scrolled_session() {
+    sloppy_core::init_for_tests();
+    SNAP.set(Some(WorktreeSnapshot {
+        worktrees: vec![
+            tree(MAIN, Some("main"), true, Sync::default(), vec![]),
+            tree(WT, Some("fix"), false, Sync::default(), vec![]),
+        ],
+        base: None,
+        fetch: FetchState::default(),
+        changes: Default::default(),
+    }));
+    let mut h = Headless::new(AppState::default(), banded_view, (1000.0, 900.0));
+    h.rt.update(|_, tx| tx.scroll_to_instant("vp", 0.0, 2000.0));
+    h.frame();
+    h.frame();
+    h.click("ref-picker/agents-switch/trigger");
+    h.frame();
+    h.frame();
+    let y = h.find_key("ref-picker/agents-switch/body").expect("the list")["rect"][1]
+        .as_f64()
+        .unwrap();
+    assert!((34.0..60.0).contains(&y), "the list opens under the band, at {y}");
+}
+
+/// The session header's branch picker: a long name is cut short rather than pushing what follows out of the
+/// bar, and a branch another worktree is on is gone to, not checked out a second time (git refuses that).
+#[test]
+fn the_branch_picker_switches_or_goes_to_the_worktree() {
+    sloppy_core::init_for_tests();
+    SNAP.set(Some(WorktreeSnapshot {
+        worktrees: vec![
+            tree(MAIN, Some("main"), true, Sync::default(), vec![]),
+            tree(WT, Some(LONG), false, Sync::default(), vec![]),
+        ],
+        base: None,
+        fetch: FetchState::default(),
+        changes: Default::default(),
+    }));
+    let mut s = AppState::default();
+    let branch = |name: &str| sloppy_core::types::Branch {
+        name: name.into(),
+        kind: sloppy_core::types::BranchKind::Local,
+        sha: "abcdef012345".into(),
+        // the main checkout's, as `list_branches` tells it
+        current: name == "main",
+        date: String::new(),
+        subject: String::new(),
+    };
+    s.agents.branches.current = Some(vec![branch(LONG), branch("main")]);
+    let mut h = Headless::new(s, switch_view, (1000.0, 900.0));
+    let b = Bridge::for_test(h.updates());
+    h.state_mut().shell.connect(b, || true);
+    h.frame();
+    h.frame();
+
+    let rect = |h: &Headless<AppState>, key: &str| -> Vec<f64> {
+        let r = &h.find_key(key).unwrap()["rect"];
+        (0..4).map(|i| r[i].as_f64().unwrap()).collect()
+    };
+    let trigger = rect(&h, "ref-picker/agents-switch/trigger");
+    let after = rect(&h, "after");
+    assert!(trigger[2] <= 240.0, "the name is cut short: {trigger:?}");
+    assert_eq!(after[0] + after[2], 400.0, "what follows it is still in the bar");
+    assert_eq!(trigger[0] + trigger[2], after[0], "and beside it");
+
+    h.click("ref-picker/agents-switch/trigger");
+    h.frame();
+    // this worktree's branch is the one marked, not the main checkout's
+    assert!(h.find_text("HEAD").is_some());
+    h.key("down");
+    h.key("enter");
+    h.frame();
+    assert_eq!(h.state().shell.location().get("cwd"), Some(MAIN));
 }

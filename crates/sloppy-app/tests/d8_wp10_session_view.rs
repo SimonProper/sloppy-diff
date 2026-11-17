@@ -37,6 +37,7 @@ fn props(docked: bool) -> SessionViewProps {
         repo: REPO.into(),
         id: ID.into(),
         branch: "fix-cart".into(),
+        switch: None,
         review: "/?repo=/repo/wt&branch=fix-cart".into(),
         on_fork: Rc::new(|_: &mut AppState, _: &mut Tx, _: String| {}),
         docked,

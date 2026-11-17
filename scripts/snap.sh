@@ -31,4 +31,6 @@ still pr-threads --scene pr --size 1440x1700 "$@"
 still pr-comment-expanded --scene pr --size 1440x1700 --script scripts/snap/show-more.json "$@"
 # the diff's comment card, open from its count bubble
 still pr-diff-card --scene pr-diff --script scripts/snap/open-card.json "$@"
+# the session's branch picker, open
+still agents-switch --scene agents-session --script scripts/snap/switch-branch.json "$@"
 echo "snap: $(ls "$out"/*.png | wc -l | tr -d ' ') stills in $out"

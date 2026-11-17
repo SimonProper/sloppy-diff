@@ -61,6 +61,8 @@ pub struct SessionViewProps {
     pub repo: String,
     pub id: String,
     pub branch: String,
+    /// the branch as a picker that switches the worktree to another, in place of its name under the title
+    pub switch: Option<El>,
     /// href of "Review changes"; "" when docked
     pub review: String,
     /// with the fork's id
@@ -371,14 +373,15 @@ pub fn session_view(s: &AppState, cx: &mut Cx<AppState>, mut props: SessionViewP
                     .color(t.fg)
                     .truncate(),
             )
-            .child(
+            .children(props.switch.is_none().then(|| {
                 text(props.branch.clone())
                     .font(TextStyle::new(11.0, 400.0).mono().lh(16.0))
                     .color(t.muted)
-                    .truncate(),
-            ),
+                    .truncate()
+            })),
         el().grow(1.0),
     ];
+    bar.extend(props.switch);
     if v.session.is_some() {
         let look = Look {
             size: Size::Sm,

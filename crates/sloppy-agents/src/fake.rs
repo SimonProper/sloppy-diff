@@ -115,6 +115,10 @@ pub async fn fetch_repo(repo: &str) -> Result<()> {
     Ok(())
 }
 
+pub async fn switch_worktree(repo: &str, cwd: &str, branch: &str) -> Result<()> {
+    Ok(())
+}
+
 pub async fn pull_worktree(repo: &str, cwd: &str) -> Result<PullOutcome> {
     Ok(PullOutcome { stash_conflicts: None })
 }

@@ -170,6 +170,20 @@ async fn a_worktree() {
     git(repo, &["checkout", "-q", "feature"]);
     git(repo, &["branch", "-q", "--set-upstream-to", "main"]);
     assert!(pull(repo).await.is_err());
+
+    // 9. onto another branch in place: what's uncommitted comes along, or it's refused and nothing moves
+    write(repo, "new.txt", "kept\n");
+    switch(repo, "main").await.unwrap();
+    assert_eq!(git(repo, &["branch", "--show-current"]), "main");
+    assert!(Path::new(repo).join("new.txt").exists());
+    assert!(switch(repo, "nope").await.is_err());
+    git(repo, &["checkout", "-q", "-b", "edited"]);
+    write(repo, "a.txt", "edited\n");
+    git(repo, &["commit", "-qam", "edited"]);
+    git(repo, &["checkout", "-q", "main"]);
+    write(repo, "a.txt", "mine\n");
+    assert!(switch(repo, "edited").await.is_err());
+    assert_eq!(git(repo, &["branch", "--show-current"]), "main");
 }
 
 #[tokio::test]
