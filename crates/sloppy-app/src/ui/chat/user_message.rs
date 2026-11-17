@@ -24,6 +24,15 @@ pub struct UserMessage {
 
 pub fn user_message(p: UserMessage) -> El {
     let t = t();
+    // A list's items and a quote's text grow from no width (rune-kit lays them `grow(1)`), so in a bubble only as
+    // wide as what's in it they get the width of the widest plain line, a word a line. Such a message fills the 85%.
+    // ponytail: read off the source's line starts, not the parse; a paragraph line starting `1.` or `-` fills it too
+    let blocks = p.text.lines().any(|l| {
+        let l = l.trim_start();
+        let numbered = l.trim_start_matches(|c: char| c.is_ascii_digit());
+        ["- ", "* ", "+ ", ">"].iter().any(|m| l.starts_with(m))
+            || (numbered.len() < l.len() && (numbered.starts_with(". ") || numbered.starts_with(") ")))
+    });
     let mut out = col().items_end().gap(6.0);
     if !p.first {
         out = out.mt(26.0);
@@ -32,8 +41,9 @@ pub fn user_message(p: UserMessage) -> El {
         out = out.child(lines_chip(format!("user-message/chip{i}"), a, p.on_jump.clone(), None));
     }
     if !p.text.trim().is_empty() {
+        let bubble = if blocks { col().w_full() } else { col() };
         out = out.child(
-            col()
+            bubble
                 .key("user-message/bubble")
                 .fill(t.subtle)
                 .radius(t.radius * 1.25)
@@ -52,9 +62,9 @@ pub fn user_message(p: UserMessage) -> El {
         );
     }
     // right-aligned, at most 85% wide: a 15% spacer that never gives way, then the rest
-    row()
-        .w_full()
-        .child(el().w_frac(0.15))
-        .child(el().grow(1.0))
-        .child(out.min_w(0.0).shrink())
+    let lead = row().w_full().child(el().w_frac(0.15));
+    if blocks {
+        return lead.child(out.min_w(0.0).grow(1.0));
+    }
+    lead.child(el().grow(1.0)).child(out.min_w(0.0).shrink())
 }

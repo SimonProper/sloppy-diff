@@ -28,6 +28,8 @@ every upstream commit. Feature specs live in `specs/`.
 - A `.scroll()` element's own bottom padding isn't scrollable extent; padding goes on a column inside it.
 - Inline SVG diagrams render as one raster per state (no live SVG): no hover glide or part tooltips, and parts open
   by pointer only.
+- Markdown list items and quotes grow from no width, so in a box as wide as its content they wrap a word a line; a
+  user message with one fills its 85% instead of fitting its text (`ui/chat/user_message.rs`).
 
 ## Code quality
 - `dead_code` / `unused_variables` lints are still "allow"; turning them on surfaces unused fixture parameters

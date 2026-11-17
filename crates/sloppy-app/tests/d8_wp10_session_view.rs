@@ -290,7 +290,7 @@ fn streaming_steps() {
     rerun(&mut h);
     assert!(!has(&h, "Working for"));
     assert!(has(&h, "2s · $0.013"));
-    assert!(shown(&h, &format!("{P}/turn/4/copy")));
+    assert!(shown(&h, &format!("{P}/meta/4/copy")));
 }
 
 // R100: the permission prompt, approve and deny
@@ -620,4 +620,43 @@ fn another_session_keeps_the_composer_and_its_pickers() {
     }
     assert!(shown(&h, &format!("agents/{OTHER}")), "the other session's scroller");
     assert!(!shown(&h, P), "the first session's is gone");
+}
+
+/// A message sent while the session's shown comes in at the foot of what scrolls, the transcript following
+/// its end: on the page above the field that floats there, docked at the scroller's own foot.
+#[test]
+fn a_message_sent_comes_in_at_the_foot() {
+    let long = (0..80).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n\n");
+    let answer = Item::Text { text: long, refs: None };
+    for (docked, prefix) in [(false, P.to_string()), (true, format!("chat-dock/{P}"))] {
+        let before = session(SessionStatus::Idle, vec![user("hello"), answer.clone()]);
+        let mut h = mount(seeded(before), docked);
+        frames(&mut h);
+        let rect = |h: &Headless<AppState>, key: &str| {
+            let found = h.rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key));
+            found.unwrap_or_else(|| panic!("{key} isn't shown")).rect
+        };
+        let after = session(
+            SessionStatus::Running,
+            vec![user("hello"), answer.clone(), user("and now?")],
+        );
+        Bridge::<AppState>::set(&mut h.state_mut().agents.session_view.live.q, after);
+        for _ in 0..3 {
+            rerun(&mut h);
+        }
+        frames(&mut h);
+        let (view, turn) = (rect(&h, &prefix), rect(&h, &format!("{prefix}/turn/1")));
+        // the column's 24 under the turn, and on the page the room kept for the field
+        let room = if docked {
+            0.0
+        } else {
+            rect(&h, &format!("{prefix}/foot-room"))[3]
+        };
+        let under = view[1] + view[3] - (turn[1] + turn[3]);
+        assert!(
+            (under - 24.0 - room).abs() < 1.0,
+            "docked {docked}: {under} under the turn, room {room}"
+        );
+        assert!(turn[3] < 200.0, "docked {docked}: the turn is {} tall", turn[3]);
+    }
 }

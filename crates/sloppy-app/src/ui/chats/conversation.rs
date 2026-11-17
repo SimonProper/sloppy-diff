@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use rune::{Cx, El, ScrollSpec, TextStyle, Tx, col, el, row, text};
+use rune::{Cx, El, TextStyle, Tx, col, el, row, text};
 use sloppy_core::types::{AgentProvider, Anchor, Effort, Message, Role, ShownSuggestion, Side, Suggestion, Thread};
 
 use super::lens::{field, field_lens, on_mount, stream, take_focus, typed};
@@ -23,8 +23,8 @@ use crate::ui::chat::lines_chip::{On, OnAnchor};
 use crate::ui::chat::refs::AnswerRefs;
 use crate::ui::chat::stream_text::{StreamText, stream_text};
 use crate::ui::chat::{
-    ChatHeader, Composer, Expand, MarkdownOpts, TurnMeta, UserMessage, Working, chat_header, composer, markdown,
-    model_markdown, turn_meta, user_message, worked_for, working,
+    ChatHeader, Composer, Expand, MarkdownOpts, Transcript, TurnMeta, UserMessage, Working, chat_header, composer,
+    markdown, model_markdown, transcript, turn_meta, user_message, worked_for, working,
 };
 use crate::ui::chats::added_lines;
 use crate::ui::visual::{Look, Size, Variant, alpha, button, path_text, t, ty};
@@ -67,10 +67,6 @@ struct Local {
     drafted: HashMap<String, Drafted>,
     /// when a suggestion was copied, by the same key
     copied: HashMap<String, Instant>,
-    /// messages each thread had when it was last shown
-    count: HashMap<String, usize>,
-    /// the question sent last while it was open, by thread; and whether it was scrolled to
-    sent: HashMap<String, (usize, bool)>,
 }
 
 thread_local! {
@@ -245,16 +241,6 @@ pub fn conversation(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, p
         TICK.set(Some(TICK.get().unwrap_or_else(Instant::now)));
     }
 
-    // a question sent here goes to the top, its answer growing under it
-    let sent = LOCAL.with_borrow_mut(|l| {
-        let before = *l.count.entry(id.clone()).or_insert(n);
-        if n > before && ends_on_question {
-            l.sent.insert(id.clone(), (n - 1, false));
-        }
-        l.count.insert(id.clone(), n);
-        l.sent.get(&id).copied()
-    });
-
     // the answer being written, in the place its message will take
     let mut items: Vec<(&Message, Option<&Live>)> = thread.messages.iter().map(|m| (m, None)).collect();
     let pending;
@@ -287,7 +273,6 @@ pub fn conversation(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, p
         turns.last_mut().unwrap().1.push(i);
     }
 
-    let body_key = k("body");
     let retry = {
         let (b, id) = (b.clone(), id.clone());
         move |s: &mut AppState, _: &mut Tx| {
@@ -326,19 +311,14 @@ pub fn conversation(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, p
         }
     };
 
-    let mut inner = col().w_full().max_w(768.0);
-    let viewport = rune::memo::layout_size(&body_key).map_or(0.0, |[_, h]| h);
-    let last_turn = turns.len().saturating_sub(1);
-    for (ti, (start, members)) in turns.iter().enumerate() {
-        let mut turn = col().key(k(&format!("turn/{start}"))).w_full();
-        if ti == last_turn && sent.is_some_and(|(at, _)| at == *start) {
-            turn = turn.min_h((viewport - 16.0 - 24.0).max(0.0));
-        }
+    let mut shown: Vec<Vec<El>> = Vec::new();
+    for (_, members) in &turns {
+        let mut turn = Vec::new();
         for &i in members {
             let (m, item_live) = items[i];
             let last = i + 1 == n;
             if m.role == Role::User {
-                turn = turn.child(user_message(UserMessage {
+                turn.push(user_message(UserMessage {
                     text: m.text.clone(),
                     context: m.context.clone().unwrap_or_default(),
                     on_jump: Some(p.on_jump.clone()),
@@ -346,9 +326,9 @@ pub fn conversation(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, p
                 }));
                 continue;
             }
-            let mut answer = col().w_full().mt(14.0);
+            let answer = &mut turn;
             let steps = item_live.map_or_else(|| m.steps.as_deref().unwrap_or_default(), |l| &l.answer.steps[..]);
-            answer = answer.children(trail(Trail {
+            answer.extend(trail(Trail {
                 key: k(&format!("trail/{i}")),
                 steps,
                 working: item_live.is_some_and(|l| l.answer.text.is_empty()),
@@ -371,7 +351,7 @@ pub fn conversation(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, p
                 if Some(i) == first_answer {
                     children.push(deleting());
                 }
-                answer = answer.child(turn_meta(TurnMeta {
+                answer.push(turn_meta(TurnMeta {
                     key: k(&format!("meta/{i}")),
                     parts: vec![if stopped {
                         format!("Stopped after {}", sec(m.duration_ms))
@@ -396,12 +376,13 @@ pub fn conversation(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, p
                 };
                 let (st, lens, mount) = stream(s, &format!("{id}/{i}"));
                 let settled = st.settled(&props);
-                answer = answer.child(stream_text(st, move |s| lens(s), props)).children(mount);
+                answer.push(stream_text(st, move |s| lens(s), props));
+                answer.extend(mount);
                 if settled {
                     if !m.suggestions.is_empty() {
-                        answer = answer.child(cards(s, b, &k(""), &id, i, &m.suggestions, &p.on_jump));
+                        answer.push(cards(s, b, &k(""), &id, i, &m.suggestions, &p.on_jump));
                     }
-                    answer = answer.child(turn_meta(TurnMeta {
+                    answer.push(turn_meta(TurnMeta {
                         key: k(&format!("meta/{i}")),
                         parts: meta(m),
                         error: None,
@@ -419,52 +400,35 @@ pub fn conversation(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, p
                             _ => a.status.clone(),
                         }
                     };
-                    answer = answer.child(working(Working {
+                    answer.push(working(Working {
                         label: format!("Working for {}", worked_for(l.started_at.elapsed().as_millis() as u64)),
                         activity: Some(activity),
                         children: Vec::new(),
                     }));
                 } else {
-                    answer = answer.child(el().mt(10.0).h(16.0));
+                    answer.push(el().mt(10.0).h(16.0));
                 }
             }
-            turn = turn.child(answer);
         }
-        inner = inner.child(turn);
+        shown.push(turn);
     }
     if live.is_none() && lost && ends_on_question {
-        inner = inner.child(turn_meta(TurnMeta {
+        let meta = turn_meta(TurnMeta {
             key: k("lost"),
             parts: vec!["This answer was interrupted".into()],
             children: vec![text_button(k("retry"), "Ask again", th.faint, retry.clone())],
             ..Default::default()
-        }));
+        });
+        match shown.last_mut() {
+            Some(turn) => turn.push(meta),
+            None => shown.push(vec![meta]),
+        }
     }
-    if let Some((at, false)) = sent {
-        let (turn, id) = (k(&format!("turn/{at}")), id.clone());
-        inner = inner.child(on_mount(format!("{turn}/sent"), move |_, tx| {
-            let first = LOCAL.with_borrow_mut(|l| match l.sent.get_mut(&id) {
-                Some((_, scrolled @ false)) => {
-                    *scrolled = true;
-                    true
-                }
-                _ => false,
-            });
-            if first {
-                tx.scroll_key_to(turn.clone(), 16.0);
-            }
-        }));
-    }
-
-    let body = col()
-        .key(body_key)
-        .grow(1.0)
-        .min_h(0.0)
-        .scroll(ScrollSpec { stick_bottom: true })
-        .px(12.0)
-        .pt(16.0)
-        .pb(24.0)
-        .child(row().w_full().justify_center().child(inner));
+    let body = transcript(Transcript {
+        key: k("body"),
+        turns: shown,
+        ..Default::default()
+    });
 
     // what the follow-up's ask came back with: an error shows in the composer
     let (sending, failure) = LOCAL.with_borrow(|l| (l.sending.get(&id).copied(), l.failure.get(&id).cloned()));

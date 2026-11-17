@@ -706,3 +706,30 @@ fn working_with_activity_and_swap() {
     let orb = elements(&h).into_iter().find(|e| e["role"] == "img").unwrap();
     assert_eq!(orb["label"], "Working");
 }
+
+/// A list in a message is as wide as its lines, up to the bubble's 85%: its items grow from nothing, so a bubble
+/// as wide as what's in it gave them the width of the line above (a word a line).
+#[test]
+fn user_message_with_a_list_is_as_wide_as_it_reads() {
+    let h = mount(|| {
+        user_message(UserMessage {
+            text: "try it.\n\n1. it does though, it adds the clip ?\n2. it doesn't need to warn, that would be \
+                   the behaviour today as well, only live in the panel and the palette and nowhere else at all"
+                .into(),
+            first: true,
+            ..Default::default()
+        })
+    });
+    let bubble = rect(&h.find_key("user-message/bubble").unwrap());
+    assert!(
+        (bubble[2] - 780.0 * 0.85).abs() < 1.0,
+        "the bubble is {} wide",
+        bubble[2]
+    );
+    assert!(bubble[3] < 120.0, "the bubble is {} tall", bubble[3]);
+    assert!(
+        (bubble[0] + bubble[2] - 790.0).abs() < 1.0,
+        "its right edge is at {}",
+        bubble[0] + bubble[2]
+    );
+}

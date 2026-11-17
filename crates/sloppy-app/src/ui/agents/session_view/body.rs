@@ -338,13 +338,19 @@ pub(super) fn sent(text: &str, first: bool, on_jump: &On<Anchor>) -> El {
     })
 }
 
-/// R99: the transcript column's children.
-pub(super) fn transcript(s: &AppState, cx: &mut Cx<AppState>, p: &SessionViewProps, prefix: &str, v: &View) -> Vec<El> {
+/// R99: the transcript's turns.
+pub(super) fn turns_shown(
+    s: &AppState,
+    cx: &mut Cx<AppState>,
+    p: &SessionViewProps,
+    prefix: &str,
+    v: &View,
+) -> Vec<Vec<El>> {
     let t = t();
     let sv = &s.agents.session_view;
-    let mut out = Vec::new();
+    let mut all: Vec<Vec<El>> = Vec::new();
     let Some(session) = v.session else {
-        return out;
+        return all;
     };
     let items = &session.items;
     let turns = turns(items);
@@ -359,6 +365,7 @@ pub(super) fn transcript(s: &AppState, cx: &mut Cx<AppState>, p: &SessionViewPro
     }
     let texts = sv.texts.borrow();
     for (n, (user, indices)) in turns.iter().enumerate() {
+        let mut out = Vec::new();
         if let Some(Item::User { text, .. }) = user {
             out.push(sent(text, n == 0, &p.on_jump));
         }
@@ -423,7 +430,7 @@ pub(super) fn transcript(s: &AppState, cx: &mut Cx<AppState>, p: &SessionViewPro
                         parts.push(money(c));
                     }
                     out.push(turn_meta(TurnMeta {
-                        key: format!("{prefix}/turn/{at}"),
+                        key: format!("{prefix}/meta/{at}"),
                         parts,
                         error: error.clone(),
                         copy: (!copy.is_empty()).then(|| copy.clone()),
@@ -439,11 +446,16 @@ pub(super) fn transcript(s: &AppState, cx: &mut Cx<AppState>, p: &SessionViewPro
                 _ => {}
             }
         }
+        all.push(out);
     }
     if let Some(o) = sv.outgoing.as_deref().filter(|_| !v.running) {
-        out.push(sent(o, turns.is_empty(), &p.on_jump));
+        all.push(vec![sent(o, turns.is_empty(), &p.on_jump)]);
     }
     if v.working {
+        if all.is_empty() {
+            all.push(Vec::new());
+        }
+        let out = all.last_mut().expect("pushed above");
         // one row from the send to the turn's end, what it's on changing in place
         let mut row_children = Vec::new();
         if v.background && v.tasks.len() == 1 {
@@ -482,5 +494,5 @@ pub(super) fn transcript(s: &AppState, cx: &mut Cx<AppState>, p: &SessionViewPro
             );
         }
     }
-    out
+    all
 }

@@ -137,6 +137,16 @@ pub async fn load_threads(root: &str, scope: &Scope) -> Vec<Thread> {
                 refs: crate::refs::save_refs(ANSWER, |r| crate::refs::lines_in_diff(&sloppy_diff::fake::FILES, r)),
                 ..message(Role::Assistant, ANSWER)
             },
+            // a list in a question: its bubble is as wide as the list reads, not as its first line
+            message(
+                Role::User,
+                "Two things.\n\n1. Does it warn when the value isn't finite, or only fall back to the minimum \
+                 without saying so?\n2. Is `count` read anywhere else?",
+            ),
+            message(
+                Role::Assistant,
+                "It falls back without a warning, and `count` is read only there.",
+            ),
         ],
     )]
 }

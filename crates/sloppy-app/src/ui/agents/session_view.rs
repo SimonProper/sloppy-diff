@@ -1,6 +1,6 @@
 //! owner: D8-WP10 — 80 §7.2: SessionView
 //! Element keys. What's a session's own sits under the prefix `agents/<id>` (docked: `chat-dock/agents/<id>`,
-//! 02 §4.4): what scrolls (the prefix itself), `{p}/transcript`, `{p}/steps/<first step>`, `{p}/turn/<item>`,
+//! 02 §4.4): what scrolls (the prefix itself), `{p}/steps/<first step>`, `{p}/turn/<n>`, `{p}/meta/<item>`,
 //! `{p}/approval/<id>/{allow,always,deny}`, `{p}/stop/<task>`, `{p}/busy/{fork,force,cancel}`, `{p}/queued`,
 //! `{p}/review`, `{p}/feed/…` (the marker whose layout runs the old `$effect`s) and the field's text. The frame
 //! around it is keyed without the id (`agents/frame`, `agents/foot`, the Composer's `agents/composer…`), so
@@ -36,7 +36,7 @@ use crate::AppState;
 use crate::bridge::{Bridge, LiveHandle, LiveQuery};
 use crate::nav::Location;
 use crate::ui::chat::editor::field::{ChatFieldOpts, EditorState, chat_field};
-use crate::ui::chat::{AnswerRefs, StreamText, StreamTextState, stream_text};
+use crate::ui::chat::{AnswerRefs, StreamText, StreamTextState, Transcript, stream_text, transcript};
 use crate::ui::chat::{
     Composer, MarkdownOpts, StepKind, StepProps, Steps, TurnMeta, UserMessage, Working, composer, markdown,
     model_markdown, step, steps, turn_meta, user_message, worked_for, working,
@@ -103,8 +103,6 @@ pub struct SessionViewState {
     subagent_feeds: HashMap<String, LiveHandle>,
     /// the field; its text is `drafts[id]`
     pub field: EditorState,
-    /// the scroller's height, so the column fills it (the old `min-h: 100dvh - 92px`)
-    pub viewport: f32,
     /// what the pickers last showed (mode, model, effort), kept from one session to the next: they stay up
     /// while the next one is read
     pub pickers: Option<(Mode, Option<String>, Option<Effort>)>,
@@ -315,16 +313,7 @@ pub fn session_view(s: &AppState, cx: &mut Cx<AppState>, mut props: SessionViewP
     let sv = &s.agents.session_view;
     let v = derive(sv, &props.repo, &props.id);
 
-    let column = col()
-        .key(format!("{prefix}/transcript"))
-        .w_full()
-        .max_w(768.0)
-        .px(12.0)
-        .pt(16.0)
-        .pb(24.0)
-        .gap(8.0)
-        .children(transcript(s, cx, &props, &prefix, &v));
-    let column = row().w_full().justify_center().child(column);
+    let turns = turns_shown(s, cx, &props, &prefix, &v);
     let field = field(s, cx, &mut props, chrome, &prefix, &v);
 
     // the marker re-keys on what its `sync` reads, and every second while working
@@ -355,17 +344,13 @@ pub fn session_view(s: &AppState, cx: &mut Cx<AppState>, mut props: SessionViewP
             .grow(1.0)
             .min_h(0.0)
             .on_key(session_key)
-            .child(
-                col()
-                    .key(prefix.clone())
-                    .w_full()
-                    .grow(1.0)
-                    .min_h(0.0)
-                    .scroll(ScrollSpec { stick_bottom: true })
-                    .child(column),
-            )
-            .child(field)
-            .child(feed);
+            .child(transcript(Transcript {
+                key: prefix.clone(),
+                turns,
+                marks: vec![feed],
+                ..Default::default()
+            }))
+            .child(field);
     }
 
     let title = v.session.map_or("…".to_string(), |x| x.title.clone());
@@ -435,29 +420,14 @@ pub fn session_view(s: &AppState, cx: &mut Cx<AppState>, mut props: SessionViewP
         .attach([crate::actions::Action::new("session.stop", "Stop", |s, _| stop(s))
             .keys(&["super+period"])
             .when(is_running)]);
-    // as tall as the page under its header; what scrolls ends above the field, by the field's height
-    let scroller = col()
-        .key(prefix.clone())
-        .w_full()
-        .h_full()
-        .min_h(0.0)
-        .scroll(ScrollSpec { stick_bottom: true })
-        .on_layout_tx(|s: &mut AppState, r: [f32; 4], tx: &mut Tx| {
-            let sv = &mut s.agents.session_view;
-            if (sv.viewport - r[3]).abs() < 0.5 {
-                return tx.live_only();
-            }
-            sv.viewport = r[3];
-        })
-        .child(
-            col()
-                .w_full()
-                .min_h(sv.viewport)
-                .child(band(bar))
-                .child(column.grow(1.0).items_start())
-                .child(el().key(format!("{prefix}/foot-room")).h(foot_h)),
-        )
-        .child(feed);
+    // what scrolls ends above the field, by the field's height
+    let scroller = transcript(Transcript {
+        key: prefix.clone(),
+        turns,
+        head: Some(band(bar)),
+        foot: foot_h,
+        marks: vec![feed],
+    });
     col()
         .key(format!("{chrome}/frame"))
         .w_full()
