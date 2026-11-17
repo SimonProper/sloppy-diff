@@ -5,8 +5,11 @@
 set -eu
 cd "$(dirname "$0")/.."
 REPO=$(pwd)
-export CARGO_HOME=${CARGO_HOME:-$REPO/.cache/cargo-home} CARGO_NET_OFFLINE=${CARGO_NET_OFFLINE:-true}
-export RUSTC_WRAPPER=${RUSTC_WRAPPER:-$CARGO_HOME/bin/sccache} SCCACHE_DIR=${SCCACHE_DIR:-$REPO/.cache/sccache} SCCACHE_CACHE_SIZE=${SCCACHE_CACHE_SIZE:-40G}
+export CARGO_HOME=${CARGO_HOME:-$HOME/.cargo} CARGO_NET_OFFLINE=${CARGO_NET_OFFLINE:-true}
+# sccache only where it's installed; without it cargo builds plain
+if sccache=$(command -v sccache); then
+  export RUSTC_WRAPPER=${RUSTC_WRAPPER:-$sccache} SCCACHE_DIR=${SCCACHE_DIR:-$REPO/.cache/sccache} SCCACHE_CACHE_SIZE=${SCCACHE_CACHE_SIZE:-40G}
+fi
 install=
 if [ "${1:-}" = --install ]; then install=1; shift; fi
 [ "${1:-}" = -- ] && shift
