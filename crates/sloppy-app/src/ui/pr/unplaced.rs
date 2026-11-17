@@ -36,9 +36,6 @@ pub fn unplaced_threads(s: &AppState, cx: &mut Cx<AppState>, threads: &[ReviewTh
             .py(6.0)
             .child(el().size(6.0, 6.0).radius(3.0).fill(th.ink_soft))
             .child(text(where_).font(ty::META).color(th.faint));
-        if t.is_resolved {
-            head = head.child(text("· resolved").font(ty::META).color(th.faint));
-        }
         head = head.child(el().grow(1.0)).child(resolve_button(s, t));
         out = out.child(
             col()

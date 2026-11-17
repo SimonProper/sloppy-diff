@@ -9,7 +9,7 @@ use std::time::Duration;
 use rune::{AppSpec, Chrome, FontSmoothing, Titlebar};
 use sloppy_app::AppState;
 use sloppy_app::bridge::Bridge;
-use sloppy_app::scenes::SCENES;
+use sloppy_app::scenes::{SCENES, playground};
 use sloppy_app::ui::pr::Images;
 use sloppy_app::ui::shell::menu::menu_items;
 use sloppy_app::ui::shell::root;
@@ -19,7 +19,10 @@ use sloppy_app::ui::visual::ThemeStore;
 fn main() {
     // D1-R3: before anything slow; a second launch hands over and exits
     // POST-V1(PV2): Windows / Linux single instance
-    let socket = rune::dirs::AppDirs::new("sloppy-diff").map(|d| d.state().join("sloppy-diff.sock"));
+    // not a headless run (`--snap`, `--tree`, a script): it would hand over to the open app and render nothing
+    let socket = (!rune::is_headless())
+        .then(|| rune::dirs::AppDirs::new("sloppy-diff").map(|d| d.state().join("sloppy-diff.sock")))
+        .flatten();
     let listener = match &socket {
         Some(path) => match single_instance(path) {
             Instance::Forwarded => return,
@@ -60,7 +63,9 @@ fn main() {
     // D1-R6: closing the window keeps the app; the Dock icon brings it back (Rune's default)
     .keep_running()
     .on_reopen(|_, _, _| false)
-    .standard_menus();
+    .standard_menus()
+    // debug builds: ⌘⇧D, the bar along the bottom or View ▸ Playground opens the stories of `scenes.rs`
+    .playground(playground());
     for item in menu_items() {
         app = app.menu_item(item);
     }

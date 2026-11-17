@@ -114,6 +114,8 @@ impl<S: 'static> Sink<S> {
 #[derive(Default)]
 struct Work {
     tasks: AtomicUsize,
+    /// Updates queued for the UI thread and not run yet (they count in `tasks` too).
+    queued: AtomicUsize,
     /// Open streams → when they last yielded (None: no item yet).
     streams: Mutex<HashMap<u64, Option<Instant>>>,
 }
@@ -131,6 +133,15 @@ impl TaskGuard {
 impl Drop for TaskGuard {
     fn drop(&mut self) {
         self.0.tasks.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// A queued update, until it runs (or is dropped).
+struct Queued(Arc<Work>);
+
+impl Drop for Queued {
+    fn drop(&mut self) {
+        self.0.queued.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
@@ -191,7 +202,10 @@ impl<S: 'static> Bridge<S> {
     /// `Headless::settle` can't see "nothing pending" between an update being queued and applied.
     fn update(&self, f: impl FnOnce(&mut S, &mut rune::Tx) + Send + 'static) {
         let guard = TaskGuard::new(&self.work);
+        self.work.queued.fetch_add(1, Ordering::SeqCst);
+        let queued = Queued(self.work.clone());
         self.sink.update(move |s, tx| {
+            drop(queued);
             f(s, tx);
             drop(guard);
         });
@@ -338,11 +352,24 @@ impl<S: 'static> Bridge<S> {
         }
     }
 
+    /// Headless runs (`--snap`, a script; `router::poll` calls it each frame): blocks while work is in flight and
+    /// none of it has queued its update, so the next frame has the result and a still never shows a page mid-load,
+    /// however slow the machine. Gives up 10 s into the run (a stream that never yields).
+    pub fn wait(&self) {
+        static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+        let start = *START.get_or_init(Instant::now);
+        while self.pending() > 0
+            && self.work.queued.load(Ordering::SeqCst) == 0
+            && start.elapsed() < std::time::Duration::from_secs(10)
+        {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+    }
+
     /// Test hook (04 §10 G8): spawned work whose update hasn't been applied yet. A query or command counts
     /// until its update has run; an open `live`/`every` stream counts until its first item, then until it
     /// ends or has been quiet (no item) for `QUIET`, so a stream that stays open after its items still settles.
     /// A stream that never yields keeps `settle()` waiting (live streams yield their initial value first).
-    #[cfg(any(test, feature = "testing"))]
     pub fn pending(&self) -> usize {
         // ponytail: a fixed quiet window; a stream slower than this between items settles early.
         const QUIET: std::time::Duration = std::time::Duration::from_millis(500);

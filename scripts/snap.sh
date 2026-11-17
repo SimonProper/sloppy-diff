@@ -1,0 +1,34 @@
+#!/bin/sh
+# Renders every scene (crates/sloppy-app/src/scenes.rs) headless (offscreen, no window) to PNGs, on fixture data.
+# Usage: scripts/snap.sh [OUT] [extra Rune flags...]   (default OUT: target/snaps; OUT is relative to the repo)
+# Extra flags are Rune's (--theme light, --scale 1).
+# Around a UI change: `scripts/snap.sh target/snaps/before`, the change, `scripts/snap.sh target/snaps/after`,
+# then look at the stills that differ. A view with no scene isn't covered: add one.
+# Needs the GPU, so it doesn't run inside a sandbox that withholds Metal.
+set -eu
+cd "$(dirname "$0")/.."
+out=${1:-target/snaps}
+[ $# -gt 0 ] && shift
+mkdir -p "$out"
+cargo build --quiet -p sloppy-app
+bin=target/debug/sloppy-diff
+# never the real HOME (prefs, ~/.claude, git config), as scripts/check.sh
+HOME=$(mktemp -d "${TMPDIR:-/tmp}/sloppy-snap-home.XXXXXX")
+export HOME
+# One second in (the page's loads have landed: headless, each frame waits for them, `Bridge::wait`) and at rest.
+still() { # NAME [flags...]
+  name=$1; shift
+  "$bin" --fixture "$@" --snap "$out/$name.png" --at 1 >/dev/null 2>&1
+}
+still default "$@"
+for scene in $("$bin" --list-scenes); do
+  [ "$scene" = default ] && continue
+  still "$scene" --scene "$scene" "$@"
+done
+# States a press away, by script (Rune's README, "Agent tooling"): the whole overview, its long comment clamped
+# and then shown whole.
+still pr-threads --scene pr --size 1440x1700 "$@"
+still pr-comment-expanded --scene pr --size 1440x1700 --script scripts/snap/show-more.json "$@"
+# the diff's comment card, open from its count bubble
+still pr-diff-card --scene pr-diff --script scripts/snap/open-card.json "$@"
+echo "snap: $(ls "$out"/*.png | wc -l | tr -d ' ') stills in $out"

@@ -6,7 +6,7 @@ use std::rc::Rc;
 use rune::{Cx, El, Tx, col, el, row, text};
 use sloppy_core::types::{DiffFile, ReviewThread};
 
-use super::comments::{comment, pill, reply_field, text_button};
+use super::comments::{comment, reply_field, text_button};
 use super::hunk_peek::hunk_peek;
 use super::resolve::resolve_button;
 use crate::AppState;
@@ -102,9 +102,6 @@ fn started_thread(
         .gap(8.0)
         .items_center()
         .child(el().group_opacity(0.0, 1.0).child(jump));
-    if t.is_resolved {
-        right = right.child(pill("Resolved", th.line, rune::Color::TRANSPARENT, th.muted));
-    }
     right = right.child(resolve_button(s, t));
     head = head.child(el().grow(1.0)).child(right);
 
@@ -135,7 +132,6 @@ fn started_thread(
         .key(format!("started/{}", t.id))
         .w_full()
         .radius(th.radius(Radius::Xl))
-        .border(1.0, th.line)
         .clip_rounded(th.radius(Radius::Xl))
         .hover_group()
         .child(head)
@@ -145,5 +141,12 @@ fn started_thread(
     if let Some(field) = reply_field(s, cx, &t.id, Some(avatar.to_string())) {
         out = out.child(el().w_full().h(1.0).fill(th.line)).child(field);
     }
-    out
+    // the border last and unfilled, over the strip's and the comments' fills, which would paint over the card's own
+    out.child(
+        el().key(format!("started/{}/border", t.id))
+            .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+            .radius(th.radius(Radius::Xl))
+            .border(1.0, th.line)
+            .a11y_hidden(),
+    )
 }

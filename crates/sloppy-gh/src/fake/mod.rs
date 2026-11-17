@@ -51,9 +51,28 @@ pub async fn checkout_pull_request(cwd: &Path, number: u64) -> Result<()> {
 /// Any number gives the fixture PR, renumbered.
 pub async fn load_pull_request(root: &str, number: u64) -> Result<PullRequest> {
     tokio::time::sleep(LATENCY).await;
+    Ok(pull_request(number))
+}
+
+/// The fixture PR as `load_pull_request` gives it, at once (the playground's stories).
+pub fn pull_request(number: u64) -> PullRequest {
     let mut pr = to_pull_request(RAW.clone());
     pr.number = number;
-    Ok(pr)
+    // the first thread on a line of the fixture diff (`src/cart.ts`), so the diff has a review mark to open the
+    // card from, and its first comment long enough to clamp: the stills (scripts/snap.sh) show what real ones do
+    if let Some(t) = pr.threads.first_mut() {
+        t.path = "src/cart.ts".into();
+        t.line = Some(10);
+        t.start_line = None;
+        if let Some(c) = t.comments.first_mut() {
+            let more = "\n\nEach route's config is read when the adapter builds, so a redirect written for one \
+                        function has to be checked against every other route that could match the same path."
+                .repeat(24);
+            c.body += &more;
+            c.body_md += &more;
+        }
+    }
+    pr
 }
 
 pub async fn read_pull_request(root: &str, number: u64) -> Result<PrRead> {
@@ -182,17 +201,9 @@ pub fn suggestion_for(files: &[DiffFile], span: &LineSpan) -> Option<String> {
     None
 }
 
-/// Nothing is marked; the file's threads are all unplaced.
+/// The real placement: it's pure, and the fixture's first thread sits on a line of the fixture diff.
 pub fn place_threads(file: &DiffFile, hunks: &[Hunk], threads: &[ReviewThread], layout: Layout) -> Placed {
-    let unplaced = threads
-        .iter()
-        .filter(|t| t.path == file.new_path || t.path == file.old_path)
-        .cloned()
-        .collect();
-    Placed {
-        marks: Default::default(),
-        unplaced,
-    }
+    crate::marks::place_threads(file, hunks, threads, layout)
 }
 
 pub fn where_(t: &ReviewThread) -> String {

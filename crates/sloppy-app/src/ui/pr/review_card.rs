@@ -8,8 +8,7 @@ use sloppy_core::types::ReviewThread;
 use sloppy_gh::ReviewMark;
 
 use super::comment_menu::confirm_dialog;
-use super::comments::{pr_of, review_comments};
-use super::resolve::resolve_button;
+use super::comments::{comment_list, pr_of, reply_field};
 use crate::AppState;
 use crate::ui::visual::primitives::popover::{PopoverProps, popover, popover_panel};
 use crate::ui::visual::{alpha, t, ty};
@@ -127,8 +126,8 @@ pub fn review_card(s: &AppState, cx: &mut Cx<AppState>) -> El {
         p.offset = 6.0;
         p.panel = popover_panel()
             .w(576f32.min(win.0 - 16.0))
-            .max_h(448f32.min(win.1 - 16.0))
-            .scroll(ScrollSpec { stick_bottom: false });
+            // the body fills it and no more: the comments scroll inside, see `card_body`
+            .max_h(560f32.min(win.1 - 16.0));
         out = popover(p, |_| el(), || card_body(s, cx, card));
     }
     if let Some(dialog) = confirm_dialog(s) {
@@ -142,38 +141,36 @@ pub fn review_card(s: &AppState, cx: &mut Cx<AppState>) -> El {
     out
 }
 
-/// The open card's threads, each with its resolve button and comments.
+/// The open card's threads, each its comments (the resolve button in the first one's header) and reply field. As
+/// tall as the panel at most: the comments give way and scroll, the reply field stays in sight.
+// ponytail: several long threads in one card share the height, each scrolling in its part; a scroll of the whole
+// card past some count of threads if that gets cramped
 fn card_body(s: &AppState, cx: &mut Cx<AppState>, card: &ReviewCardState) -> El {
     let th = t();
-    let mut content = col().key("review-card").w_full().padding(12.0);
+    let mut content = col().key("review-card").w_full().min_h(0.0).padding(12.0);
     let threads = pr_of(s).map(|p| p.threads.as_slice()).unwrap_or_default();
     for (i, id) in card.thread_ids.iter().enumerate() {
         let Some(thread) = threads.iter().find(|t| &t.id == id) else {
             continue;
         };
-        let mut one = col().key(format!("card/{id}")).w_full();
+        let mut one = col().key(format!("card/{id}")).w_full().shrink().min_h(0.0);
         if i > 0 {
             one = one
                 .mt(12.0)
                 .pt(12.0)
                 .child(el().pin(Some(0.0), Some(0.0), Some(0.0), None).h(1.0).fill(th.line));
         }
-        if thread.is_resolved || thread.can_resolve {
-            one = one.child(
-                row()
-                    .w_full()
-                    .mb(8.0)
-                    .items_center()
-                    .justify_between()
-                    .child(
-                        text(if thread.is_resolved { "Resolved" } else { "" })
-                            .font(ty::META)
-                            .color(th.faint),
-                    )
-                    .child(resolve_button(s, thread)),
-            );
+        one = one.child(
+            comment_list(s, cx, thread, true)
+                .key(format!("card/{id}/comments"))
+                .shrink()
+                .min_h(0.0)
+                .scroll(ScrollSpec { stick_bottom: false }),
+        );
+        if let Some(field) = reply_field(s, cx, &thread.id, None) {
+            one = one.child(field.mt(12.0));
         }
-        content = content.child(one.child(review_comments(s, cx, thread)));
+        content = content.child(one);
     }
     content
 }

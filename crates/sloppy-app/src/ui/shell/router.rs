@@ -274,6 +274,15 @@ pub fn reload(s: &mut AppState, b: &Bridge<AppState>, force: bool) {
     s.shell.restore = true;
 }
 
+/// A scene's start (`scenes.rs`): the first load over again with `k` set in the location. A scene runs after
+/// `init` has started loading `/`, and a location changed under that load shows an empty page.
+pub fn start_at(s: &mut AppState, k: &str, v: &str) {
+    s.shell.location.set(k, v);
+    s.shell.request = None;
+    let b = s.shell.bridge().clone();
+    reload(s, &b, true);
+}
+
 /// D1's own non-live queries (`get_pull_requests(main)`), 02 §4.3.
 pub fn refresh_queries(s: &mut AppState, b: &Bridge<AppState>) {
     // D1-WP5: the shared `get_pull_requests(main)` slot (strip + page)
@@ -420,6 +429,10 @@ fn deliver(s: &mut AppState, e: ShellEvent) {
 /// D5's StreamText reveal.
 pub fn poll(s: &mut AppState, now: f64, tx: &mut Tx) -> bool {
     let Some(b) = s.shell.bridge.clone() else { return false };
+    // a still or a script sees loaded pages: the frame waits for what's loading
+    if rune::is_headless() {
+        b.wait();
+    }
     let mut changed = false;
     if let Some(visible) = &s.shell.is_visible {
         let now = visible();

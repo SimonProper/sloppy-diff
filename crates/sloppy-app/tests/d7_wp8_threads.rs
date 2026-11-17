@@ -195,7 +195,9 @@ fn resolve_button_labels() {
     }
     let mut h = setup(two(), view);
     assert!(h.find_text("Resolve").is_some());
-    assert!(h.find_text("Unresolve").is_some());
+    // resolved: a pill that says so, and unresolves when pressed
+    assert!(h.find_text("Resolved").is_some());
+    assert_eq!(h.find_key("resolve/T2").unwrap()["label"], "Unresolve");
     change(&mut h, |s| {
         let busy = Resolving {
             busy: true,
@@ -206,8 +208,11 @@ fn resolve_button_labels() {
     assert!(h.find_text("Resolving…").is_some());
     let mut t = two();
     t[0].can_resolve = false;
+    t[1].can_resolve = false;
     let h = setup(t, view);
     assert!(h.find_key("resolve/T1").is_none(), "only when the viewer may resolve");
+    // a resolved thread still says so, with nothing to press
+    assert_ne!(h.find_key("resolve/T2").unwrap()["role"], "button");
 }
 
 #[test]
@@ -284,7 +289,7 @@ fn unplaced_threads_say_why() {
     let h = setup(two(), view);
     assert!(h.find_text("Outdated, the code changed since").is_some());
     assert!(h.find_text("On the whole file").is_some());
-    assert!(h.find_text("· resolved").is_some());
+    assert!(h.find_text("Resolved").is_some());
 }
 
 #[test]
@@ -447,4 +452,76 @@ fixture_only! {
         h.settle();
         assert!(!h.state().pr.menu.deleting["C1"].busy);
     }
+}
+
+#[test]
+fn a_long_comment_is_clamped_and_shows_more() {
+    let body = (0..40)
+        .map(|i| format!("paragraph {i}"))
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    let mut h = setup(
+        vec![thread("L", Some(3), vec![c("LC", &body, json!({}))], json!({}))],
+        started_view,
+    );
+    h.frame();
+    h.frame();
+    assert!(h.find_text("Show more").is_some(), "a long comment can be expanded");
+    // the border is drawn over the card's fills, the card's whole size
+    let rect = |h: &Headless<AppState>, k: &str| h.find_key(k).unwrap()["rect"].clone();
+    assert_eq!(rect(&h, "started/L/border"), rect(&h, "started/L"));
+    let clamped = h.find_key("started/L").unwrap()["rect"][3].as_f64().unwrap();
+    let path = |h: &Headless<AppState>| h.find_key("cm/LC/md").unwrap()["path"].clone();
+    let before = path(&h);
+    h.click("cm/LC/more");
+    h.frame();
+    h.frame();
+    // the same element expanded, not a new one built in its place (which flickers)
+    assert_eq!(path(&h), before);
+    assert!(h.find_text("Show less").is_some());
+    assert!(h.find_key("started/L").unwrap()["rect"][3].as_f64().unwrap() > clamped + 200.0);
+}
+
+#[test]
+fn a_long_comment_in_the_card_expands_and_the_card_scrolls() {
+    let body = (0..40)
+        .map(|i| format!("paragraph {i}"))
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    let mut h = setup(
+        vec![thread("T1", Some(3), vec![c("LC", &body, json!({}))], json!({}))],
+        mark_view,
+    );
+    if sloppy_core::fixtures::enabled() {
+        return; // the fake place_threads marks nothing
+    }
+    h.click("rv:T1");
+    for _ in 0..4 {
+        h.frame();
+    }
+    h.click("cm/LC/more");
+    h.frame();
+    h.frame();
+    let rect = |h: &Headless<AppState>, k: &str| -> Vec<f64> {
+        let r = h.find_key(k).unwrap_or_else(|| panic!("no {k}"))["rect"].clone();
+        (0..4).map(|i| r[i].as_f64().unwrap()).collect()
+    };
+    // the card as tall as its panel lets it be, the reply field inside it, the comments scrolling between
+    let (card, field) = (rect(&h, "review-card"), rect(&h, "cf/T1#field"));
+    // Resolve on the first comment's header row
+    let (resolve, time) = (rect(&h, "resolve/T1"), rect(&h, "cm/LC/time"));
+    assert!(
+        (resolve[1] + resolve[3] / 2.0 - time[1] - time[3] / 2.0).abs() < 1.0,
+        "{resolve:?} {time:?}"
+    );
+    assert_eq!(card[3], 560.0, "{card:?}");
+    assert!(
+        field[1] + field[3] < card[1] + card[3],
+        "the reply field in sight: {field:?} in {card:?}"
+    );
+    let body = rect(&h, "cm/LC/md");
+    h.scroll("card/T1/comments", -200.0);
+    h.frame();
+    assert!(rect(&h, "cm/LC/md")[1] < body[1] - 100.0, "the comments scroll");
+    assert_eq!(rect(&h, "cf/T1#field"), field, "the reply field stays");
 }

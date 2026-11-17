@@ -15,6 +15,7 @@ use super::comment_editor::{EditorProps, Text, comment_editor};
 use super::comment_field::{FieldProps, Run, comment_field};
 use super::comment_menu::comment_menu;
 use super::fresh::refresh;
+use super::resolve::resolve_button;
 use super::{avatar, gh_markdown};
 use crate::AppState;
 use crate::bridge::Bridge;
@@ -43,8 +44,7 @@ pub fn pr_of(s: &AppState) -> Option<&PullRequest> {
     s.page.diff.payload.selection.as_ref()?.pr.as_ref()
 }
 
-/// Tests: the page shows `pr` over `files`.
-#[cfg(any(test, feature = "testing"))]
+/// Tests and the playground's stories: the page shows `pr` over `files`.
 pub fn seed(s: &mut AppState, pr: PullRequest, files: std::sync::Arc<Vec<DiffFile>>) {
     let mut payload = sloppy_core::types::DiffPayload::no_diff(None);
     payload.files = files;
@@ -145,6 +145,17 @@ const CLAMP: f32 = 240.0;
 
 /// 70 §7.7. `threads`: how many review threads the comment started (overview).
 pub fn comment(s: &AppState, cx: &mut Cx<AppState>, c: &PrComment, threads: Option<usize>) -> El {
+    comment_with(s, cx, c, threads, None)
+}
+
+/// [`comment`], with `trailing` at the right end of its header, before the menu.
+pub(super) fn comment_with(
+    s: &AppState,
+    cx: &mut Cx<AppState>,
+    c: &PrComment,
+    threads: Option<usize>,
+    trailing: Option<El>,
+) -> El {
     let th = t();
     let ui = &s.pr.comments;
     let editing = ui.editing.get(&c.id);
@@ -188,8 +199,12 @@ pub fn comment(s: &AppState, cx: &mut Cx<AppState>, c: &PrComment, threads: Opti
                 let _ = tx.open_url(&url);
             }),
     );
-    if (c.editable.is_some() || c.deletable.is_some()) && editing.is_none() && saving.is_none() {
-        head = head.child(el().grow(1.0)).child(comment_menu(s, c));
+    let menu = (c.editable.is_some() || c.deletable.is_some()) && editing.is_none() && saving.is_none();
+    if menu || trailing.is_some() {
+        head = head.child(el().grow(1.0)).children(trailing);
+    }
+    if menu {
+        head = head.child(comment_menu(s, c));
     }
     let mut out = col().key(format!("cm/{}", c.id)).w_full().hover_group().child(head);
     if let Some(e) = editing {
@@ -224,11 +239,12 @@ fn clamped(s: &AppState, cx: &mut Cx<AppState>, c: &PrComment) -> Vec<El> {
         .key(content_key)
         .w_full()
         .child(gh_markdown(s, cx, &c.body_md, 12.5));
-    let mut body = col().w_full().pl(28.0).mt(2.0);
-    body = if expanded {
-        body.child(content)
-    } else {
-        let mut clip = el().w_full().max_h(CLAMP).clip_rounded(0.0).child(content);
+    // one tree clamped and expanded, only the cap and the fade coming and going: the content somewhere else in it
+    // would be built again, and flicker. A column: a row would stretch the content to the cap, and it would never
+    // measure as long
+    let mut clip = col().w_full().clip_rounded(0.0).child(content);
+    if !expanded {
+        clip = clip.max_h(CLAMP);
         if long {
             // the old mask: the bottom 30 % fades into the card
             clip = clip.child(
@@ -238,8 +254,8 @@ fn clamped(s: &AppState, cx: &mut Cx<AppState>, c: &PrComment) -> Vec<El> {
                     .a11y_hidden(),
             );
         }
-        body.child(clip)
-    };
+    }
+    let body = col().w_full().pl(28.0).mt(2.0).child(clip);
     let mut out = vec![body];
     if long {
         let id = c.id.clone();
@@ -312,12 +328,20 @@ pub(super) fn edit(s: &mut AppState, c: &PrComment) {
 
 // ---- ReviewComments ------------------------------------------------------------------------------------
 
+/// The thread's comments, one under the other. `resolve`: its resolve button in the first one's header, beside
+/// the menu.
+pub(super) fn comment_list(s: &AppState, cx: &mut Cx<AppState>, thread: &ReviewThread, resolve: bool) -> El {
+    let mut list = col().w_full().gap(12.0);
+    for (i, c) in thread.comments.iter().enumerate() {
+        let trailing = (resolve && i == 0).then(|| resolve_button(s, thread));
+        list = list.child(comment_with(s, cx, c, None, trailing));
+    }
+    list
+}
+
 /// 70 §7.11: the thread's comments, then its reply field when the page can reply.
 pub fn review_comments(s: &AppState, cx: &mut Cx<AppState>, thread: &ReviewThread) -> El {
-    let mut list = col().w_full().gap(12.0);
-    for c in &thread.comments {
-        list = list.child(comment(s, cx, c, None));
-    }
+    let list = comment_list(s, cx, thread, false);
     match reply_field(s, cx, &thread.id, None) {
         Some(field) => col().w_full().child(list).child(field.mt(12.0)),
         None => list,
