@@ -1,5 +1,6 @@
 //! owner: D1-WP4 — 10 §6.1–6.2 R1–R19, R60–R61; 02 §4.3: Shell (location, navigate, reload), the root view
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -7,6 +8,7 @@ use futures::FutureExt;
 use futures::StreamExt;
 use futures::channel::oneshot;
 use rune::{Cx, Drag, El, Key, KeyEvent, Phase, Transition, Tx, col, el};
+use sloppy_core::prefs::keys;
 use sloppy_core::types::{DiffMode, DiffPayload, PageData, repo_name};
 
 use super::page::{ShownDiff, View};
@@ -274,6 +276,34 @@ pub fn reload(s: &mut AppState, b: &Bridge<AppState>, force: bool) {
     s.shell.restore = true;
 }
 
+thread_local! {
+    /// the href `keep_location` stored last
+    static KEPT: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+/// Stores where the app is once it's there, for the next open to start from (`restore_location`). Not /theme, which
+/// is left by its own "back".
+pub fn keep_location(s: &AppState) {
+    if s.shell.navigating_to.is_some() || s.shell.location.route == Route::Theme {
+        return;
+    }
+    let href = s.shell.location.to_href();
+    KEPT.with_borrow_mut(|kept| {
+        if *kept != href {
+            sloppy_core::prefs().set_str(keys::LAST_LOCATION, &href);
+            *kept = href;
+        }
+    });
+}
+
+/// Starts where the app was when it was last open (`keep_location`), before the first load.
+pub fn restore_location(s: &mut AppState) {
+    let kept = sloppy_core::prefs().get_str(keys::LAST_LOCATION);
+    if let Some(to) = kept.as_deref().and_then(Location::parse_href) {
+        s.shell.location = to;
+    }
+}
+
 /// A scene's start (`scenes.rs`): the first load over again with `k` set in the location. A scene runs after
 /// `init` has started loading `/`, and a location changed under that load shows an empty page.
 pub fn start_at(s: &mut AppState, k: &str, v: &str) {
@@ -432,6 +462,10 @@ pub fn poll(s: &mut AppState, now: f64, tx: &mut Tx) -> bool {
     // a still or a script sees loaded pages: the frame waits for what's loading
     if rune::is_headless() {
         b.wait();
+    }
+    // a still, a script and the fixtures start where they say, and leave the real app's last place alone
+    if !rune::is_headless() && !sloppy_core::fixtures::enabled() {
+        keep_location(s);
     }
     let mut changed = false;
     if let Some(visible) = &s.shell.is_visible {

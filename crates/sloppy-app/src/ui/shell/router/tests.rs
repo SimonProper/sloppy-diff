@@ -399,3 +399,22 @@ fn url_view_maps_old_and_pr_only_values() {
     assert_eq!(url_view(&loc("/?view=map"), DiffMode::Range), View::Files);
     assert_eq!(url_view(&loc("/?view=map"), DiffMode::Pr), View::Files);
 }
+
+/// Where the app is is stored once it's there, and the next open starts from it; /theme and a place still loading
+/// aren't stored.
+#[test]
+fn the_last_location_is_kept_for_the_next_open() {
+    sloppy_core::init_for_tests();
+    let at = "/agents?repo=%2Fr%2Fdemo&session=abc";
+    let mut s = AppState::default();
+    s.shell.location = Location::parse_href(at).unwrap();
+    keep_location(&s);
+    s.shell.location = Location::new(Route::Theme);
+    keep_location(&s);
+    s.shell.location = Location::default();
+    s.shell.navigating_to = Some(Location::parse_href("/?repo=%2Fr%2Fother").unwrap());
+    keep_location(&s);
+    let mut next = AppState::default();
+    restore_location(&mut next);
+    assert_eq!(next.shell.location.to_href(), at);
+}

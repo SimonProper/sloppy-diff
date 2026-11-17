@@ -50,7 +50,21 @@ mod real {
         "DerivedData",
     ];
     /// Only skipped directly under the home folder; deeper folders with these names may be projects.
-    const SKIP_IN_HOME: [&str; 7] = ["Library", "Applications", "Movies", "Music", "Pictures", "Public", "go"];
+    /// Desktop, Documents and Downloads are the folders macOS asks about before an app reads them: a walk into
+    /// them asked on every fresh install, for repos that are seldom there. One that is there is opened with
+    /// Open folder (macOS asks then), or found by naming the folder in `REPO_ROOTS`.
+    const SKIP_IN_HOME: [&str; 10] = [
+        "Library",
+        "Applications",
+        "Movies",
+        "Music",
+        "Pictures",
+        "Public",
+        "go",
+        "Desktop",
+        "Documents",
+        "Downloads",
+    ];
     const MAX_FOLDERS: u64 = 200_000;
     const BUDGET: Duration = Duration::from_secs(10);
     const CONCURRENCY: usize = 32;
@@ -317,6 +331,22 @@ mod real {
             assert_eq!(iso_from_ms(1), "1970-01-01T00:00:00.001Z");
             assert_eq!(iso_from_ms(951_782_400_000), "2000-02-29T00:00:00.000Z");
             assert_eq!(iso_from_ms(4_102_444_799_999), "2099-12-31T23:59:59.999Z");
+        }
+
+        /// The folders macOS asks about are left alone under the home folder, and walked anywhere deeper.
+        #[test]
+        fn the_walk_stays_out_of_the_folders_macos_asks_about() {
+            let home = std::env::temp_dir().join(format!("sloppy-scan-{}", std::process::id()));
+            for d in ["Documents", "Downloads", "Desktop", "code/Documents"] {
+                std::fs::create_dir_all(home.join(d)).unwrap();
+            }
+            let names = |path: PathBuf| match read_folder(path, 0, 6.0, &home) {
+                Folder::Children(c) => c.into_iter().map(|(p, _)| p.file_name().unwrap().to_owned()).collect(),
+                Folder::Repo(_) => Vec::new(),
+            };
+            assert_eq!(names(home.clone()), ["code"]);
+            assert_eq!(names(home.join("code")), ["Documents"]);
+            std::fs::remove_dir_all(&home).unwrap();
         }
 
         #[test]

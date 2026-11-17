@@ -205,6 +205,8 @@ pub mod keys {
     pub const SIDEBAR_COMMITS_HEIGHT: &str = "sidebar-commits-height";
     pub const AGENTS_LAST_SESSION: &str = "agents-last-session";
     pub const AGENTS_TERMINAL: &str = "agents-terminal";
+    /// where the app was, as an href, for the next open
+    pub const LAST_LOCATION: &str = "last-location";
 
     pub fn theme_css(id: &str) -> String {
         format!("{THEME_CSS_PREFIX}{id}")

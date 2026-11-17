@@ -13,7 +13,7 @@ use sloppy_app::scenes::{SCENES, playground};
 use sloppy_app::ui::pr::Images;
 use sloppy_app::ui::shell::menu::menu_items;
 use sloppy_app::ui::shell::root;
-use sloppy_app::ui::shell::router::{poll, reload, window_key};
+use sloppy_app::ui::shell::router::{poll, reload, restore_location, window_key};
 use sloppy_app::ui::visual::ThemeStore;
 
 fn main() {
@@ -93,7 +93,11 @@ fn main() {
         })));
         let visible = handle.clone();
         s.shell.connect(Bridge::new(handle), move || visible.is_visible());
-        // D1-R10, D1-R60: the first open loads `/` with force
+        // it opens where it was last, unless it's told where (REPO) or runs on the fixtures
+        if !sloppy_core::fixtures::enabled() && sloppy_core::env::var("REPO").is_none() {
+            restore_location(&mut s);
+        }
+        // D1-R10, D1-R60: the first open loads the location (`/` the first time) with force
         let b = s.shell.bridge().clone();
         reload(&mut s, &b, true);
         s
