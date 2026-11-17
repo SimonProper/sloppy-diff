@@ -214,10 +214,10 @@ fn composer_empty() {
     });
     let card = rect(&h.find_key("chat/composer/card").unwrap());
     let field = rect(&h.find_key("field").unwrap());
-    // ui-design (36.png): the card's one inset, then the field, then the bottom row: margin-top 8, min-height 24
+    // ui-design (36.png): the card's one inset around the field, whose own last row holds the pickers and send
     let inset = sloppy_app::ui::chat::composer::INSET;
     assert_eq!(field[1] - card[1], inset, "the card's inset");
-    assert_eq!(card[3], inset + 40.0 + 8.0 + 24.0 + inset);
+    assert_eq!(card[3], inset + 40.0 + inset);
     // centred column at most 768 wide (window 800 − 20 padding = 780 > 768)
     let column = rect(&h.find_key("chat/composer").unwrap());
     assert_eq!(column[2], 768.0);
@@ -230,25 +230,18 @@ fn composer_filled() {
         composer(Composer {
             children: vec![el().key("field").h(40.0).w_full()],
             above: Some(text("above")),
-            below: Some(text("below")),
-            spent: Some("12.3k tokens · $0.04".into()),
             error: Some("Couldn't send".into()),
             notices: vec![text("a notice")],
             ..Default::default()
         })
     });
-    for s in ["above", "below", "12.3k tokens · $0.04", "Couldn't send", "a notice"] {
+    for s in ["above", "Couldn't send", "a notice"] {
         assert!(has_text(&h, s), "{s}");
     }
-    let spent = h.find_text("12.3k tokens").unwrap();
-    assert_eq!(
-        help(&h, spent["key"].as_str().unwrap()).as_deref(),
-        Some("What this conversation holds and has cost so far")
-    );
     let y = |s: &str| rect(&h.find_text(s).unwrap())[1];
     let card = rect(&h.find_key("chat/composer/card").unwrap());
     assert!(y("a notice") < card[1], "notices sit over the card");
-    assert!(y("above") < y("below"));
+    assert!(y("above") < rect(&h.find_key("field").unwrap())[1]);
     assert!(y("Couldn't send") > card[1] + card[3], "the error sits under the card");
 }
 

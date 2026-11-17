@@ -302,6 +302,7 @@ fn new_chat(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, on_jump: 
                 s.threads.new_chat = text;
                 s.threads.settle();
             })),
+            below: Some(chat_pickers(s, cx, None)),
             ..Default::default()
         },
     );
@@ -321,7 +322,6 @@ fn new_chat(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, on_jump: 
         })
     });
     let error = FAILURE.with_borrow(|f| (!f.is_empty()).then(|| f.clone()));
-    let below = chat_pickers(s, cx, None);
     col()
         .w_full()
         .children(took)
@@ -330,7 +330,6 @@ fn new_chat(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, on_jump: 
             key: "chat-dock/new".into(),
             children: vec![field],
             above: (!adding.is_empty()).then(|| added_lines(th, "", on_jump)),
-            below: Some(below),
             error,
             ..Default::default()
         }))

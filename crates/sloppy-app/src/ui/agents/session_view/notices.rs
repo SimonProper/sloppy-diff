@@ -142,6 +142,31 @@ pub(super) fn field(
     } else {
         None
     };
+    // how the agent works, beside the send button of the field it is told what to do in
+    let shown = (v.session.map(|x| (x.mode, x.model.clone(), x.effort))).or_else(|| sv.pickers.clone());
+    let below = shown.map(|(mode, model, effort)| {
+        agent_pickers(
+            s,
+            cx,
+            PickersProps {
+                repo: p.repo.clone(),
+                mode: Some(mode),
+                model: model.unwrap_or_else(|| "default".into()),
+                effort: effort.unwrap_or(Effort::Default),
+                on_mode: Some(Rc::new(|s: &mut AppState, _: &mut Tx, mode: Mode| change_mode(s, mode))),
+                on_model: Rc::new(|s: &mut AppState, _: &mut Tx, model: String| {
+                    let Some((repo, id)) = following(s) else { return };
+                    act(s, async move { sloppy_agents::change_model(&repo, &id, model).await });
+                }),
+                on_effort: Rc::new(|s: &mut AppState, _: &mut Tx, effort: Effort| {
+                    let Some((repo, id)) = following(s) else { return };
+                    act(s, async move { sloppy_agents::change_effort(&repo, &id, effort).await });
+                }),
+                shortcut: true,
+                provider: AgentProvider::Claude,
+            },
+        )
+    });
     let input = chat_field(
         &sv.field,
         |s: &mut AppState| &mut s.agents.session_view.field,
@@ -176,34 +201,11 @@ pub(super) fn field(
                 }
             })),
             on_shift_tab: Some(Rc::new(|s: &mut AppState, _: &mut Tx| cycle_mode(s))),
+            below,
+            spent,
             ..ChatFieldOpts::default()
         },
     );
-    // how the agent works, under the field it is told what to do in
-    let shown = (v.session.map(|x| (x.mode, x.model.clone(), x.effort))).or_else(|| sv.pickers.clone());
-    let below = shown.map(|(mode, model, effort)| {
-        agent_pickers(
-            s,
-            cx,
-            PickersProps {
-                repo: p.repo.clone(),
-                mode: Some(mode),
-                model: model.unwrap_or_else(|| "default".into()),
-                effort: effort.unwrap_or(Effort::Default),
-                on_mode: Some(Rc::new(|s: &mut AppState, _: &mut Tx, mode: Mode| change_mode(s, mode))),
-                on_model: Rc::new(|s: &mut AppState, _: &mut Tx, model: String| {
-                    let Some((repo, id)) = following(s) else { return };
-                    act(s, async move { sloppy_agents::change_model(&repo, &id, model).await });
-                }),
-                on_effort: Rc::new(|s: &mut AppState, _: &mut Tx, effort: Effort| {
-                    let Some((repo, id)) = following(s) else { return };
-                    act(s, async move { sloppy_agents::change_effort(&repo, &id, effort).await });
-                }),
-                shortcut: true,
-                provider: AgentProvider::Claude,
-            },
-        )
-    });
     // a stream error shows in `failure` too
     let failure = if sv.failure.is_empty() {
         sv.live.q.error.clone()
@@ -214,8 +216,6 @@ pub(super) fn field(
         key: chrome.to_string(),
         children: vec![input],
         above: p.attached.take(),
-        below,
-        spent,
         error: failure,
         notices: notices(s, prefix, v, &p.on_fork),
         column: p.docked,

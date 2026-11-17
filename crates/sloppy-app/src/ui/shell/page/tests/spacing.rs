@@ -182,20 +182,21 @@ fn composer_view(s: &AppState, _: &mut rune::Cx<AppState>) -> rune::El {
             key: "c".into(),
             placeholder: "Ask".into(),
             bare: true,
+            below: Some(rune::el().key("pill").size(80.0, 24.0)),
             ..ChatFieldOpts::default()
         },
     );
     composer(Composer {
         children: vec![field],
-        below: Some(rune::el().key("pill").size(80.0, 24.0)),
         ..Composer::default()
     })
 }
 
-/// 36.png: the text, the send button and the pickers sit one inset from the composer's edges.
+/// 36.png: the send button and the pickers sit one inset from the composer's edges, in one row at its foot; the
+/// text a little further in from the sides, which evens out the air its line box has over the capitals.
 #[test]
 fn the_composer_insets_its_text_and_pills_equally() {
-    use crate::ui::chat::composer::INSET;
+    use crate::ui::chat::composer::{INSET, TEXT_INDENT};
     let mut h = crate::testing::Headless::new(AppState::default(), composer_view, (800.0, 400.0));
     h.frame();
     let els = h.rt.elements();
@@ -206,9 +207,12 @@ fn the_composer_insets_its_text_and_pills_equally() {
         .unwrap()
         .rect;
     let (pill, send) = (rect(&els, "pill"), rect(&els, "chat-field/send"));
-    assert_eq!(text[0] - card[0], INSET, "text left");
+    assert_eq!(text[0] - card[0], INSET + TEXT_INDENT, "text left");
     assert_eq!(pill[0] - card[0], INSET, "pills left");
     assert_eq!(text[1] - card[1], INSET, "top");
     assert_eq!(card[1] + card[3] - pill[1] - pill[3], INSET, "bottom");
     assert_eq!(card[0] + card[2] - send[0] - send[2], INSET, "send right");
+    // with no token count beside it too: the button in the corner, on the pills' line
+    assert_eq!(card[1] + card[3] - send[1] - send[3], INSET, "send bottom");
+    assert_eq!(send[1], pill[1], "one row");
 }

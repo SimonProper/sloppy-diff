@@ -541,17 +541,16 @@ pub fn conversation(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, p
                 s.threads.replies.insert(field_id.clone(), text);
                 s.threads.settle();
             })),
+            below: Some(chat_pickers(s, cx, Some(&id))),
+            spent: (!spent.is_empty()).then_some(spent),
             ..Default::default()
         },
     );
     let adding = threads.attached.get(&id).is_some_and(|a| !a.is_empty());
-    let below = chat_pickers(s, cx, Some(&id));
     let foot = composer(Composer {
         key: p.key.clone(),
         children: vec![field],
         above: adding.then(|| added_lines(threads, &id, p.on_jump.clone())),
-        below: Some(below),
-        spent: (!spent.is_empty()).then_some(spent),
         error: failure,
         ..Default::default()
     });

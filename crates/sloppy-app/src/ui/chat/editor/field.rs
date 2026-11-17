@@ -15,6 +15,7 @@ use super::markdown::serialize;
 use super::mentions::MentionMenu;
 use super::vim::{Mode, Vim};
 use crate::AppState;
+use crate::ui::chat::composer;
 use crate::ui::visual::primitives::shadows;
 use crate::ui::visual::{Depth, Icon, Radius, Spinner, alpha, icon, mix_oklab, spinner, t, ty};
 
@@ -72,6 +73,8 @@ pub struct EditorOpts {
     pub key: String,
     /// also the accessible label (D5-R122)
     pub placeholder: String,
+    /// lines tall with nothing typed (0 = 1)
+    pub rows: usize,
     /// the fence language for ```` ``` ```` rules and `suggestion` blocks (D5-R113, R114, R117)
     pub language: Option<String>,
     /// `@` offers people too, not only files (D5-R119)
@@ -290,11 +293,12 @@ pub fn editor(
             }
         });
     }
-    // 22 tall, growing to 480 (the old min(50vh, 480): Rune has no viewport units here), then scrolling
+    // `rows` lines of 22 tall, growing to 480 (the old min(50vh, 480): Rune has no viewport units here), then
+    // scrolling
     let mut out = col()
         .w_full()
         .min_w(0.0)
-        .child(rune::auto_grow(input, 1, 22).max_h(480.0));
+        .child(rune::auto_grow(input, o.rows.max(1), 22).max_h(480.0));
     if st.edit.focused
         && let Some(at) = st.open_mention()
     {
@@ -372,6 +376,10 @@ pub struct ChatFieldOpts {
     pub bare: bool,
     /// in the row, after the context chip
     pub trailing: Option<El>,
+    /// at the row's start: the pickers of how it's answered
+    pub below: Option<El>,
+    /// 11 px `faint`, before the hint: what the conversation holds and has cost
+    pub spent: Option<String>,
     /// ⌘↵ or the button, with `value().trim()`
     pub on_send: Option<Rc<dyn Fn(&mut AppState, &mut Tx, String)>>,
     pub on_tab: Option<Rc<dyn Fn(&mut AppState, &mut Tx) -> bool>>,
@@ -409,6 +417,8 @@ pub fn chat_field(
         EditorOpts {
             key: o.key,
             placeholder: o.placeholder,
+            // a composer's card: room to write in before anything's typed, and still much wider than tall
+            rows: if o.bare { composer::ROWS } else { 1 },
             language: o.language,
             people: o.people,
             autofocus: o.autofocus,
@@ -470,13 +480,23 @@ pub fn chat_field(
             .radius(6.0)
             .px(6.0)
     });
+    let spent = o.spent.map(|spent| {
+        text(spent)
+            .key("chat-field/spent")
+            .font(ty::META.features(ty::TNUM))
+            .color(th.faint)
+            .help("What this conversation holds and has cost so far")
+    });
+    // one row under the text, so the send button is in the card's corner whatever else the row holds
     let bar = row()
-        .h(24.0)
+        .min_h(24.0)
         .gap(8.0)
         .center_y()
+        .children(o.below)
         .children(context)
         .children(o.trailing)
         .child(el().grow(1.0))
+        .children(spent)
         // keyed: a trailing button coming or going would renumber it, and it would fade out and in
         .child(text(hint).key("chat-field/hint").font(ty::META).color(th.muted))
         .child(button);
@@ -487,12 +507,20 @@ pub fn chat_field(
     } else {
         mix_oklab(th.fg, 12.0, th.line)
     };
-    let frame = col().w_full().gap(8.0).child(field).child(bar);
-    // bare, the card around it sets the inset (`composer::INSET`)
+    // bare, the card around it sets the inset (`composer::INSET`). The text sits `TEXT_INDENT` further in: its
+    // line box has ~6 px of air over the capitals and none beside them, so flush it looks lower than it is far in
     if o.bare {
-        return frame;
+        return col()
+            .w_full()
+            .gap(8.0)
+            .child(col().w_full().px(composer::TEXT_INDENT).child(field))
+            .child(bar);
     }
-    frame
+    col()
+        .w_full()
+        .gap(8.0)
+        .child(field)
+        .child(bar)
         .radius((th.radius(Radius::Xxl) - 8.0).max(0.0))
         .pt(10.0)
         .pr(8.0)

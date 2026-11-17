@@ -164,6 +164,22 @@ pub fn new_session(s: &AppState, cx: &mut Cx<AppState>, p: &Page) -> El {
         );
     }
 
+    let (mode, model, effort) = picked(s);
+    let pickers = agent_pickers(
+        s,
+        cx,
+        PickersProps {
+            repo: p.repo.clone(),
+            mode: Some(mode),
+            model,
+            effort,
+            on_mode: Some(Rc::new(|s: &mut AppState, _: &mut Tx, m: Mode| s.agents.mode = Some(m))),
+            on_model: Rc::new(|s: &mut AppState, _: &mut Tx, m: String| s.agents.model = Some(m)),
+            on_effort: Rc::new(|s: &mut AppState, _: &mut Tx, e: Effort| s.agents.effort = Some(e)),
+            shortcut: true,
+            provider: AgentProvider::Claude,
+        },
+    );
     let repo = p.repo.clone();
     let tgt = target.clone();
     let field = chat_field(
@@ -191,23 +207,8 @@ pub fn new_session(s: &AppState, cx: &mut Cx<AppState>, p: &Page) -> El {
                 s.agents.mode = Some(next_mode(picked(s).0));
                 true
             })),
+            below: Some(pickers),
             ..ChatFieldOpts::default()
-        },
-    );
-    let (mode, model, effort) = picked(s);
-    let pickers = agent_pickers(
-        s,
-        cx,
-        PickersProps {
-            repo: p.repo.clone(),
-            mode: Some(mode),
-            model,
-            effort,
-            on_mode: Some(Rc::new(|s: &mut AppState, _: &mut Tx, m: Mode| s.agents.mode = Some(m))),
-            on_model: Rc::new(|s: &mut AppState, _: &mut Tx, m: String| s.agents.model = Some(m)),
-            on_effort: Rc::new(|s: &mut AppState, _: &mut Tx, e: Effort| s.agents.effort = Some(e)),
-            shortcut: true,
-            provider: AgentProvider::Claude,
         },
     );
     // ⇧⇥ in its text cycles the mode (the field's `on_shift_tab`); from a non-text control, the card's `on_key`
@@ -228,8 +229,7 @@ pub fn new_session(s: &AppState, cx: &mut Cx<AppState>, p: &Page) -> El {
                 s.agents.mode = Some(next_mode(picked(s).0));
                 true
             })
-            .child(field)
-            .child(row().mt(8.0).justify_between().items_center().child(pickers)),
+            .child(field),
         Depth::Float,
     );
 

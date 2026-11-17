@@ -102,6 +102,7 @@ fn view(_: &AppState, _: &mut Cx<AppState>) -> El {
             EditorOpts {
                 key: c.key.clone(),
                 placeholder: "Reply".into(),
+                rows: 1,
                 language: c.language.clone(),
                 people: c.people,
                 autofocus: c.autofocus,
