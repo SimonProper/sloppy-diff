@@ -31,6 +31,11 @@ fn invalidate_never_pends_and_resolves_on_the_new_diff() {
 }
 
 #[test]
+fn a_working_tree_change_reloads_its_diff_and_once_more_for_one_meanwhile() {
+    cases::a_working_tree_change_reloads_its_diff_and_once_more_for_one_meanwhile();
+}
+
+#[test]
 fn a_navigation_in_between_resolves_it() {
     cases::a_navigation_in_between_resolves_it();
 }

@@ -32,6 +32,22 @@ pub(crate) fn listen(main: &str) -> watch::Receiver<u64> {
     sender(main).subscribe()
 }
 
+/// How many changes the watcher has told of in each worktree, by its path. A snapshot carries them
+/// (`WorktreeSnapshot::changes`): an edit that swaps one line for another leaves the rest of it equal.
+static CHANGES: LazyLock<Mutex<HashMap<String, u64>>> = LazyLock::new(Mutex::default);
+
+pub(crate) fn changes(path: &str) -> u64 {
+    let changes = CHANGES.lock().unwrap_or_else(|e| e.into_inner());
+    changes.get(path).copied().unwrap_or(0)
+}
+
+fn count<'a>(paths: impl Iterator<Item = &'a String>) {
+    let mut changes = CHANGES.lock().unwrap_or_else(|e| e.into_inner());
+    for path in paths {
+        *changes.entry(path.clone()).or_default() += 1;
+    }
+}
+
 /// folders a change in is the build's or the packages', never the work
 const IGNORED: [&str; 8] = [
     ".git",
@@ -133,25 +149,28 @@ impl Watchers {
         if !changed {
             return;
         }
-        let all: HashSet<Watched> = self.watching.values().flatten().cloned().collect();
-        let (old, main) = (self.watcher.take(), self.main.clone());
+        let (old, main, watching) = (self.watcher.take(), self.main.clone(), self.watching.clone());
+        let restarted = old.is_some();
         // off the runtime: a stream's start (and stop) blocks
         self.watcher = tokio::task::spawn_blocking(move || {
             drop(old);
-            watcher(main, all)
+            watcher(main, watching)
         })
         .await
         .ok()
         .flatten();
         // whatever changed while no stream ran (and, first time, since the snapshot was read)
+        if restarted {
+            count(self.watching.keys());
+        }
         notify(&self.main);
     }
 }
 
 /// Tells `main`'s listeners of any change but a read in what's watched. None when nothing can be
 /// watched (gone, or more than the system will watch): focus still reads it again.
-fn watcher(main: String, all: HashSet<Watched>) -> Option<RecommendedWatcher> {
-    let rules: Vec<Watched> = all.iter().cloned().collect();
+fn watcher(main: String, watching: HashMap<String, Vec<Watched>>) -> Option<RecommendedWatcher> {
+    let all: HashSet<Watched> = watching.values().flatten().cloned().collect();
     let tell = move |event: notify::Result<Event>| {
         // a watch error is swallowed, as above
         let Ok(event) = event else { return };
@@ -159,7 +178,14 @@ fn watcher(main: String, all: HashSet<Watched>) -> Option<RecommendedWatcher> {
         if matches!(event.kind, EventKind::Access(_)) {
             return;
         }
-        if event.paths.iter().any(|p| rules.iter().any(|w| w.tells(p))) {
+        // the worktrees it's a change in: the folder they share is every one's
+        let mut told = watching
+            .iter()
+            .filter(|(_, rules)| event.paths.iter().any(|p| rules.iter().any(|w| w.tells(p))))
+            .map(|(path, _)| path)
+            .peekable();
+        if told.peek().is_some() {
+            count(told);
             notify(&main);
         }
     };
@@ -228,7 +254,9 @@ mod tests {
         let (r, mut told, _w) = followed().await;
         let a = format!("{}/a.txt", r.root());
         // POST-V1(PV8): the edit is not told on Linux
+        let before = changes(r.root());
         assert!(tells(&mut told, || std::fs::write(&a, "two\n").unwrap()).await, "edit");
+        assert!(changes(r.root()) > before, "the edit counted");
         assert!(tells(&mut told, || drop(r.git(&["add", "a.txt"]))).await, "add");
         assert!(
             tells(&mut told, || drop(r.git(&["commit", "-qm", "second"]))).await,

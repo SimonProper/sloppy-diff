@@ -6,7 +6,8 @@ use std::path::PathBuf;
 use sloppy_core::process::Cmd;
 use sloppy_core::{Error, Failure, GitError, Result};
 
-/// `git -C <cwd> <args…>`: logged, plain inherited env, 256 MiB stdout cap, no timeout (D3a-R1).
+/// `git -C <cwd> <args…>`: logged, the inherited env, 256 MiB stdout cap, no timeout (D3a-R1). A read doesn't
+/// refresh the index: it's watched (`sloppy_agents`' Watchers), and a diff reloaded for a change would be one.
 pub async fn git(cwd: &str, args: &[&str]) -> Result<String, GitError> {
     // C-R19: no spawn cwd, the -C dir goes on the error instead (gaps/C-WP5.md 3)
     Cmd::new("git")
@@ -14,6 +15,7 @@ pub async fn git(cwd: &str, args: &[&str]) -> Result<String, GitError> {
         .args(args)
         .display_args(args.iter().map(|a| a.to_string()).collect())
         .max_output(256 * 1024 * 1024)
+        .env("GIT_OPTIONAL_LOCKS", "0")
         .logged("git", format!("{} in {cwd}", args.join(" ")))
         .output()
         .await

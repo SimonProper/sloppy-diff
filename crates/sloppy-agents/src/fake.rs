@@ -173,6 +173,7 @@ pub fn follow_worktrees(repo: String, fetch: bool) -> impl Stream<Item = Result<
         }],
         base: Some("origin/main".into()),
         fetch: FetchState::default(),
+        changes: Default::default(),
     };
     futures::stream::once(async { Ok(snapshot) })
 }

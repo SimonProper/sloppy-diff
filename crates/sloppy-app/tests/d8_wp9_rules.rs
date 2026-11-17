@@ -256,6 +256,7 @@ fn mount(trees: Vec<WorktreeStatus>) -> Headless<AppState> {
             error: Some("no network".into()),
             fetching: false,
         },
+        changes: Default::default(),
     }));
     let mut h = Headless::new(AppState::default(), view, (1000.0, 900.0));
     let b = Bridge::for_test(h.updates());

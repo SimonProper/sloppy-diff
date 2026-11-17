@@ -13,7 +13,7 @@ use rune::{
     row, text, text_input,
 };
 use sloppy_agents::fuzzy::fzf;
-use sloppy_core::types::{Anchor, DiffFile, DiffLine};
+use sloppy_core::types::{Anchor, DiffFile, DiffLine, WholeFile};
 
 use super::files_host;
 use crate::AppState;
@@ -65,8 +65,13 @@ pub struct Browse {
     hits: Rc<Vec<Hit>>,
     /// the file open: its path, then it as a diff (None while it's read)
     file: Option<(String, Option<Result<Arc<Vec<DiffFile>>, String>>)>,
-    /// bumped per file shown: the host's `files_version`
+    /// bumped per content shown, a file read again too: the host's `files_version`
     version: u64,
+    /// bumped per file chosen: what the panel's rows and viewport are keyed by, so one read again stays mounted
+    /// and where it's scrolled to
+    chosen: u64,
+    /// bumped per read started: only the last one's file is shown
+    reading: u64,
     /// the agents page's panel, as dragged
     pub panel_width: Option<f32>,
     /// the agents page's file in the session's place, not beside it
@@ -92,6 +97,8 @@ impl Browse {
 pub struct Shown {
     pub files: Arc<Vec<DiffFile>>,
     pub files_version: u64,
+    /// the same for as long as it's the same file, read again or not
+    pub chosen: u64,
     /// in place of the file: it's being read, or why it can't be shown
     pub note: Option<String>,
 }
@@ -109,6 +116,7 @@ pub fn shown(s: &AppState, repo: &str, rev: &str) -> Option<Shown> {
         files,
         // far from the diff's own versions
         files_version: u64::MAX - b.version,
+        chosen: b.chosen,
         note,
     })
 }
@@ -186,35 +194,62 @@ fn choose(s: &mut AppState, path: String) {
     let b = &mut s.page.browse;
     b.finding = false;
     b.version += 1;
+    b.chosen += 1;
     b.sel = None;
     b.file = Some((path.clone(), None));
-    let (repo, rev) = b.of.clone();
-    let version = b.version;
+    read(s, path, true);
+}
+
+/// The working trees at these paths changed: the file open from one is read again. What's shown stays until it's
+/// read, and stays where it's scrolled to.
+pub fn reread(s: &mut AppState, changed: &[String]) {
+    let b = &s.page.browse;
+    // one still being read is read as it is now
+    let Some((path, Some(_))) = &b.file else { return };
+    if b.of.1.is_empty() && changed.contains(&b.of.0) {
+        read(s, path.clone(), false);
+    }
+}
+
+/// Reads the file open; `top`: it's another file, shown from its first line.
+fn read(s: &mut AppState, path: String, top: bool) {
+    let b = &mut s.page.browse;
+    b.reading += 1;
+    let ((repo, rev), reading) = (b.of.clone(), b.reading);
     s.shell.bridge().clone().command(
         // ponytail: the whole file is read and highlighted whatever its size; cap it (1 MB, as the others do)
         // in `read_file_at` once a generated file stalls this
         async move { sloppy_diff::get_whole_file(&repo, &rev, &path).await.map(|w| (path, w)) },
-        move |s: &mut AppState, tx, got| {
-            let b = &mut s.page.browse;
-            if b.version != version || b.file.is_none() {
-                return;
-            }
-            let got = got.map_err(|e| e.to_string()).and_then(|(path, w)| {
-                if w.text.iter().any(|l| l.contains('\0')) {
-                    return Err("a binary file, not shown".to_string());
-                }
-                Ok((Arc::new(vec![sloppy_chat::whole_as_diff(&path, &w)]), path))
-            });
-            b.version += 1;
-            b.file = match got {
-                Ok((files, path)) => Some((path, Some(Ok(files)))),
-                Err(e) => b.file.take().map(|(path, _)| (path, Some(Err(e)))),
-            };
-            if s.shell.location().route == Route::Diff {
-                tx.scroll_to_instant(files_host::VIEWPORT, 0.0, 0.0);
-            }
-        },
+        move |s: &mut AppState, tx, got| landed(s, tx, reading, top, got.map_err(|e| e.to_string())),
     );
+}
+
+/// The read numbered `reading` is done: its file shown, unless another was started since or the file was closed.
+fn landed(s: &mut AppState, tx: &mut Tx, reading: u64, top: bool, got: Result<(String, WholeFile), String>) {
+    let b = &mut s.page.browse;
+    if b.reading != reading || b.file.is_none() {
+        return;
+    }
+    let got = got.and_then(|(path, w)| {
+        if w.text.iter().any(|l| l.contains('\0')) {
+            return Err("a binary file, not shown".to_string());
+        }
+        Ok((Arc::new(vec![sloppy_chat::whole_as_diff(&path, &w)]), path))
+    });
+    // read again and as it was: nothing to show anew
+    if let (Ok((files, _)), Some((_, Some(Ok(shown))))) = (&got, &b.file)
+        && files == shown
+    {
+        return;
+    }
+    b.version += 1;
+    b.file = match got {
+        Ok((files, path)) => Some((path, Some(Ok(files)))),
+        Err(e) => b.file.take().map(|(path, _)| (path, Some(Err(e)))),
+    };
+    if top && s.shell.location().route == Route::Diff {
+        tx.scroll_to_instant(files_host::VIEWPORT, 0.0, 0.0);
+    }
 }
 
 /// ⌘P finds a file (global, so it closes the finder it opened); Esc leaves the file open for the diff.
@@ -348,7 +383,7 @@ pub fn panel(s: &AppState, cx: &Cx<AppState>, repo: &str, rev: &str) -> Option<E
             .padding(16.0)
             .child(text(note).font(ty::ROW).color(th.muted).wrap())
     } else {
-        let (files, version) = (b.files.clone(), b.files_version);
+        let (files, version, chosen) = (b.files.clone(), b.files_version, b.chosen);
         let (of, path) = (b.files.clone(), path.clone());
         let gutter = lines.to_string().len();
         // "Add to chat" just under where the selection ends on screen, as the diff's offer (R41): placed from the
@@ -356,7 +391,7 @@ pub fn panel(s: &AppState, cx: &Cx<AppState>, repo: &str, rev: &str) -> Option<E
         // a child of the last line's row, so it scrolls with it: (row index, left, top) inside that row.
         let offer = s.page.browse.sel.as_ref().and_then(|a| {
             let i = a.end? as usize - 1;
-            let r = cx.window_layout(&format!("browse-panel/{version}/{i}"))?;
+            let r = cx.window_layout(&format!("browse-panel/{chosen}/{i}"))?;
             // the lowest box, the rightmost of those: where the selection ends. Out of sight: the row's end
             let ends = cx.selection_rects().into_iter().map(|x| (x[1] + x[3], x[0] + x[2]));
             let (bottom, right) = ends
@@ -388,13 +423,13 @@ pub fn panel(s: &AppState, cx: &Cx<AppState>, repo: &str, rev: &str) -> Option<E
             .virtual_rows(
                 lines,
                 ROW,
-                move |_, i| Cow::Owned(format!("browse-panel/{version}/{i}")),
+                move |_, i| Cow::Owned(format!("browse-panel/{chosen}/{i}")),
                 move |s: &AppState, i| {
                     let th = t();
                     let c = code(&th, &files[0].hunks[0].lines[i], false, &[]);
                     let offer = offer.filter(|o| o.0 == i).map(|o| add_offer().absolute(o.1, o.2));
                     row()
-                        .key(format!("browse-panel/{version}/{i}"))
+                        .key(format!("browse-panel/{chosen}/{i}"))
                         .w_full()
                         .items_start()
                         .child(
@@ -407,7 +442,7 @@ pub fn panel(s: &AppState, cx: &Cx<AppState>, repo: &str, rev: &str) -> Option<E
                         )
                         .child(
                             rich(c.text, c.spans)
-                                .key(format!("browse-panel/{version}/{i}/code"))
+                                .key(format!("browse-panel/{chosen}/{i}/code"))
                                 .font(ty::CODE)
                                 .color(th.fg)
                                 .pl(12.0)
@@ -424,7 +459,7 @@ pub fn panel(s: &AppState, cx: &Cx<AppState>, repo: &str, rev: &str) -> Option<E
             .virtual_rows_version(version);
         // keyed by the file: another one starts at its top
         col()
-            .key(format!("browse-panel/viewport/{version}"))
+            .key(format!("browse-panel/viewport/{chosen}"))
             .grow(1.0)
             .min_h(0.0)
             .w_full()
@@ -572,6 +607,46 @@ mod tests {
         b.changed = HashSet::from(["a/other.rs".to_string()]);
         rehit(&mut b);
         assert_eq!(b.hits[0].path(), "a/other.rs");
+    }
+
+    /// 400 lines, the 151st as given: long enough to scroll.
+    fn whole(line: &str) -> Result<(String, WholeFile), String> {
+        let mut text: Vec<String> = (1..=400).map(|i| format!("line {i}")).collect();
+        text[150] = line.into();
+        Ok(("a.rs".into(), WholeFile { text, tokens: vec![] }))
+    }
+
+    #[test]
+    fn a_file_read_again_stays_mounted_and_where_its_scrolled_to() {
+        use crate::testing::Headless;
+        sloppy_core::init_for_tests();
+        fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
+            col().size(600.0, 400.0).children(panel(s, cx, "/r", ""))
+        }
+        let mut h = Headless::new(AppState::default(), view, (600.0, 400.0));
+        let b = &mut h.state_mut().page.browse;
+        b.of = ("/r".into(), String::new());
+        b.file = Some(("a.rs".into(), None));
+        h.rt.update(|s, tx| landed(s, tx, 0, true, whole("as it was")));
+        h.frame();
+        h.scroll("browse-panel/viewport/0", -150.0 * ROW);
+        h.frame();
+        let row = |h: &Headless<AppState>| h.find_key("browse-panel/0/150").map(|e| e["rect"].clone());
+        let at = row(&h).expect("scrolled to line 151");
+        assert!(h.find_text("as it was").is_some());
+
+        // the agent's edit: the same file, read again
+        h.rt.update(|s, tx| landed(s, tx, 0, false, whole("as the agent left it")));
+        h.frame();
+        h.frame();
+        assert!(h.find_text("as the agent left it").is_some(), "the new text is shown");
+        assert!(h.find_text("as it was").is_none());
+        assert_eq!(row(&h), Some(at), "the same row, mounted where it was");
+        assert!(h.find_key("browse-panel/viewport/0").is_some(), "the viewport wasn't remounted");
+        // read again and found as it was: nothing shown anew
+        let version = h.state().page.browse.version;
+        h.rt.update(|s, tx| landed(s, tx, 0, false, whole("as the agent left it")));
+        assert_eq!(h.state().page.browse.version, version);
     }
 
     #[test]

@@ -96,6 +96,7 @@ fn boot(
                 worktrees,
                 base: None,
                 fetch: FetchState::default(),
+                changes: Default::default(),
             };
             Bridge::<AppState>::set(&mut s.shell.strip.trees.q, snap);
         }

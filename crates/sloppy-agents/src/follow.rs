@@ -10,7 +10,7 @@ use sloppy_core::types::{WorktreeSnapshot, WorktreeStatus};
 use crate::sessions::{self, list_sessions};
 use crate::settings::load_settings;
 use crate::sync::{base_ref, fetch_if_due, fetch_state, pull, strip_remote, sync_of};
-use crate::watch::{Watchers, listen};
+use crate::watch::{Watchers, changes, listen};
 use crate::worktrees::{list_worktrees, main_checkout};
 
 /// what's left after a burst of changes before it's read again, a rebase rewriting many files
@@ -46,6 +46,7 @@ async fn snapshot(main: &str) -> Result<WorktreeSnapshot> {
         })
         .collect();
     Ok(WorktreeSnapshot {
+        changes: paths.iter().map(|p| (p.clone(), changes(p))).collect(),
         worktrees,
         base,
         fetch: fetch_state(main),

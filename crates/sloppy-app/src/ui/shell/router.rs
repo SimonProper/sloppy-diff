@@ -505,6 +505,8 @@ pub fn poll(s: &mut AppState, now: f64, tx: &mut Tx) -> bool {
     changed |= crate::ui::agents::session_view::poll(s);
     // 70 §3.4: an image handed out finished decoding (or failed)
     changed |= s.pr.images.as_mut().is_some_and(crate::ui::pr::Images::poll);
+    // an agent's edit, a commit: what's shown of a working tree follows it (the reload shows itself landing)
+    fresh::poll_worktrees(s, &b);
     changed | fresh::poll(s, tx, &b)
 }
 
@@ -701,6 +703,51 @@ pub mod fixture_cases {
         assert_eq!(h.state().page.panel_width, Some(517.0));
         assert_eq!(h.state().page.scrolled.get(&View::Files), Some(&730.0));
         assert_eq!(h.state().page.asked_running, "unsaved client state");
+    }
+
+    /// The watcher's counts for the working tree shown and for another, as the strip's snapshot would bring them,
+    /// then a poll.
+    fn counted(h: &mut Headless<AppState>, repo: &str, n: u64, other: u64) {
+        let snap = sloppy_core::types::WorktreeSnapshot {
+            worktrees: vec![],
+            base: None,
+            fetch: Default::default(),
+            changes: [(repo.to_string(), n), ("/another".to_string(), other)].into(),
+        };
+        run(h, |s, _, tx| {
+            Bridge::<AppState>::set(&mut s.shell.strip.trees.q, snap);
+            poll(s, 1.0, tx);
+        });
+    }
+
+    pub fn a_working_tree_change_reloads_its_diff_and_once_more_for_one_meanwhile() {
+        let mut h = boot();
+        let repo = run(&mut h, |s, _, _| {
+            let d = s.shell.data.as_mut().unwrap();
+            d.mode = DiffMode::Worktree;
+            d.repo.clone()
+        });
+        let before = h.state().page.threads_version;
+        counted(&mut h, &repo, 1, 1);
+        assert!(!h.state().pr.fresh.busy, "first seen, it has changed nothing yet");
+        counted(&mut h, &repo, 1, 2);
+        assert!(!h.state().pr.fresh.busy, "another worktree's change isn't this one's");
+        counted(&mut h, &repo, 2, 2);
+        assert!(h.state().pr.fresh.busy, "a change reloads at once, no quiet time");
+        counted(&mut h, &repo, 3, 2);
+        counted(&mut h, &repo, 4, 2);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while h.state().pr.fresh.busy {
+            h.frame();
+            assert!(!h.state().page.pending, "never shown loading");
+            assert!(Instant::now() < deadline, "the reloads never ended");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(
+            h.state().page.threads_version,
+            before + 2,
+            "one reload, then one for the two changes that came during it"
+        );
     }
 
     pub fn a_navigation_in_between_resolves_it() {

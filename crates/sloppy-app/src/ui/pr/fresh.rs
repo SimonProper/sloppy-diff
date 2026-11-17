@@ -1,9 +1,11 @@
 //! owner: D7-WP7 — 70 §6.8 R60–R63: keep_fresh, refresh, on_event
 
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use rune::Tx;
+use sloppy_core::types::DiffMode;
 
 use crate::AppState;
 use crate::bridge::Bridge;
@@ -28,6 +30,10 @@ pub struct FreshUi {
     pub last: Option<Instant>,
     /// a tick's reload is in flight
     pub busy: bool,
+    /// the working tree changed while one was: one more once it's done
+    again: bool,
+    /// the worktrees' change counts last seen (`WorktreeSnapshot::changes`)
+    seen: HashMap<String, u64>,
     /// the next poll tick
     due: Option<Instant>,
 }
@@ -69,21 +75,65 @@ pub fn tick(s: &mut AppState, b: &Bridge<AppState>) -> bool {
     if !f.fresh_enabled || !s.shell.visible() || f.busy || s.shell.navigation_pending() || recent {
         return false;
     }
-    let f = &mut s.pr.fresh;
-    f.busy = true;
-    f.last = Some(now);
-    if let Some(also) = f.also.clone() {
+    if let Some(also) = s.pr.fresh.also.clone() {
         also(s, b);
     }
+    reload(s, b);
+    true
+}
+
+/// Reloads the page behind what's shown, one at a time.
+fn reload(s: &mut AppState, b: &Bridge<AppState>) {
+    let f = &mut s.pr.fresh;
+    f.busy = true;
+    f.last = Some(Instant::now());
     let done = invalidate_page(s, b);
+    let again = b.clone();
     b.command(
         async move {
             let _ = done.await;
             Ok(())
         },
-        |s, _, _: sloppy_core::Result<()>| s.pr.fresh.busy = false,
+        move |s, _, _: sloppy_core::Result<()>| {
+            s.pr.fresh.busy = false;
+            if std::mem::take(&mut s.pr.fresh.again) {
+                worktree_changed(s, &again);
+            }
+        },
     );
-    true
+}
+
+/// The working tree shown changed: its diff is reloaded with no quiet time, an agent's edit showing as it's made.
+/// One reload at a time, and one more after it for what changed meanwhile: the last change is always shown, and
+/// a file that keeps changing can't hold the diff off. Hidden, the window's next show reloads it.
+fn worktree_changed(s: &mut AppState, b: &Bridge<AppState>) {
+    let f = &mut s.pr.fresh;
+    if f.busy {
+        f.again = true;
+    } else if f.fresh_enabled && s.shell.visible() && !s.shell.navigation_pending() {
+        reload(s, b);
+    }
+}
+
+/// The worktrees' watcher told of a change (the strip's snapshot, looked at each poll): the file open from that
+/// working tree is read again, and the uncommitted diff of it reloaded. No other mode: a commit's diff is what
+/// it was, and a pull request's reload asks GitHub.
+pub fn poll_worktrees(s: &mut AppState, b: &Bridge<AppState>) {
+    let Some(now) = s.shell.strip.trees.q.current.as_ref().map(|w| &w.changes) else {
+        return;
+    };
+    if *now == s.pr.fresh.seen {
+        return;
+    }
+    let seen = std::mem::replace(&mut s.pr.fresh.seen, now.clone());
+    // a worktree first seen has changed nothing yet
+    let rose = |path: &str| seen.get(path).is_some_and(|was| s.pr.fresh.seen.get(path) > Some(was));
+    let changed: Vec<String> = seen.keys().filter(|p| rose(p)).cloned().collect();
+    crate::ui::shell::browse::reread(s, &changed);
+    let local = |d: &sloppy_core::types::PageData| d.mode == DiffMode::Worktree && changed.contains(&d.repo);
+    if s.shell.page_data().is_some_and(local) {
+        worktree_changed(s, b);
+    }
 }
 
 /// The 30 s poll tick (D7-R61), from D1's `AppSpec::poll`; true when state changed.
