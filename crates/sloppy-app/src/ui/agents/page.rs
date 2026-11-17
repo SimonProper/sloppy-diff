@@ -385,6 +385,8 @@ pub fn agents_page(s: &AppState, cx: &mut Cx<AppState>) -> El {
     let mut props = SidebarProps::new(Layout::Unified, main);
     // beside a file the session keeps less: the panel may take what's past 40 columns of it
     props.chars = if file.is_some() { 40 } else { 70 };
+    // the session springs to its new place itself (`.motion` above)
+    props.slide = false;
     props.aside = Some(sidebar::sidebar(s, cx, &p));
     props.rail = Some(sidebar::rail(s, cx, &p));
     props.size_key = keys::AGENTS_SIDEBAR_WIDTH.into();

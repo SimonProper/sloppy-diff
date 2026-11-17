@@ -110,6 +110,9 @@ pub struct SidebarProps {
     pub bind_panel_width: Option<fn(&mut AppState) -> &mut Option<f32>>,
     pub panel_key: String,
     pub on_panel_close: Option<Rc<dyn Fn(&mut AppState, &mut Tx)>>,
+    /// The children land at once, so they slide to where a column that comes or goes puts them (D1-R117). Off
+    /// for children that spring to their new place themselves: both at once is a jump the wrong way first.
+    pub slide: bool,
 }
 
 impl SidebarProps {
@@ -131,6 +134,7 @@ impl SidebarProps {
             bind_panel_width: None,
             panel_key: PANEL_KEY.into(),
             on_panel_close: None,
+            slide: true,
         }
     }
 }
@@ -402,8 +406,9 @@ pub fn sidebar_layout(s: &AppState, p: SidebarProps) -> El {
             &loaded
         }
     };
+    let total = rune::memo::layout_size(&root).map_or(0.0, |r| r[0]);
     let g = geometry(&GeoIn {
-        total: rune::memo::layout_size(&root).map_or(0.0, |r| r[0]),
+        total,
         char_px: char_px(),
         layout: p.layout,
         chars: p.chars,
@@ -425,6 +430,22 @@ pub fn sidebar_layout(s: &AppState, p: SidebarProps) -> El {
     // D1-R117: layout lands immediately; only translation animates, and only on presence/rail changes.
     let opening = (p.panel.is_some(), p.aside.is_some(), g.rail);
     let cap = column_cap(p.layout, s.page.width, false);
+    // where the page column starts in the root, in a middle column `w` wide
+    let column_x = move |w: f32| g.left + page_column(w - 2.0 * EDGE, g.left, g.right, cap).0;
+    // Pulsed while the view builds, from the geometry the frame is about to lay out: from `on_layout` the shift
+    // came a frame late, after one frame drawn at the new place.
+    if p.slide
+        && total > 0.0
+        && let Some((was, before)) = st.middle
+        && before != opening
+        && !st.dragging
+        && !st.panel_dragging
+    {
+        let x = column_x(total - g.left - g.right);
+        if (was - x).abs() >= 1.0 {
+            st.flip.pulse([was - x, 0.0], [0.0, 0.0], Duration::ZERO);
+        }
+    }
     let k = key.clone();
     let mut middle = col()
         .key(format!("{root}/middle"))
@@ -434,16 +455,7 @@ pub fn sidebar_layout(s: &AppState, p: SidebarProps) -> El {
         .motion(Spring::NONE)
         .on_layout(move |s: &mut AppState, r| {
             let st = state(s, &k);
-            let x = r[0] + page_column(r[2] - 2.0 * EDGE, g.left, g.right, cap).0;
-            if let Some((was, before)) = st.middle
-                && before != opening
-                && !st.dragging
-                && !st.panel_dragging
-                && (was - x).abs() >= 1.0
-            {
-                st.flip.pulse([was - x, 0.0], [0.0, 0.0], Duration::ZERO);
-            }
-            st.middle = Some((x, opening));
+            st.middle = Some((column_x(r[2]), opening));
             st.rail = opening.1 && g.rail;
         });
     // jumps to the shift, then returns on a spring of the 200 ms curve's length (Live bindings take springs)

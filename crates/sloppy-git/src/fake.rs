@@ -38,12 +38,21 @@ pub async fn read_diff(root: &str, from: &str, to: &str) -> Result<String> {
     Ok(FIXTURE_DIFF.to_string())
 }
 
+/// The Fixture's files as `change` has them: what ⌘P finds and opens.
+const FILES: &[(&str, &str)] = &[
+    ("NOTES.txt", include_str!("../assets/fixture/after/NOTES.txt")),
+    ("src/cart.ts", include_str!("../assets/fixture/after/src/cart.ts")),
+    ("src/format.ts", include_str!("../assets/fixture/after/src/format.ts")),
+    ("src/label.ts", include_str!("../assets/fixture/after/src/label.ts")),
+    ("src/util.ts", include_str!("../assets/fixture/after/src/util.ts")),
+];
+
 pub async fn read_file_at(root: &str, rev: &str, path: &str) -> Result<Option<String>> {
-    Ok(None)
+    Ok(FILES.iter().find(|(p, _)| *p == path).map(|(_, text)| text.to_string()))
 }
 
 pub async fn list_files(root: &str, rev: &str) -> Result<Vec<String>> {
-    Ok(vec![])
+    Ok(FILES.iter().map(|(p, _)| p.to_string()).collect())
 }
 
 pub async fn list_branches(root: &str) -> Result<Vec<Branch>> {

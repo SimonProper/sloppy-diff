@@ -421,15 +421,27 @@ fn panel_presence_flip_never_animates_column_width() {
     for reduced in [false, true] {
         let (_g, mut h) = start(1800.0, false);
         h.rt.set_system_reduced_motion(reduced);
-        h.rt.update(|_, _| PANEL.set(true));
-        for _ in 0..4 {
-            h.frame();
-        }
-        let middle =
+        let find = |h: &Headless<AppState>| {
             h.rt.elements()
                 .into_iter()
                 .find(|e| e.key.as_deref() == Some("sidebar/middle"))
-                .unwrap();
+                .unwrap()
+        };
+        let wide = find(&h).target[2];
+        h.rt.update(|_, _| PANEL.set(true));
+        let mut landed = false;
+        for _ in 0..4 {
+            h.frame();
+            let m = find(&h);
+            // the first frame at the new width is already shifted back: a frame drawn at the new x, then the
+            // shift, was a jump there and back
+            if !reduced && !landed && m.target[2] != wide {
+                landed = true;
+                assert_ne!(m.rect[0], m.target[0], "the slide starts in the frame the column lands");
+            }
+        }
+        assert!(reduced || landed);
+        let middle = find(&h);
         assert_eq!(middle.rect[2], middle.target[2], "width lands immediately");
         if reduced {
             assert_eq!(middle.rect[0], middle.target[0], "Reduce Motion suppresses FLIP");
