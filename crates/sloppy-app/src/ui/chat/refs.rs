@@ -295,7 +295,7 @@ fn drawing(r: &Rc<AnswerRefs>, src: &str) -> Option<El> {
     let big = diagram_frame(props(true)).my(0.0).border(0.0, t().line);
     let dialog = dialog(
         &format!("{key}/dialog"),
-        Some(48.0),
+        None,
         1040.0,
         col().padding(16.0).child(big),
         |s| {
