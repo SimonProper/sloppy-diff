@@ -164,7 +164,7 @@ pub(super) fn comment_with(
         .w_full()
         .items_center()
         .gap(6.0)
-        .child(avatar(s, cx, &c.avatar, 20.0).mr(2.0))
+        .child(avatar(s, &c.avatar, 20.0).mr(2.0))
         .child(text(c.author.clone()).font(AUTHOR).color(th.fg));
     if c.pending {
         head = head.child(pill("Pending", th.line, th.subtle, th.fg).help("In your pending review, not posted yet"));

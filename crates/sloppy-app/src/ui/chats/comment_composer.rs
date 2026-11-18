@@ -240,8 +240,7 @@ pub fn comment_composer(s: &AppState, b: &Bridge<AppState>) -> El {
     let mut card = col().w_full().child(
         row()
             .items_start()
-            // GAP(D5-WP7-4): D7's Avatar needs a Cx; a plain disc stands in for it
-            .child(el().size(20.0, 20.0).radius(10.0).fill(t.subtle).mt(12.0).ml(12.0))
+            .child(crate::ui::pr::avatar(s, &review.avatar, 20.0).mt(12.0).ml(12.0))
             .child(
                 col()
                     .min_w(0.0)

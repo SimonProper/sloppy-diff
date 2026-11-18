@@ -35,6 +35,8 @@ still pr-comment-delete --scene pr --size 1440x1700 --script scripts/snap/delete
 still guide-dialog --scene pr --script scripts/snap/guide-dialog.json "$@"
 # the diff's comment card, open from its count bubble
 still pr-diff-card --scene pr-diff --script scripts/snap/open-card.json "$@"
+# a new comment being written on a line of the diff (the fixture viewer's avatar is no real image: a blank disc)
+still pr-diff-composer --scene pr-diff --script scripts/snap/comment-composer.json "$@"
 # the session's branch picker, open
 still agents-switch --scene agents-session --script scripts/snap/switch-branch.json "$@"
 echo "snap: $(ls "$out"/*.png | wc -l | tr -d ' ') stills in $out"

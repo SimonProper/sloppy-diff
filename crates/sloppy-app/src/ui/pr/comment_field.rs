@@ -278,7 +278,7 @@ pub fn comment_field(s: &AppState, cx: &mut Cx<AppState>, p: FieldProps) -> El {
             (Some(_), false) => r.px(12.0).py(8.0),
         };
         if let Some(src) = &with_avatar {
-            r = r.child(avatar(s, cx, src, 16.0).mt(2.0));
+            r = r.child(avatar(s, src, 16.0).mt(2.0));
         }
         let body = match &item.failure {
             Some(f) => {
@@ -384,7 +384,7 @@ pub fn comment_field(s: &AppState, cx: &mut Cx<AppState>, p: FieldProps) -> El {
                 .gap(8.0)
                 .px(12.0)
                 .py(8.0)
-                .child(avatar(s, cx, src, 16.0).mt(2.0))
+                .child(avatar(s, src, 16.0).mt(2.0))
                 // GAP(D7-WP8-3): D5's editor fixes 13.5/22 px and a 480 px cap (spec: 12/20, min(50 %, 480))
                 .child(el().grow(1.0).min_w(0.0).child(editor(
                     &fs.reply,

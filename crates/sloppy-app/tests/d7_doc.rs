@@ -8,8 +8,8 @@ use sloppy_app::ui::pr::{avatar, gh_markdown};
 fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     col()
         .w(600.0)
-        .child(avatar(s, cx, "https://avatars.githubusercontent.com/u/1", 20.0).key("a1"))
-        .child(avatar(s, cx, "", 16.0).key("a2"))
+        .child(avatar(s, "https://avatars.githubusercontent.com/u/1", 20.0).key("a1"))
+        .child(avatar(s, "", 16.0).key("a2"))
         .child(gh_markdown(
             s,
             cx,

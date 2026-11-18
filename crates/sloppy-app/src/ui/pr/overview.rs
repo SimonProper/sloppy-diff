@@ -310,7 +310,7 @@ fn header(s: &AppState, cx: &mut Cx<AppState>, pr: &PullRequest, href: &Rc<dyn F
             row()
                 .gap(6.0)
                 .center_y()
-                .child(avatar(s, cx, &pr.avatar, 16.0))
+                .child(avatar(s, &pr.avatar, 16.0))
                 .child(text(pr.author.clone()).font(ty::SMALL).color(t.muted)),
         )
         .child(text("·").font(ty::SMALL).color(t.faint))
@@ -364,7 +364,7 @@ fn status_strip(s: &AppState, cx: &mut Cx<AppState>, pr: &PullRequest) -> El {
             };
             let mut face = el()
                 .help(format!("{}: {said}", r.name))
-                .child(avatar(s, cx, &r.avatar, 16.0));
+                .child(avatar(s, &r.avatar, 16.0));
             if r.state == ReviewerState::Requested {
                 face = face.opacity(0.5);
             }
