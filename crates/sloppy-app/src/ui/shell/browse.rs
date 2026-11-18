@@ -19,13 +19,13 @@ use super::files_host;
 use crate::AppState;
 use crate::actions::Action;
 use crate::nav::Route;
-use crate::ui::agents::page::dialog;
 use crate::ui::agents::palette::marked;
 use crate::ui::chat::lines_chip::lines_chip;
 use crate::ui::chat::{ChatHeader, Expand, chat_header};
 use crate::ui::diff::model::ROW;
 use crate::ui::diff::rows::code;
 use crate::ui::diff::select::offer_place;
+use crate::ui::visual::primitives::dialog;
 use crate::ui::visual::{Radius, space, t, ty};
 
 const LIST: &str = "page/files-finder/list";

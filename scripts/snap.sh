@@ -29,6 +29,10 @@ done
 # and then shown whole.
 still pr-threads --scene pr --size 1440x1700 "$@"
 still pr-comment-expanded --scene pr --size 1440x1700 --script scripts/snap/show-more.json "$@"
+# a comment's delete confirmation, from its menu (the long comment is the one the fixture lets you delete)
+still pr-comment-delete --scene pr --size 1440x1700 --script scripts/snap/delete-comment.json "$@"
+# the guide dialog, open from the Guides button
+still guide-dialog --scene pr --script scripts/snap/guide-dialog.json "$@"
 # the diff's comment card, open from its count bubble
 still pr-diff-card --scene pr-diff --script scripts/snap/open-card.json "$@"
 # the session's branch picker, open

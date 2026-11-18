@@ -252,6 +252,7 @@
 								"nodes": [
 									{
 										"id": "PRRC_kwDOEiPr8c7sB4n6",
+										"viewerCanDelete": true,
 										"author": {
 											"login": "vercel",
 											"avatarUrl": "https://avatars.githubusercontent.com/u/vercel?s=40"

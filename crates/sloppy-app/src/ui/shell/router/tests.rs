@@ -1,6 +1,7 @@
 use std::cell::Cell;
 
 use crate::testing::Headless;
+use crate::ui::visual::primitives::dialog;
 use crate::ui::visual::primitives::popover::{PopoverProps, popover};
 use rune::{el, text};
 use sloppy_core::types::{ResolvedRange, Selection};
@@ -234,13 +235,7 @@ fn dialog_view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .w_full()
         .h_full()
         .child(raised_band())
-        .children(crate::ui::agents::page::dialog(
-            "test-dialog",
-            None,
-            200.0,
-            card,
-            |_| {},
-        ));
+        .children(dialog("test-dialog", None, 200.0, card, |_| {}));
     window_root(None, page, false)
 }
 

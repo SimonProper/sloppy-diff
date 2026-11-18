@@ -626,5 +626,5 @@ pub fn remove_dialog(p: &Page, tr: &WorktreeStatus) -> [El; 2] {
                         }),
                 ),
         );
-    super::page::dialog("agents-page/removing", None, 384.0, card, |s| s.agents.removing = None)
+    crate::ui::visual::primitives::dialog("agents-page/removing", None, 384.0, card, |s| s.agents.removing = None)
 }

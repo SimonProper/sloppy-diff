@@ -11,6 +11,7 @@ use sloppy_app::testing::Headless;
 use sloppy_app::ui::chats::ThreadsConfig;
 use sloppy_app::ui::diff::select::PageFile;
 use sloppy_app::ui::pr::comment_field::{FieldProps, comment_field};
+use sloppy_app::ui::pr::comment_menu::confirm_dialog;
 use sloppy_app::ui::pr::comments::{comment, pr_of, review_comments, seed, send_reply};
 use sloppy_app::ui::pr::hunk_peek::peek_rows;
 use sloppy_app::ui::pr::jump::jump_to_thread;
@@ -136,7 +137,9 @@ fn first_thread(s: &AppState) -> ReviewThread {
 
 fn comments_view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     let t = first_thread(s);
-    root(review_comments(s, cx, &t)).child(review_card(s, cx))
+    root(review_comments(s, cx, &t))
+        .child(review_card(s, cx))
+        .children(confirm_dialog(s).into_iter().flatten())
 }
 
 #[test]
@@ -178,6 +181,17 @@ fn deleting_a_posted_comment_asks_first() {
     assert!(h.state().pr.menu.confirm.is_some());
     assert!(h.find_text("Delete this comment? This can't be undone.").is_some());
     fade(&mut h);
+    // in the middle of the window, over a backdrop that covers it
+    let rect = |k: &str| -> Vec<f64> {
+        let r = h.find_key(k).unwrap()["rect"].clone();
+        (0..4).map(|i| r[i].as_f64().unwrap()).collect()
+    };
+    let c = rect("cm-confirm");
+    assert!(
+        (c[0] + c[2] / 2.0 - 500.0).abs() < 1.0 && (c[1] + c[3] / 2.0 - 1000.0).abs() < 1.0,
+        "{c:?}"
+    );
+    assert_eq!(rect("cm-confirm/backdrop"), [0.0, 0.0, 1000.0, 2000.0]);
     h.click("cm-confirm/cancel");
     assert!(h.state().pr.menu.confirm.is_none());
     assert!(h.state().pr.menu.deleting.is_empty(), "nothing deleted");

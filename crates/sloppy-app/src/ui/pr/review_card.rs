@@ -7,7 +7,6 @@ use rune::{Color, Cx, El, ScrollSpec, TextStyle, Tx, col, el, row, text};
 use sloppy_core::types::ReviewThread;
 use sloppy_gh::ReviewMark;
 
-use super::comment_menu::confirm_dialog;
 use super::comments::{comment_list, pr_of, reply_field};
 use crate::AppState;
 use crate::ui::visual::primitives::popover::{PopoverProps, popover, popover_panel};
@@ -111,7 +110,7 @@ pub fn review_mark(_s: &AppState, _cx: &mut Cx<AppState>, mark: &ReviewMark, ope
 
 /// The open card, rendered once at app level (where the view runs again to place it): the shared `popover()`
 /// anchored to its bubble, so placed under it (above without room), closed by Esc or a press outside through the
-/// PopoverStack, and covering hover, whichever host drew the bubble. Also the comment delete confirmation.
+/// PopoverStack, and covering hover, whichever host drew the bubble.
 pub fn review_card(s: &AppState, cx: &mut Cx<AppState>) -> El {
     let mut out = el();
     if let Some(card) = &s.pr.card.card {
@@ -129,14 +128,6 @@ pub fn review_card(s: &AppState, cx: &mut Cx<AppState>) -> El {
             // the body fills it and no more: the comments scroll inside, see `card_body`
             .max_h(560f32.min(win.1 - 16.0));
         out = popover(p, |_| el(), || card_body(s, cx, card));
-    }
-    if let Some(dialog) = confirm_dialog(s) {
-        out = out.child(
-            el().key("review-layer")
-                .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-                .raise()
-                .children(dialog),
-        );
     }
     out
 }

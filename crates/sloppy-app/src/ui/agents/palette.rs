@@ -7,9 +7,10 @@ use sloppy_agents::fuzzy::fzf;
 use sloppy_core::json::now_ms;
 use sloppy_core::types::{SessionSummary, WorktreeStatus};
 
-use super::page::{Page, dialog, label, new_session, show};
+use super::page::{Page, label, new_session, show};
 use super::sidebar::age;
 use crate::AppState;
+use crate::ui::visual::primitives::dialog;
 use crate::ui::visual::{Radius, space, t, ty};
 
 const TIP: &str = "fzf's syntax: 'exact, 'word', ^start, end$, !not, a | b";

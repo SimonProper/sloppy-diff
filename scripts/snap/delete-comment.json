@@ -1,0 +1,3 @@
+[{"t": 0.1, "type": "move", "key": "cm/PRRC_kwDOEiPr8c7sB4n6/menu/trigger"},
+ {"t": 0.2, "type": "tap", "key": "cm/PRRC_kwDOEiPr8c7sB4n6/menu/trigger"},
+ {"t": 0.4, "type": "tap", "key": "cm/PRRC_kwDOEiPr8c7sB4n6/delete"}]

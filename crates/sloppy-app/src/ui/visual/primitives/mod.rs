@@ -15,7 +15,9 @@ pub mod step_chip;
 pub mod tip;
 pub mod tool_text;
 
-use rune::{Color, El, el, row};
+use rune::{Color, El, col, el, row};
+
+use crate::AppState;
 
 use super::current::t;
 use super::icons::{Icon, icon};
@@ -58,19 +60,38 @@ pub fn shadows(el: El, list: &[Shadow]) -> El {
     })
 }
 
-/// A modal over the page, raised (below the popover layer): a black/25 backdrop `{key}/backdrop`, blurred by
-/// `blur` points (0: none), and `dialog` over it, both pinned to the window: siblings to put in the page together.
+/// The app's modal: `card` (keyed `key`, `w` wide, the dialog surface) over a black/25 backdrop `{key}/backdrop`
+/// blurred 2 pt (unblurred, the page's titles read through right above the card), in the middle of the window or
+/// `top` from its top. Esc and the backdrop `dismiss` it. Both are pinned to the window and raised (below the
+/// popover layer): siblings, to be the page's (or the window root's) own children. Inside another element they
+/// pin to that, and inside another raised layer the backdrop has nothing under it to blur.
 /// Each enters and leaves on its own fade, at once. Not one layer around both: Rune draws a fading element with
 /// children as one isolated layer, and a backdrop blur inside one blurs only what that layer has drawn (nothing),
 /// so the blur showed only once the open fade had landed, about a second after the dim, and went first on close.
-pub fn modal_layer(key: &str, blur: f32, dialog: El) -> [El; 2] {
+pub fn dialog(key: &str, top: Option<f32>, w: f32, card: El, dismiss: impl Fn(&mut AppState) + 'static) -> [El; 2] {
+    let t = t();
+    let card = depth(
+        card.key(key.to_string())
+            .w(w)
+            .radius(t.radius(Radius::Xxl))
+            .border(1.0, t.line)
+            .fill(t.surface)
+            .clip_rounded(20.0)
+            .modal(true, dismiss),
+        Depth::Float,
+    );
+    let mut wrap = col().px(16.0).items_center();
+    wrap = match top {
+        Some(top) => wrap.pt(top),
+        None => wrap.justify_center(),
+    };
     let pinned = |e: El| e.pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).raise();
     let backdrop = el()
         .key(format!("{key}/backdrop"))
         .fill(alpha(Color::BLACK, 25.0))
-        .backdrop_blur(blur)
+        .backdrop_blur(2.0)
         .a11y_hidden();
-    [pinned(backdrop), pinned(dialog)]
+    [pinned(backdrop), pinned(wrap.child(card))]
 }
 
 #[cfg(test)]

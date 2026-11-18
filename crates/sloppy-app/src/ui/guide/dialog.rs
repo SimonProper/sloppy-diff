@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use rune::memo::layout_size;
-use rune::{Color, El, ScrollSpec, Span, TextStyle, Tx, col, el, rich, row, text};
+use rune::{El, ScrollSpec, Span, TextStyle, Tx, col, el, rich, row, text};
 use sloppy_ai::{BranchStatus, GuideRange, RangeInfo};
 use sloppy_core::types::{Branch, Commit, GuideListing};
 
@@ -19,8 +19,8 @@ use crate::bridge::Bridge;
 use crate::ui::shell::pickers::{ago, rule};
 use crate::ui::shell::{CommitListProps, RefPickerProps, RefTab, commit_list, ref_picker};
 use crate::ui::visual::primitives::button::disabled;
-use crate::ui::visual::primitives::modal_layer;
-use crate::ui::visual::theme::{Radius, alpha};
+use crate::ui::visual::primitives::dialog;
+use crate::ui::visual::theme::Radius;
 use crate::ui::visual::{Icon, Look, Opt, Segmented, Size, Variant, button, icon, segmented, t, ty};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -345,22 +345,7 @@ pub fn guide_dialog(s: &AppState, b: &Bridge<AppState>, p: GuideDialogProps) -> 
             .on_press_tx(move |s: &mut AppState, tx: &mut Tx| x(s, tx)),
     );
 
-    let mut panel = col()
-        .key("guide-dialog")
-        .w(576.0)
-        .radius(t.radius(Radius::Xxl))
-        .border(1.0, t.line)
-        .fill(t.surface)
-        .box_shadow(rune::Shadow {
-            x: 0.0,
-            y: 24.0,
-            blur: 80.0,
-            spread: -24.0,
-            color: alpha(Color::BLACK, 35.0),
-            inset: false,
-        })
-        .child(header)
-        .child(rule());
+    let mut panel = col().child(header).child(rule());
     if let Some([w, _]) = layout_size("root") {
         panel = panel.max_w((w - 32.0).max(0.0));
     }
@@ -443,28 +428,27 @@ pub fn guide_dialog(s: &AppState, b: &Bridge<AppState>, p: GuideDialogProps) -> 
 
     let dismiss = close_with;
     // GAP(D4-WP6-1): Escape / backdrop dismiss gets no Tx from Rune
-    let panel = panel
-        .modal(true, move |s: &mut AppState| dismiss(s, &mut Tx::default()))
-        .on_layout({
-            let (b, repo, initial, can_generate, onscreen, on_open) = (
-                b.clone(),
-                p.repo.to_owned(),
-                p.initial.clone(),
-                p.can_generate,
-                p.onscreen,
-                p.on_open.clone(),
-            );
-            move |s: &mut AppState, _| {
-                if s.guide.dialog.open {
-                    return;
-                }
-                s.guide.dialog = DialogState::opening(&repo, &initial, can_generate, onscreen, on_open.clone());
-                s.guide.dialog.open = true;
-                sync(s, &b);
+    let panel = panel.on_layout({
+        let (b, repo, initial, can_generate, onscreen, on_open) = (
+            b.clone(),
+            p.repo.to_owned(),
+            p.initial.clone(),
+            p.can_generate,
+            p.onscreen,
+            p.on_open.clone(),
+        );
+        move |s: &mut AppState, _| {
+            if s.guide.dialog.open {
+                return;
             }
-        });
-    // over every raised page layer (the sticky band); the old `backdrop-blur-[2px]`
-    modal_layer("guide-dialog", 2.0, el().center().child(panel))
+            s.guide.dialog = DialogState::opening(&repo, &initial, can_generate, onscreen, on_open.clone());
+            s.guide.dialog.open = true;
+            sync(s, &b);
+        }
+    });
+    dialog("guide-dialog", None, 576.0, panel, move |s: &mut AppState| {
+        dismiss(s, &mut Tx::default())
+    })
 }
 
 /// Body (4): intro, tab and pickers, the Branch or Range box, errors.

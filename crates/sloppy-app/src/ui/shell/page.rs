@@ -39,6 +39,7 @@ use crate::ui::guide::{
     Action, DialogInitial, GuideDialogProps, GuideTab, GuideViewProps, OnRange, SavedGuidesProps, agent_picker,
     guide_dialog, guide_running, guide_view, open_if_still, saved_guides,
 };
+use crate::ui::pr::comment_menu::confirm_dialog;
 use crate::ui::pr::{ListSel, PrListProps, pr_list, pr_overview, pr_skeleton, review_card, review_nav};
 use crate::ui::visual::primitives::button::{action_button, disabled};
 use crate::ui::visual::space;
@@ -717,8 +718,11 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         page = page.child(chats_layer(s, b, cx));
     }
     if d.pr.is_some() {
-        // D7 §7.16: the comment delete confirmation (the card is its bubble's popover, in any host)
+        // D7 §7.16: the card is its bubble's popover, in any host
         page = page.child(review_card(s, cx));
+        // the comment delete confirmation, the page's own children as the guide dialog's are: a pin is to the
+        // parent, and inside another raised layer the backdrop has nothing under it to blur
+        page = page.children(confirm_dialog(s).into_iter().flatten());
     }
     if let Some(mode) = s.page.dialog {
         page = page.children(guide_dialog(s, b, dialog_props(&d, mode)));

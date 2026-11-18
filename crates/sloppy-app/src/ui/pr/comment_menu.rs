@@ -9,7 +9,7 @@ use sloppy_core::types::{CommentPlace, PrComment};
 
 use super::comments::{edit, target, write};
 use crate::AppState;
-use crate::ui::agents::page::dialog;
+use crate::ui::visual::primitives::dialog;
 use crate::ui::visual::{
     Icon, Look, PopoverAlign, PopoverProps, Radius, Variant, button, icon, popover, popover_panel, t, ty,
 };

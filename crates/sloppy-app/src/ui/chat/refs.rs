@@ -20,13 +20,13 @@ use sloppy_core::types::{DiffFile, SavedRefs, WholeFile, in_span};
 
 use super::lines_chip::OnAnchor;
 use crate::AppState;
-use crate::ui::agents::page::dialog;
 use crate::ui::chat::diagram::render_diagram;
 use crate::ui::chat::diagram_view::{DiagramProps, Shown, diagram_frame, drawn, placeholder, put_dialog};
 use crate::ui::chat::markdown::{ref_lines, ref_links, ref_names, ref_spans};
 use crate::ui::chat::{MarkdownOpts, markdown, model_markdown};
 use crate::ui::chats::hunk_excerpt::hr;
 use crate::ui::diff::diff_rows;
+use crate::ui::visual::primitives::dialog;
 use crate::ui::visual::{Look, Size, Variant, button, t, ty};
 
 /// A file read whole for refs outside the diff: None while it's read.

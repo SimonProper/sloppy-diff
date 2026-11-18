@@ -25,7 +25,7 @@ use crate::ui::chat::editor::field::EditorState;
 use crate::ui::shell::places::{in_tab_order, linked_pr};
 use crate::ui::shell::{Nav, RefPickerProps, RefTab, SidebarProps, browse, ref_pill_picker, sidebar_layout};
 use crate::ui::visual::PopoverStack;
-use crate::ui::visual::primitives::{depth, modal_layer};
+use crate::ui::visual::primitives::{depth, dialog};
 use crate::ui::visual::space;
 use crate::ui::visual::{Depth, Look, Opt, Radius, Segmented, Size, alpha, button, segmented, t, ty};
 
@@ -617,28 +617,6 @@ fn toast(msg: &str) -> El {
         .pin(Some(16.0), Some(144.0), Some(16.0), None)
         .justify_center()
         .child(depth(card, Depth::Float))
-}
-
-/// A modal card over a black/25 backdrop; Esc and the backdrop dismiss it.
-pub(crate) fn dialog(key: &str, top: Option<f32>, w: f32, card: El, dismiss: fn(&mut AppState)) -> [El; 2] {
-    let t = t();
-    let card = depth(
-        card.key(key.to_string())
-            .w(w)
-            .radius(t.radius(Radius::Xxl))
-            .border(1.0, t.line)
-            .fill(t.surface)
-            .clip_rounded(20.0)
-            .modal(true, dismiss),
-        Depth::Float,
-    );
-    let mut wrap = col().px(16.0).items_center();
-    wrap = match top {
-        Some(top) => wrap.pt(top),
-        None => wrap.justify_center(),
-    };
-    // blurred as the guide dialog's: unblurred, the page's titles read through right above the card (41.png)
-    modal_layer(key, 2.0, wrap.child(card))
 }
 
 /// R88: the native `confirm` as a dialog.
