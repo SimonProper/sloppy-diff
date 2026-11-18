@@ -124,6 +124,17 @@ pub fn pr_context(pr: &PullRequest) -> String {
         ),
         format!("<description>\n{description}\n</description>"),
     ];
+    if let Some((stack, at)) = pr.stack.as_ref().and_then(|s| Some((s, s.position(pr.number)?))) {
+        // the diff is this layer's alone: what the layers under it did is already in its base
+        parts.insert(
+            1,
+            format!(
+                "It is layer {at} of {} in a stack of pull requests that lands on {}, each based on the one below:                  the change is only this layer's, on top of the layers under it.",
+                stack.layers.len(),
+                untrusted(&stack.base_ref_name)
+            ),
+        );
+    }
     let said = conversation(&pr.comments);
     if !said.is_empty() {
         parts.push(format!(

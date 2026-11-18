@@ -197,10 +197,12 @@ pub(super) fn body_el(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, body: Bo
                 prs,
                 href: d.pr_href(),
                 compact: false,
+                sticky_top: 0.0,
                 current: None,
                 worktree: d.worktree_name(),
             };
-            pr_list(s, cx, ListSel::Main, props)
+            // the list is as long as the repo has open pull requests: it scrolls, its filter held at the top
+            viewport(BODY).child(pr_list(s, cx, ListSel::Main, props))
         }
         Body::PrSkeleton => {
             let summary = d.seen_prs().and_then(|l| l.iter().find(|p| Some(p.number) == d.headed));
@@ -219,6 +221,8 @@ pub(super) fn body_el(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, body: Bo
                 prs: Some(d.diff.prs.as_deref()),
                 href: d.pr_href(),
                 compact: false,
+                // under the body's 44 px band
+                sticky_top: 44.0,
                 current: None,
                 worktree: d.worktree_name(),
             };
@@ -288,7 +292,7 @@ pub(super) fn files_layout(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, win
             let inner = if s.page.loading.current() {
                 pr_skeleton(s, cx, None)
             } else {
-                pr_overview(s, cx, pr, d.files())
+                pr_overview(s, cx, pr, d.files(), &d.pr_href())
             };
             // the padding on a column inside: a scroll viewport's own bottom padding isn't in what it scrolls
             viewport("page-overview").child(col().w_full().gap(16.0).pt(8.0).px(space::EDGE).pb(96.0).child(inner))
@@ -351,6 +355,7 @@ pub(super) fn files_layout(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, win
             prs: prs(s),
             href: d.pr_href(),
             compact: true,
+            sticky_top: 0.0,
             current: d.headed.or(d.pr.map(|p| p.number)),
             worktree: d.worktree_name(),
         };

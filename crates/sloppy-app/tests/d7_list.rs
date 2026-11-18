@@ -23,6 +23,7 @@ fn summary(number: u64, title: &str, author: &str) -> PrSummary {
         mine: false,
         requested: false,
         reviewed: None,
+        stack: None,
     }
 }
 
@@ -58,6 +59,7 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 l
             }),
             compact,
+            sticky_top: 0.0,
             current: Some(30),
             worktree: Rc::new(|n| (n == 12).then(|| TREE.with_borrow(Clone::clone))),
         };
@@ -289,4 +291,35 @@ fn a_compact_row_keeps_its_pill_and_chip_apart() {
         "{:?}",
         chip.rect
     );
+}
+
+/// A layer of a gh stack says so on its row, and `stack` in the filter finds the stacked ones.
+#[test]
+fn a_stacked_row_has_its_layer_and_filters() {
+    use sloppy_core::types::{PrState, Stack, StackLayer};
+    let mut list = prs();
+    let layer = |number| StackLayer {
+        number,
+        head_ref_name: format!("feat-{number}"),
+        state: PrState::Open,
+        is_draft: false,
+    };
+    let stack = Stack {
+        number: 4,
+        base_ref_name: "main".into(),
+        layers: vec![layer(7), layer(30)],
+    };
+    list[0].stack = Some(stack.clone());
+    list[2].stack = Some(stack);
+    let mut h = boot(Some(Some(list.clone())), false);
+    assert!(has(&h, "stack 1/2") && has(&h, "stack 2/2"));
+    let shown = sloppy_app::ui::pr::list::shown(&list, PrView::All, " Stack ");
+    assert_eq!(shown.iter().map(|p| p.number).collect::<Vec<_>>(), [7, 30]);
+    // compact, in the sidebar: the chip is still there beside the title
+    COMPACT.set(true);
+    WIDTH.set(340.0);
+    h.frame();
+    h.frame();
+    assert!(has(&h, "stack 1/2"));
+    WIDTH.set(900.0);
 }

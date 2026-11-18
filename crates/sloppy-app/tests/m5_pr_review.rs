@@ -68,8 +68,16 @@ thread_local! {
     static PR: std::cell::RefCell<Option<PullRequest>> = const { std::cell::RefCell::new(None) };
 }
 
+fn href() -> std::rc::Rc<dyn Fn(u64) -> sloppy_app::nav::Location> {
+    std::rc::Rc::new(|_| sloppy_app::nav::Location::new(sloppy_app::nav::Route::Diff))
+}
+
 fn overview_view(s: &AppState, cx: &mut Cx<AppState>) -> El {
-    PR.with_borrow(|pr| col().w(1000.0).child(pr_overview(s, cx, pr.as_ref().unwrap(), &[])))
+    PR.with_borrow(|pr| {
+        col()
+            .w(1000.0)
+            .child(pr_overview(s, cx, pr.as_ref().unwrap(), &[], &href()))
+    })
 }
 
 /// 70 §9.8 case 1, the markdown joined by `\n`, with no GitHub HTML.
@@ -147,15 +155,49 @@ fixture_only! {
             mine: false,
             requested: true,
             reviewed: None,
+            stack: None,
         }];
         let props = PrListProps {
             prs: Some(Some(Box::leak(prs.into_boxed_slice()))),
             href: std::rc::Rc::new(|_| Location::new(Route::Diff)),
             compact: false,
+            sticky_top: 0.0,
             current: None,
             worktree: std::rc::Rc::new(|_| None),
         };
         col().w(900.0).h(800.0).child(pr_list(s, cx, ListSel::Main, props))
+    }
+
+    /// The page's list in a window too short for it: it scrolls, and its filter stays at the top over the rows.
+    #[test]
+    fn the_page_list_scrolls_under_its_filter() {
+        sloppy_core::init_for_tests();
+        sloppy_core::fixtures::enable();
+        let mut h = connect(Headless::new(AppState::default(), app_view, (1440.0, 240.0)));
+        h.rt.on_key = Some(window_key);
+        let mut to = Location::new(Route::Diff);
+        to.set("repo", "/fake");
+        to.set("pr", "");
+        h.rt.update(|s, tx| {
+            let b = s.shell.bridge().clone();
+            s.shell.navigate(to, Nav::default(), &b, tx);
+        });
+        h.settle();
+        for _ in 0..3 {
+            h.frame();
+        }
+        let y = |h: &Headless<AppState>, e: Option<Value>| e.unwrap_or_else(|| panic!("{}", h.tree()))["rect"][1].as_f64().unwrap();
+        let body = y(&h, h.find_key("page-body"));
+        // the rows as one, whichever view another test left in the pref `prs`
+        let (row, field) = (y(&h, h.find_key("pr-list/0/rows")), y(&h, h.find_key("pr-list/0/filter#field")));
+        h.scroll("page-body", -400.0);
+        h.settle();
+        for _ in 0..3 {
+            h.frame();
+        }
+        let (row2, field2) = (y(&h, h.find_key("pr-list/0/rows")), y(&h, h.find_key("pr-list/0/filter#field")));
+        assert!(row2 < row - 5.0, "the rows scrolled: {row} -> {row2}");
+        assert!(field2 >= body && field2 <= field, "the filter held at the top: {field} -> {field2}, body at {body}");
     }
 
     /// PrList: the view pick persists in pref `prs`, and a fresh window starts on it.

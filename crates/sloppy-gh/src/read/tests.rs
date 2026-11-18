@@ -21,6 +21,10 @@ fn record(root: &str, pr: String, fetch: Result<String>) -> Arc<Mutex<Vec<Vec<St
     let seen = Arc::new(Mutex::new(Vec::new()));
     let log = seen.clone();
     stub::set(root, move |c| {
+        // the Stacks API, asked beside the query: none here, and not one of the calls these tests count
+        if c.args.get(1).is_some_and(|a| a.starts_with("repos/")) {
+            return Ok("[]".into());
+        }
         log.lock()
             .unwrap()
             .push(std::iter::once(c.program.to_string()).chain(c.args.clone()).collect());
@@ -236,6 +240,9 @@ mod git_reads {
         let seen = Arc::new(Mutex::new(Vec::new()));
         let log = seen.clone();
         stub::set(target.root(), move |c| {
+            if c.args.get(1).is_some_and(|a| a.starts_with("repos/")) {
+                return Ok("[]".into());
+            }
             log.lock().unwrap().push(c.args.clone());
             if c.program == "gh" {
                 return if c.args[0] == "api" {

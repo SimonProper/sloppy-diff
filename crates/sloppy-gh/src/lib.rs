@@ -13,6 +13,7 @@ mod pr_context;
 mod read;
 #[path = "images.rs"]
 mod real_images;
+mod stack;
 mod write;
 
 pub mod fake;

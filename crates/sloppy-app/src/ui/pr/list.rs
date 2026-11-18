@@ -68,6 +68,8 @@ pub struct PrListProps<'a> {
     pub href: Rc<dyn Fn(u64) -> Location>,
     /// in the sidebar beside a PR
     pub compact: bool,
+    /// the main list's toolbar sticks this far under its scroll viewport's top: what's held there above it
+    pub sticky_top: f32,
     pub current: Option<u64>,
     pub worktree: Rc<dyn Fn(u64) -> Option<String>>,
 }
@@ -85,7 +87,14 @@ pub fn in_view(p: &PrSummary, view: PrView) -> bool {
     }
 }
 
-/// The view's PRs whose `"{title} #{number} {author} {base} {head}"` holds the trimmed query, any case.
+/// A PR's layer in its gh stack: `(stack, position)`, 1 the bottom.
+fn layer(p: &PrSummary) -> Option<(&sloppy_core::types::Stack, usize)> {
+    let s = p.stack.as_ref()?;
+    Some((s, s.position(p.number)?))
+}
+
+/// The view's PRs whose `"{title} #{number} {author} {base} {head}"` holds the trimmed query, any case; a
+/// stacked one's ends in ` stack`, so `stack` finds them.
 pub fn shown<'a>(prs: &'a [PrSummary], view: PrView, query: &str) -> Vec<&'a PrSummary> {
     let q = query.trim().to_lowercase();
     prs.iter()
@@ -93,8 +102,13 @@ pub fn shown<'a>(prs: &'a [PrSummary], view: PrView, query: &str) -> Vec<&'a PrS
         .filter(|p| {
             q.is_empty()
                 || format!(
-                    "{} #{} {} {} {}",
-                    p.title, p.number, p.author, p.base_ref_name, p.head_ref_name
+                    "{} #{} {} {} {}{}",
+                    p.title,
+                    p.number,
+                    p.author,
+                    p.base_ref_name,
+                    p.head_ref_name,
+                    if p.stack.is_some() { " stack" } else { "" }
                 )
                 .to_lowercase()
                 .contains(&q)
@@ -102,7 +116,7 @@ pub fn shown<'a>(prs: &'a [PrSummary], view: PrView, query: &str) -> Vec<&'a PrS
         .collect()
 }
 
-fn go(s: &mut AppState, tx: &mut Tx, to: Location) {
+pub(super) fn go(s: &mut AppState, tx: &mut Tx, to: Location) {
     let b = s.shell.bridge().clone();
     s.shell.navigate(to, Nav::default(), &b, tx);
 }
@@ -294,12 +308,11 @@ pub fn pr_list(s: &AppState, _cx: &mut rune::Cx<AppState>, which: ListSel, props
         col().gap(8.0).px(12.0).pb(12.0).child(field).child(segmented(seg))
     } else {
         let r = t.radius(Radius::Xxl);
-        // the old sticky top was the page header; here it's the body's 44 px band
         // a border's width inside the card, whose border it would otherwise paint over (Rune's border takes no
         // room), its corners concentric with the card's
         let r = space::inner_radius(r, 1.0);
         row()
-            .sticky_top(44.0)
+            .sticky_top(props.sticky_top)
             .raise()
             .center_y()
             .gap(8.0)
@@ -395,6 +408,17 @@ fn pr_row(p: &PrSummary, compact: bool, worktree: Option<String>) -> El {
     if let Some((l, tone)) = badge {
         // `shrink-0`: the title gives way, the pill keeps its width
         line1 = line1.child(row().child(pill(l, tone, ty::TINY)));
+    }
+    if let Some((stack, at)) = layer(p) {
+        let size = stack.layers.len();
+        line1 = line1.child(
+            row()
+                .child(pill(&format!("stack {at}/{size}"), Tone::Plain, ty::TINY))
+                .help(format!(
+                    "Layer {at} of {size} in stack #{}, which lands on {}",
+                    stack.number, stack.base_ref_name
+                )),
+        );
     }
     let dot = || el().size(6.0, 6.0).radius(3.0).fill(t.accent);
     let mut line2 = row().center_y().gap(6.0).mt(2.0).min_w(0.0);

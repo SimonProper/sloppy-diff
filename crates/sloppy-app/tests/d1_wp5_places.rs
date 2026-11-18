@@ -23,6 +23,7 @@ fn pr_on(number: u64, head: &str, base: &str) -> PrSummary {
         mine: false,
         requested: false,
         reviewed: None,
+        stack: None,
     }
 }
 

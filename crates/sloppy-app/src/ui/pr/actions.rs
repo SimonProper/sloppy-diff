@@ -116,6 +116,16 @@ pub fn pr_actions(s: &AppState, _cx: &mut Cx<AppState>, pr: &PullRequest) -> El 
                     run(s, &pr, "Marking ready…", Task::Change(PrChange::Ready))
                 }),
         );
+    } else if open && pr.can_merge && pr.stack.is_some() {
+        // GitHub refuses the plain merge for a stacked pull request: a stack lands through its own merge, the
+        // layers below going with it, and that isn't built here yet
+        out = out.child(
+            text("Merges with its stack, on GitHub")
+                .key("pr-merge-stacked")
+                .font(ty::SMALL)
+                .color(t.muted)
+                .help("A stacked pull request merges together with the layers below it: on GitHub, or with gh stack merge"),
+        );
     } else if open && pr.can_merge && !pr.merge_methods.is_empty() {
         let merging = s.pr.merge.form.is_some();
         let look = Look {

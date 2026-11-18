@@ -8,7 +8,8 @@ use futures::FutureExt;
 
 use rune::{Color, Cx, El, TextStyle, Tx, col, el, row, text};
 use sloppy_core::types::{
-    Check, CheckOutcome, Checks, DiffFile, Mergeable, PrState, PullRequest, ReviewThread, ReviewerState, VerdictEvent,
+    Check, CheckOutcome, Checks, DiffFile, Mergeable, PrState, PullRequest, ReviewThread, ReviewerState, Stack,
+    VerdictEvent,
 };
 
 use super::actions::pr_actions;
@@ -22,6 +23,7 @@ use super::skeleton::{Tone, branches, card, meta_row, pill, title};
 use super::started::{OnJump, started_threads};
 use super::state::repo;
 use crate::AppState;
+use crate::nav::Location;
 use crate::ui::shell::View;
 use crate::ui::shell::page::switch_view;
 use crate::ui::shell::pickers::rule;
@@ -177,15 +179,23 @@ pub fn reviewing(pr: &PullRequest) -> Vec<Verdict> {
 }
 
 /// D1 places it in the overview view.
-pub fn pr_overview(s: &AppState, cx: &mut Cx<AppState>, pr: &PullRequest, files: &[DiffFile]) -> El {
+/// `href` is where another pull request opens (a layer of this one's stack).
+pub fn pr_overview(
+    s: &AppState,
+    cx: &mut Cx<AppState>,
+    pr: &PullRequest,
+    files: &[DiffFile],
+    href: &Rc<dyn Fn(u64) -> Location>,
+) -> El {
     let mut root = col()
         .key("pr-overview")
         .w_full()
         .max_w(896.0)
         .self_center()
         .gap(24.0)
-        .child(header(s, cx, pr));
-    if s.pr.merge.form.is_some() && pr.state == PrState::Open && !pr.is_draft {
+        .child(header(s, cx, pr, href));
+    // a stacked one doesn't merge from here (`pr_actions`)
+    if s.pr.merge.form.is_some() && pr.state == PrState::Open && !pr.is_draft && pr.stack.is_none() {
         root = root.child(merge_panel(s, cx, pr));
     }
     if let Some(c) = &pr.checks {
@@ -195,13 +205,17 @@ pub fn pr_overview(s: &AppState, cx: &mut Cx<AppState>, pr: &PullRequest, files:
 }
 
 fn status_pill(pr: &PullRequest) -> El {
+    state_pill(pr.state, pr.is_draft)
+}
+
+fn state_pill(state: PrState, is_draft: bool) -> El {
     let t = t();
     let font = TextStyle {
         weight: 500.0,
         ..ty::EYEBROW
     };
-    let draft = pr.is_draft && pr.state == PrState::Open;
-    let (label, tone) = match pr.state {
+    let draft = is_draft && state == PrState::Open;
+    let (label, tone) = match state {
         _ if draft => ("Draft", Tone::Plain),
         PrState::Open => ("Open", Tone::Of(t.add)),
         PrState::Merged => ("Merged", Tone::Of(t.r#move)),
@@ -210,7 +224,85 @@ fn status_pill(pr: &PullRequest) -> El {
     pill(label, tone, font)
 }
 
-fn header(s: &AppState, cx: &mut Cx<AppState>, pr: &PullRequest) -> El {
+/// The gh stack this pull request is a layer of, bottom first: each layer's state, its title where the open
+/// list has it (a merged one isn't listed: its branch then) and its number. The others open on a press.
+fn stack_section(s: &AppState, pr: &PullRequest, stack: &Stack, href: &Rc<dyn Fn(u64) -> Location>) -> El {
+    let t = t();
+    let listed = s
+        .shell
+        .strip
+        .prs
+        .current
+        .as_ref()
+        .and_then(|p| p.as_deref())
+        .unwrap_or(&[]);
+    let size = stack.layers.len();
+    let at = stack.position(pr.number).unwrap_or(0);
+    let lead = format!("Stack #{} ", stack.number);
+    let all = format!("{lead}· layer {at} of {size}, lands on {}", stack.base_ref_name);
+    let end = all.len();
+    let heading = rune::rich(all, vec![rune::Span::new(lead.len(), end).weight(400.0).color(t.faint)])
+        .font(TextStyle {
+            weight: 500.0,
+            ..ty::UI
+        })
+        .color(t.muted)
+        .px(12.0)
+        .pb(4.0);
+    let mut rows = col().key("pr-stack").px(8.0).py(10.0).child(heading);
+    for (i, l) in stack.layers.iter().enumerate() {
+        let here = l.number == pr.number;
+        let weight = if here { 500.0 } else { 400.0 };
+        let font = TextStyle { weight, ..ty::UI };
+        let name = match listed.iter().find(|p| p.number == l.number) {
+            _ if here => text(pr.title.clone()).font(font),
+            Some(p) => text(p.title.trim().to_owned()).font(font),
+            None => text(l.head_ref_name.clone()).font(ty::META.mono()),
+        };
+        let mut r = row()
+            .key(format!("pr-stack/{}", l.number))
+            .center_y()
+            .gap(8.0)
+            .px(12.0)
+            .py(5.0)
+            .radius(t.radius(Radius::Lg))
+            .child(
+                text((i + 1).to_string())
+                    .font(ty::META.features(ty::TNUM))
+                    .color(t.faint)
+                    .w(rune::text::advance("00", ty::META.features(ty::TNUM))),
+            )
+            // the pills in a column of their own width, so the names start at one x
+            .child(row().w(52.0).child(state_pill(l.state, l.is_draft)))
+            .child(
+                name.color(if here { t.fg } else { t.muted })
+                    .truncate()
+                    .min_w(0.0)
+                    .grow(1.0),
+            )
+            .child(
+                text(format!("#{}", l.number))
+                    .font(ty::UI.features(ty::TNUM))
+                    .color(t.faint)
+                    .shrink(),
+            );
+        if here {
+            r = r
+                .fill(t.subtle)
+                .label(format!("Layer {} of {size}, this pull request", i + 1));
+        } else {
+            let to = href(l.number);
+            r = r
+                .role("link")
+                .hover(t.subtle)
+                .on_press_tx(move |s: &mut AppState, tx: &mut Tx| super::list::go(s, tx, to.clone()));
+        }
+        rows = rows.child(r);
+    }
+    rows
+}
+
+fn header(s: &AppState, cx: &mut Cx<AppState>, pr: &PullRequest, href: &Rc<dyn Fn(u64) -> Location>) -> El {
     let t = t();
     let meta = meta_row()
         .child(status_pill(pr))
@@ -228,6 +320,9 @@ fn header(s: &AppState, cx: &mut Cx<AppState>, pr: &PullRequest) -> El {
         body = body.child(col().mt(16.0).child(gh_markdown(s, cx, &pr.body_md, 13.0)));
     }
     let mut c = card().child(body);
+    if let Some(stack) = &pr.stack {
+        c = c.child(rule()).child(stack_section(s, pr, stack, href));
+    }
     let shown = !pr.reviewers.is_empty()
         || pr.checks.is_some()
         || branch_line(pr).is_some()

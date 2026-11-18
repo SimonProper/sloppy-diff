@@ -49,14 +49,20 @@ const FIELDS: &str =
 
 /// D7-R20: open PRs, first 100; any error → None (gh missing, not signed in, not on GitHub, bad JSON).
 pub async fn list_pull_requests(root: &str) -> Option<Vec<PrSummary>> {
-    let (out, me) = try_join(
-        gh(root, &["pr", "list", "--limit", "100", "--json", FIELDS], None),
-        viewer(root),
-    )
-    .await
-    .ok()?;
+    let (listed, stacks) = futures::join!(
+        try_join(
+            gh(root, &["pr", "list", "--limit", "100", "--json", FIELDS], None),
+            viewer(root),
+        ),
+        crate::stack::stacks(root, None),
+    );
+    let (out, me) = listed.ok()?;
     let raw: Vec<RawSummary> = serde_json::from_str(&out).ok()?;
-    Some(raw.into_iter().map(|p| to_pr_summary(p, &me)).collect())
+    let mut prs: Vec<PrSummary> = raw.into_iter().map(|p| to_pr_summary(p, &me)).collect();
+    for p in &mut prs {
+        p.stack = stacks.iter().find(|s| s.position(p.number).is_some()).cloned();
+    }
+    Some(prs)
 }
 
 /// D7-R22: the cached list, kept for the repo's main checkout. Reads asked within 10 s share one.
@@ -109,6 +115,8 @@ pub fn to_pr_summary(raw: RawSummary, me: &str) -> PrSummary {
             Some("COMMENTED") => Some(MyReview::Commented),
             _ => None,
         },
+        // list_pull_requests fills it in from the Stacks API
+        stack: None,
     }
 }
 
@@ -133,6 +141,10 @@ mod tests {
         let logins = Arc::new(AtomicUsize::new(0));
         let asked = logins.clone();
         stub::set("/stub/list", move |c| match c.args[0].as_str() {
+            "api" if c.args[1].starts_with("repos/") => {
+                assert_eq!(c.args[1], "repos/{owner}/{repo}/stacks?per_page=100");
+                Ok(crate::stack::tests::STACKS.into())
+            }
             "api" => match asked.fetch_add(1, Ordering::SeqCst) {
                 0 => Err(Error::msg("To get started with GitHub CLI, please run:  gh auth login")),
                 _ => Ok("me\n".into()),
@@ -153,11 +165,15 @@ mod tests {
         assert_eq!(prs.len(), 1);
         assert!(prs[0].requested);
         assert_eq!(prs[0].reviewed, Some(MyReview::Commented));
+        // #7 is the second layer of the stubbed stack
+        let stack = prs[0].stack.as_ref().unwrap();
+        assert_eq!((stack.number, stack.position(7)), (42, Some(2)));
         // signed in: asked once
         list_pull_requests("/stub/list").await.unwrap();
         assert_eq!(logins.load(Ordering::SeqCst), 2);
 
         stub::set("/stub/list-bad", |c| match c.args[0].as_str() {
+            "api" if c.args[1].starts_with("repos/") => Err(Error::msg("HTTP 404")),
             "api" => Ok("me".into()),
             _ => Ok("not json".into()),
         });
@@ -167,6 +183,8 @@ mod tests {
         let reads = Arc::new(AtomicUsize::new(0));
         let n = reads.clone();
         stub::set("/stub/recent", move |c| match c.args[0].as_str() {
+            // no stacks API here: the list still comes
+            "api" if c.args[1].starts_with("repos/") => Err(Error::msg("HTTP 404")),
             "api" => Ok("me".into()),
             _ => {
                 n.fetch_add(1, Ordering::SeqCst);

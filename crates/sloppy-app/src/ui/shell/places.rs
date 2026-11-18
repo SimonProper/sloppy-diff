@@ -276,6 +276,7 @@ mod tests {
             mine: false,
             requested: false,
             reviewed: None,
+            stack: None,
         }];
         assert!(linked_pr(&t("/a/pr-12"), &prs).is_some());
         assert!(linked_pr(&t("/a/pr-012"), &prs).is_none());

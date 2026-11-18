@@ -95,6 +95,7 @@ fn pr_detail() {
         mine: false,
         requested: false,
         reviewed: None,
+        stack: None,
     }];
     assert_eq!(items(&p, RefTab::Prs, "")[0].detail, "#7 · bo · main ← fix · draft");
     p.value = "7".into();

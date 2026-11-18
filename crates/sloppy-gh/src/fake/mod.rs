@@ -13,8 +13,8 @@ use futures::FutureExt;
 use sloppy_core::Result;
 use sloppy_core::cache::Revalidated;
 use sloppy_core::types::{
-    CommentPlace, DiffFile, Hunk, Layout, LineSpan, MergeOptions, MyReview, PrChange, PrSummary, PullRequest,
-    ReviewDecision, ReviewThread, Side, Suggestion, VerdictEvent,
+    CommentPlace, DiffFile, Hunk, Layout, LineSpan, MergeOptions, MyReview, PrChange, PrState, PrSummary, PullRequest,
+    ReviewDecision, ReviewThread, Side, Stack, StackLayer, Suggestion, VerdictEvent,
 };
 
 use crate::commands::Added;
@@ -39,6 +39,27 @@ pub static RAW: LazyLock<RawPullRequest> = LazyLock::new(|| {
     raw
 });
 
+/// The fixture's gh stack, `middle` its second layer of three: under it one that's merged and no longer listed,
+/// over it the list's draft.
+fn stack(middle: u64, head: &str) -> Stack {
+    let layer = |number: u64, head: &str, state, is_draft| StackLayer {
+        number,
+        head_ref_name: head.into(),
+        state,
+        is_draft,
+    };
+    Stack {
+        number: 4,
+        base_ref_name: "main".into(),
+        layers: vec![
+            // the fixture PR's own base: the layer under it
+            layer(17052, &RAW.base_ref_name, PrState::Merged, false),
+            layer(middle, head, PrState::Open, false),
+            layer(17080, "bump-vite", PrState::Open, true),
+        ],
+    }
+}
+
 /// What a gh round trip would cost, so busy states show.
 const LATENCY: Duration = Duration::from_millis(200);
 
@@ -58,6 +79,7 @@ pub async fn load_pull_request(root: &str, number: u64) -> Result<PullRequest> {
 pub fn pull_request(number: u64) -> PullRequest {
     let mut pr = to_pull_request(RAW.clone());
     pr.number = number;
+    pr.stack = Some(stack(number, &pr.head_ref_name));
     // the first thread on a line of the fixture diff (`src/cart.ts`), so the diff has a review mark to open the
     // card from, and its first comment long enough to clamp: the stills (scripts/snap.sh) show what real ones do
     if let Some(t) = pr.threads.first_mut() {
@@ -106,12 +128,14 @@ static SUMMARIES: LazyLock<Vec<PrSummary>> = LazyLock::new(|| {
         mine: author == "teemingc",
         requested: false,
         reviewed: None,
+        stack: None,
     };
     vec![
         PrSummary {
             review_decision: Some(ReviewDecision::ChangesRequested),
             requested: true,
             reviewed: Some(MyReview::ChangesRequested),
+            stack: Some(stack(17066, &RAW.head_ref_name)),
             ..pr(17066, &RAW.title, "teemingc", &RAW.head_ref_name, false)
         },
         pr(
@@ -121,7 +145,11 @@ static SUMMARIES: LazyLock<Vec<PrSummary>> = LazyLock::new(|| {
             "scroll-restore",
             false,
         ),
-        pr(17080, "chore: bump vite", "teemingc", "bump-vite", true),
+        PrSummary {
+            base_ref_name: RAW.head_ref_name.clone(),
+            stack: Some(stack(17066, &RAW.head_ref_name)),
+            ..pr(17080, "chore: bump vite", "teemingc", "bump-vite", true)
+        },
     ]
 });
 

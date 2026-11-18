@@ -70,6 +70,7 @@ fn pr(number: u64, head: &str) -> PrSummary {
         mine: false,
         requested: false,
         reviewed: None,
+        stack: None,
     }
 }
 

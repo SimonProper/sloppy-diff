@@ -20,6 +20,14 @@ fn fixture() -> PullRequest {
     sloppy_gh::to_pull_request(sloppy_gh::fake::RAW.clone())
 }
 
+fn href() -> std::rc::Rc<dyn Fn(u64) -> sloppy_app::nav::Location> {
+    std::rc::Rc::new(|n| {
+        let mut l = sloppy_app::nav::Location::new(sloppy_app::nav::Route::Diff);
+        l.set("pr", &n.to_string());
+        l
+    })
+}
+
 thread_local! {
     static PR: RefCell<Option<PullRequest>> = const { RefCell::new(None) };
 }
@@ -27,7 +35,7 @@ thread_local! {
 fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     PR.with_borrow(|pr| {
         let pr = pr.as_ref().expect("a PR");
-        let mut root = rune::col().w(1000.0).child(pr_overview(s, cx, pr, &[]));
+        let mut root = rune::col().w(1000.0).child(pr_overview(s, cx, pr, &[], &href()));
         // the popover layer, as the window root mounts it
         for l in sloppy_app::ui::visual::primitives::popover::PopoverStack::layer() {
             root = root.child(l);
@@ -367,4 +375,58 @@ fn ticks_wait_five_seconds_and_one_at_a_time() {
     h.state_mut().pr.fresh.last = None;
     event(&mut h);
     assert_eq!(ALSO.load(Ordering::SeqCst), 1);
+}
+
+/// A layer of a gh stack: the stack listed in the header card, this layer marked, a title too long for the row cut
+/// short of the number at the row's end, and no Merge (GitHub refuses the plain merge for a stacked one).
+#[test]
+fn a_stacked_pull_request_lists_its_stack_and_doesnt_merge() {
+    use sloppy_core::types::{Stack, StackLayer};
+    let mut pr = fixture();
+    pr.can_merge = true;
+    pr.merge_methods = vec![MergeMethod::Squash];
+    pr.merge_state = MergeState::Clean;
+    pr.title = "feat: a redirect written for one function is checked against every other route ".repeat(4);
+    let layer = |number, head: &str, state| StackLayer {
+        number,
+        head_ref_name: head.into(),
+        state,
+        is_draft: false,
+    };
+    pr.stack = Some(Stack {
+        number: 4,
+        base_ref_name: "main".into(),
+        layers: vec![
+            layer(17052, "netlify-route-config", PrState::Merged),
+            layer(pr.number, "this", PrState::Open),
+            layer(17080, "bump-vite", PrState::Open),
+        ],
+    });
+    let h = boot(pr.clone());
+    assert!(has(&h, "layer 2 of 3, lands on main"));
+    // a layer the open list hasn't (merged, or not loaded) goes by its branch
+    assert!(exact(&h, "netlify-route-config") && exact(&h, "bump-vite"));
+    let rect = |e: &serde_json::Value| -> Vec<f64> { (0..4).map(|i| e["rect"][i].as_f64().unwrap()).collect() };
+    let section = rect(&h.find_key("pr-stack").expect("the stack section"));
+    let row = rect(
+        &h.find_key(&format!("pr-stack/{}", pr.number))
+            .expect("this layer's row"),
+    );
+    let tree = h.tree();
+    let number = tree["elements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["text"] == format!("#{}", pr.number))
+        .map(rect)
+        .find(|r| r[1] >= row[1] && r[1] < row[1] + row[3])
+        .expect("the row's number");
+    assert!(
+        number[0] + number[2] <= row[0] + row[2] + 0.5 && row[0] + row[2] <= section[0] + section[2] + 0.5,
+        "the long title gives way to the number: {number:?} in {row:?} in {section:?}"
+    );
+    // one line each: the three rows are one height
+    let other = rect(&h.find_key("pr-stack/17080").expect("the top layer's row"));
+    assert!((row[3] - other[3]).abs() < 0.5, "{row:?} {other:?}");
+    assert!(h.find_key("pr-merge").is_none() && h.find_key("pr-merge-stacked").is_some());
 }

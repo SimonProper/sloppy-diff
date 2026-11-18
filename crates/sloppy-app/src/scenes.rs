@@ -13,6 +13,7 @@ pub const SCENES: &[Scene] = &[
     ("agents-new", agents_new),
     ("agents-session", agents_session),
     ("pr-diff", pr_diff),
+    ("pr-list", pr_list),
 ];
 
 /// refs-svg: with `--fixture`, the page opens on the fixture thread (`sloppy-chat`'s fake), its refs and drawing,
@@ -44,6 +45,11 @@ fn agents_session(s: &mut AppState) {
 fn pr_diff(s: &mut AppState) {
     s.shell.location.set("view", "files");
     start_at(s, "pr", "1");
+}
+
+/// The open pull requests to pick one from (the fixture's three, two of them layers of a gh stack).
+fn pr_list(s: &mut AppState) {
+    start_at(s, "pr", "");
 }
 
 /// The storybook in the window (debug builds: ⌘⇧D, the bar along the bottom, View ▸ Playground). A story is a

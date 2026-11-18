@@ -52,6 +52,37 @@ pub struct PullRequest {
     pub head_owner: String,
     pub branch_to_delete: Option<String>,
     pub viewer_avatar: String,
+    /// the gh stack it's a layer of
+    #[serde(default)]
+    pub stack: Option<Stack>,
+}
+
+/// A gh stack (GitHub's stacked pull requests): a chain of PRs, each based on the one below.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Stack {
+    /// the stack's own number in the repo, not a PR's
+    pub number: u64,
+    /// the branch the whole stack lands on
+    pub base_ref_name: String,
+    /// bottom (merges first) to top
+    pub layers: Vec<StackLayer>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StackLayer {
+    pub number: u64,
+    pub head_ref_name: String,
+    pub state: PrState,
+    pub is_draft: bool,
+}
+
+impl Stack {
+    /// 1 for the bottom layer.
+    pub fn position(&self, pr: u64) -> Option<usize> {
+        self.layers.iter().position(|l| l.number == pr).map(|i| i + 1)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -238,6 +269,8 @@ pub struct PrSummary {
     pub mine: bool,
     pub requested: bool,
     pub reviewed: Option<MyReview>,
+    #[serde(default)]
+    pub stack: Option<Stack>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]

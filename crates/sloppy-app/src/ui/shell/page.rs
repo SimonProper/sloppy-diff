@@ -457,6 +457,7 @@ pub(crate) fn pr_choices(pr: Option<&PullRequest>, prs: Option<&[PrSummary]>) ->
                 mine: false,
                 requested: false,
                 reviewed: None,
+                stack: None,
             };
             std::iter::once(shown).chain(prs.iter().cloned()).collect()
         }

@@ -222,6 +222,9 @@ pub struct RawPullRequest {
     /// not in the JSON: fetch_raw copies it from `data.viewer.avatarUrl`
     #[serde(default)]
     pub viewer_avatar: Option<String>,
+    /// not in the JSON: fetch_raw asks the Stacks API beside the query
+    #[serde(skip)]
+    pub stack: Option<sloppy_core::types::Stack>,
     pub id: String,
     pub number: u64,
     pub title: String,
@@ -292,7 +295,8 @@ async fn fetch_raw(root: &str, number: u64) -> Result<RawPullRequest> {
         "-f",
         &query_arg,
     ];
-    let mut json: serde_json::Value = serde_json::from_str(&gh(root, &args, None).await?)?;
+    let (out, mut stacks) = futures::join!(gh(root, &args, None), crate::stack::stacks(root, Some(number)));
+    let mut json: serde_json::Value = serde_json::from_str(&out?)?;
     let viewer = json
         .pointer("/data/viewer/avatarUrl")
         .and_then(|v| v.as_str())
@@ -303,6 +307,7 @@ async fn fetch_raw(root: &str, number: u64) -> Result<RawPullRequest> {
     };
     let mut raw: RawPullRequest = serde_json::from_value(pr)?;
     raw.viewer_avatar = viewer;
+    raw.stack = stacks.pop();
     Ok(raw)
 }
 
@@ -540,6 +545,7 @@ pub fn to_pull_request(raw: RawPullRequest) -> PullRequest {
             _ => raw.head_ref.as_ref().map(|r| r.id.clone()),
         },
         viewer_avatar: raw.viewer_avatar.clone().unwrap_or_default(),
+        stack: raw.stack.clone(),
     }
 }
 
