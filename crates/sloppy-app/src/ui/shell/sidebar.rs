@@ -463,7 +463,8 @@ pub fn sidebar_layout(s: &AppState, p: SidebarProps) -> El {
     let band = p.sticky_top - p.panel_top;
     let toolbar = p.toolbar.is_some();
     if let Some(bar) = p.toolbar {
-        middle = middle.child(col().key(format!("{root}/toolbar")).w_full().h(band).child(bar));
+        // raised: the find bar hangs under the bar, over the body that is drawn after it
+        middle = middle.child(col().key(format!("{root}/toolbar")).w_full().h(band).raise().child(bar));
     }
     middle = middle.child(p.children);
     if toolbar {

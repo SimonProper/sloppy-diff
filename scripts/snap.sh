@@ -37,6 +37,8 @@ still guide-dialog --scene pr --script scripts/snap/guide-dialog.json "$@"
 still pr-diff-card --scene pr-diff --script scripts/snap/open-card.json "$@"
 # a new comment being written on a line of the diff (the fixture viewer's avatar is no real image: a blank disc)
 still pr-diff-composer --scene pr-diff --script scripts/snap/comment-composer.json "$@"
+# ⌘F: the find bar under the view toolbar, over the diff, and its matches marked
+still pr-diff-find --scene pr-diff --script scripts/snap/find.json "$@"
 # the session's branch picker, open
 still agents-switch --scene agents-session --script scripts/snap/switch-branch.json "$@"
 echo "snap: $(ls "$out"/*.png | wc -l | tr -d ' ') stills in $out"
