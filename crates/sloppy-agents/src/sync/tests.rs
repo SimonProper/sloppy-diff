@@ -47,7 +47,7 @@ fn conflicts(c: &[&str]) -> Option<Vec<String>> {
 
 #[tokio::test]
 async fn a_worktree() {
-    let r = TestRepo::new("sloppy-diff-agents-test-");
+    let r = TestRepo::new("sloppy-code-agents-test-");
     let repo = r.root();
     git(repo, &["init", "-q", "-b", "main"]);
     pin_config(repo);
@@ -188,7 +188,7 @@ async fn a_worktree() {
 
 #[tokio::test]
 async fn pushing_a_worktree() {
-    let d = TestRepo::new("sloppy-diff-push-test-");
+    let d = TestRepo::new("sloppy-code-push-test-");
     let [origin, repo, other] = ["origin", "repo", "other"].map(|n| format!("{}/{n}", d.root()));
     let (origin, repo, other) = (origin.as_str(), repo.as_str(), other.as_str());
     let commit = |cwd: &str, file: &str| {

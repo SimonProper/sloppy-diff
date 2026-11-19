@@ -848,7 +848,7 @@ def run(args):
     app_args = app_argv(opts, Path.cwd() if opts.local else ROOT) if not opts.desk else (["--hot"] if opts.example else [])
     env = dict(os.environ, RUSTC_WRAPPER="", CARGO_INCREMENTAL="1", CARGO_BUILD_JOBS="2", RUNE_DEV_GUARDED="1", RUNE_HOT="1",
                CARGO_TARGET_DIR=str(ROOT / "target/live-edit-build"))
-    # sloppy-diff (not in Rune's copy): a local run isn't sharing a build Mac, so it compiles on every core
+    # sloppy-code (not in Rune's copy): a local run isn't sharing a build Mac, so it compiles on every core
     if opts.local:
         env.pop("CARGO_BUILD_JOBS")
         env.update({k: v for k, v in os.environ.items() if k == "CARGO_BUILD_JOBS"})
@@ -899,7 +899,7 @@ def run(args):
     if opts.desk:
         env["RUNE_HOT_PARK"] = str(park)
     command = dx_command(dx, opts.port, package, opts.features, opts.bin, cargo_config, app_args)
-    # sloppy-diff (not in Rune's copy): the build's progress, which dx otherwise keeps to itself until it's done
+    # sloppy-code (not in Rune's copy): the build's progress, which dx otherwise keeps to itself until it's done
     if opts.local:
         command.append("--verbose")
     process = subprocess.Popen(command, cwd=mirror / crate if crate else mirror, env=env, start_new_session=True)

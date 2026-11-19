@@ -129,11 +129,11 @@ pub struct Model<'a> {
 }
 
 fn reviewed_key(guide_key: &str) -> String {
-    format!("sloppy-diff:reviewed:{guide_key}")
+    format!("sloppy-code:reviewed:{guide_key}")
 }
 
 fn lists_key(guide_key: &str) -> String {
-    format!("sloppy-diff:step-files:{guide_key}")
+    format!("sloppy-code:step-files:{guide_key}")
 }
 
 /// The section's lead row (host item 2), its scroll target.

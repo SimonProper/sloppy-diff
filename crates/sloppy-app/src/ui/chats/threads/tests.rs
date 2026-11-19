@@ -140,7 +140,7 @@ fn typed_restore() {
     again.new_chat.clear();
     again.attached.clear();
     again.settle();
-    let typed: serde_json::Value = p.get("sloppy-diff:chat-typed:r:worktree").unwrap();
+    let typed: serde_json::Value = p.get("sloppy-code:chat-typed:r:worktree").unwrap();
     assert_eq!(
         typed,
         json!({"drafts": [{"span": {"hunk": "h1", "start": 0, "end": 1}, "text": "nit: rename"}]})
@@ -249,7 +249,7 @@ fn status_and_seen() {
     t.mark_seen("on");
     assert_eq!(t.status(&on), Status::Seen);
     assert_eq!(
-        p.get::<HashMap<String, u32>>("sloppy-diff:chat-seen:r:worktree")
+        p.get::<HashMap<String, u32>>("sloppy-code:chat-seen:r:worktree")
             .unwrap()["on"],
         1
     );

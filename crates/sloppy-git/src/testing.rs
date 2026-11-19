@@ -110,7 +110,7 @@ impl TestRepo {
     ///          └─ done ─ d1 ─────────┘
     /// ```
     pub fn graph() -> TestRepo {
-        let r = TestRepo::new("sloppy-diff-git-");
+        let r = TestRepo::new("sloppy-code-git-");
         r.git(&["init", "-q", "-b", "main"]);
         r.commit("m1");
         r.git(&["tag", "m1"]);
@@ -145,7 +145,7 @@ const SMOKE_USER: [&str; 3] = ["user.name=smoke", "user.email=smoke@test", "comm
 impl Fixture {
     /// Panics when setup fails; the temp dir is removed as the panic unwinds.
     pub fn create() -> Fixture {
-        let (dir, root) = temp_root("sloppy-diff-smoke-");
+        let (dir, root) = temp_root("sloppy-code-smoke-");
         let f = Fixture { _dir: dir, root };
         f.git(&["init", "-q", "-b", "main"]);
         f.write_all(BEFORE);

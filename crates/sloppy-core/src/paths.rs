@@ -14,7 +14,7 @@ pub fn guides_dir() -> PathBuf {
     match var("GUIDES_DIR") {
         // ponytail: joined, not normalised like Node's path.resolve; `..` segments stay as written
         Some(dir) => std::env::current_dir().unwrap_or_default().join(dir),
-        None => config_dir().join("sloppy-diff").join("guides"),
+        None => config_dir().join("sloppy-code").join("guides"),
     }
 }
 
@@ -24,7 +24,7 @@ pub fn repo_dir(root: &str) -> PathBuf {
 }
 
 pub fn settings_dir() -> PathBuf {
-    home().join(".sloppy-diff")
+    home().join(".sloppy-code")
 }
 
 pub fn agent_settings_path() -> PathBuf {
@@ -42,7 +42,7 @@ pub fn claude_projects_dir() -> PathBuf {
 }
 
 pub fn prefs_path() -> PathBuf {
-    config_dir().join("sloppy-diff").join("prefs.json")
+    config_dir().join("sloppy-code").join("prefs.json")
 }
 
 /// The bundled resources (D6 uses `lsp/node_modules` inside it).
@@ -109,7 +109,7 @@ mod tests {
 
     #[test]
     fn app_bundle_resources_are_contents_resources() {
-        let r = release_resources(Path::new("/Applications/sloppy-diff.app/Contents/MacOS"));
+        let r = release_resources(Path::new("/Applications/sloppy-code.app/Contents/MacOS"));
         assert!(r.ends_with("Contents/MacOS/../Resources"));
         assert_eq!(
             release_resources(Path::new("/opt/bin")),

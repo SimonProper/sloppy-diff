@@ -151,7 +151,7 @@ fn the_pill_slides_under_the_labels() {
     // the mode bar's Agents and Uncommitted options
     let taps = r#"[{"t":10,"type":"tap","x":48,"y":70},{"t":12,"type":"tap","x":127,"y":70},{"t":14,"type":"tap","x":48,"y":70}]"#;
     std::fs::write(&script, taps).unwrap();
-    let ran = std::process::Command::new(env!("CARGO_BIN_EXE_sloppy-diff"))
+    let ran = std::process::Command::new(env!("CARGO_BIN_EXE_sloppy-code"))
         .args([
             "--fixture",
             "--trace-all",

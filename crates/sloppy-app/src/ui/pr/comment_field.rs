@@ -17,7 +17,7 @@ use crate::ui::chat::{ChatFieldOpts, EditorOpts, EditorState, chat_field, editor
 use crate::ui::visual::icons::icon_sw;
 use crate::ui::visual::{Icon, Look, Radius, Size, Variant, button, t, ty};
 
-/// An optimistic sent reply; the failed ones persist in pref `sloppy-diff:reply-failed:<keep>`.
+/// An optimistic sent reply; the failed ones persist in pref `sloppy-code:reply-failed:<keep>`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Sent {

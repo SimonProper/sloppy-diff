@@ -183,16 +183,16 @@ pub mod keys {
     pub const PRS: &str = "prs";
     pub const AI_PROVIDER: &str = "ai-provider";
     pub const VIM: &str = "vim";
-    pub const THEME: &str = "sloppy-diff:theme";
-    pub const THEME_LIGHT: &str = "sloppy-diff:theme-light";
-    pub const THEME_DARK: &str = "sloppy-diff:theme-dark";
-    pub const THEMES: &str = "sloppy-diff:themes";
-    pub const THEME_CSS_PREFIX: &str = "sloppy-diff:theme-css:";
-    pub const THEME_RULES_PREFIX: &str = "sloppy-diff:theme-rules:";
-    pub const CHAT_MODEL: &str = "sloppy-diff:chat-model";
-    pub const CHAT_EFFORT: &str = "sloppy-diff:chat-effort";
-    pub const CHAT_TRAIL: &str = "sloppy-diff:chat-trail";
-    pub const COMPOSE_INTENT: &str = "sloppy-diff:compose-intent";
+    pub const THEME: &str = "sloppy-code:theme";
+    pub const THEME_LIGHT: &str = "sloppy-code:theme-light";
+    pub const THEME_DARK: &str = "sloppy-code:theme-dark";
+    pub const THEMES: &str = "sloppy-code:themes";
+    pub const THEME_CSS_PREFIX: &str = "sloppy-code:theme-css:";
+    pub const THEME_RULES_PREFIX: &str = "sloppy-code:theme-rules:";
+    pub const CHAT_MODEL: &str = "sloppy-code:chat-model";
+    pub const CHAT_EFFORT: &str = "sloppy-code:chat-effort";
+    pub const CHAT_TRAIL: &str = "sloppy-code:chat-trail";
+    pub const COMPOSE_INTENT: &str = "sloppy-code:compose-intent";
     pub const FILE_FOLDS: &str = "file-folds";
     pub const FILE_LIST_VIEW: &str = "file-list-view";
     pub const SIDEBAR_DOCKED: &str = "sidebar-docked";
@@ -215,23 +215,23 @@ pub mod keys {
         format!("{THEME_RULES_PREFIX}{id}")
     }
     pub fn chat_seen(repo: &str, scope: &str) -> String {
-        format!("sloppy-diff:chat-seen:{repo}:{scope}")
+        format!("sloppy-code:chat-seen:{repo}:{scope}")
     }
     pub fn chat_typed(repo: &str, scope: &str) -> String {
-        format!("sloppy-diff:chat-typed:{repo}:{scope}")
+        format!("sloppy-code:chat-typed:{repo}:{scope}")
     }
     /// `{repo}:{start}..{stop}:{created_at}`
     pub fn reviewed(guide_key: &str) -> String {
-        format!("sloppy-diff:reviewed:{guide_key}")
+        format!("sloppy-code:reviewed:{guide_key}")
     }
     pub fn step_files(guide_key: &str) -> String {
-        format!("sloppy-diff:step-files:{guide_key}")
+        format!("sloppy-code:step-files:{guide_key}")
     }
     pub fn reply(k: &str) -> String {
-        format!("sloppy-diff:reply:{k}")
+        format!("sloppy-code:reply:{k}")
     }
     pub fn reply_failed(k: &str) -> String {
-        format!("sloppy-diff:reply-failed:{k}")
+        format!("sloppy-code:reply-failed:{k}")
     }
     pub fn worktree_tabs(main: &str) -> String {
         format!("worktree-tabs:{main}")

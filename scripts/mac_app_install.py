@@ -154,7 +154,7 @@ def main():
     for name in ("icon", "scheme", "mic"):
         parser.add_argument(f"--{name}")
     parser.add_argument("--version", default="0.0.1")
-    parser.add_argument("--out", type=Path, help="only stage the signed NAME.app into this directory (sloppy-diff addition)")
+    parser.add_argument("--out", type=Path, help="only stage the signed NAME.app into this directory (sloppy-code addition)")
     parser.add_argument("--wait-idle", type=float)
     parser.add_argument("--no-rune-ready", action="store_true", help="for binaries predating Rune readiness")
     parser.add_argument("--only-relaunch", action="store_true", help="do not open an app that was not running")

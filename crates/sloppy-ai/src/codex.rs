@@ -21,7 +21,7 @@ pub(crate) async fn run(o: AgentOptions) -> Result<Started> {
 
 async fn run_codex_with(bin: String, o: AgentOptions) -> Result<Started> {
     // D4-R21: dropping `tmp` removes it, so every early return below cleans up.
-    let tmp = tempfile::Builder::new().prefix("sloppy-diff-codex-").tempdir()?;
+    let tmp = tempfile::Builder::new().prefix("sloppy-code-codex-").tempdir()?;
     let schema_path = match o.schema {
         Some(schema) => {
             let path = tmp.path().join("output-schema.json");

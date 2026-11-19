@@ -429,7 +429,7 @@ fn sync_buttons_and_title() {
     assert!(has(&h, "Pull"));
     let snap = SNAP.with_borrow(|x| x.clone()).unwrap();
     let p = Page::new(h.state(), &here(), Some(&snap), None);
-    assert_eq!(window_title(&p), "(1) repo · agents · sloppy diff");
+    assert_eq!(window_title(&p), "(1) repo · agents · sloppy code");
 }
 
 /// User nit: a press in a worktree card's padding, below its stats line, showed the press but picked nothing (the

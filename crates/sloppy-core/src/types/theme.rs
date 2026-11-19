@@ -12,7 +12,7 @@ pub enum ThemeMode {
     Dark,
 }
 
-/// prefs `sloppy-diff:themes`; `vars` = declarations as a style attribute holds them, in Shape order.
+/// prefs `sloppy-code:themes`; `vars` = declarations as a style attribute holds them, in Shape order.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CustomTheme {

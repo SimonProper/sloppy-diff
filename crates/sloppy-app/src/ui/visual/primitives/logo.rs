@@ -4,10 +4,10 @@ use rune::{El, el};
 
 use crate::ui::visual::current::t;
 
-/// 24×24 `logo` icon in `fg`, 4 px right margin; role img, "sloppy diff".
+/// 24×24 `logo` icon in `fg`, 4 px right margin; role img, "sloppy code".
 pub fn logo() -> El {
     el().role("img")
-        .label("sloppy diff")
+        .label("sloppy code")
         .mr(4.0)
         .child(crate::ui::visual::icons::logo(24.0, t().fg))
 }

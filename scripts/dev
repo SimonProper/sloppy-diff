@@ -5,7 +5,7 @@
 #   SLOPPY_FIXTURE=1 scripts/dev   # on canned data (not `--fixture`: rune-dev takes that one with a path)
 # Needs `dx` 0.7.10 (Dioxus CLI) in Cargo's bin directory and python3.13.
 # The first run compiles everything anew (its own profile and target dir); the window opens after "launching app".
-# dx's keys (r, v) are off; a save reloads. The app is single-instance: quit any other open sloppy-diff first.
+# dx's keys (r, v) are off; a save reloads. The app is single-instance: quit any other open sloppy-code first.
 set -eu
 # the app is started in a mirror of the sources outside any checkout, so it's told the repo
 export REPO="${REPO:-$PWD}"

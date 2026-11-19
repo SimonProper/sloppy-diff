@@ -230,7 +230,7 @@ impl Shell {
     /// D1-R5.
     fn set_title(&self, tx: &mut Tx) {
         if let Some(d) = &self.data {
-            tx.set_title(format!("{} · sloppy diff", repo_name(&d.repo)));
+            tx.set_title(format!("{} · sloppy code", repo_name(&d.repo)));
         }
     }
 }

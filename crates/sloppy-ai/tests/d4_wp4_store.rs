@@ -29,7 +29,7 @@ struct Dir {
 
 fn guides_dir() -> Dir {
     let dir = tempfile::Builder::new()
-        .prefix("sloppy-diff-guides-")
+        .prefix("sloppy-code-guides-")
         .tempdir()
         .unwrap();
     let env = override_var("GUIDES_DIR", Some(dir.path().to_str().unwrap()));

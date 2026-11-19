@@ -32,7 +32,7 @@ fn repo(root: &Path, path: &str, branch: &str, remote: &str, active: Option<Syst
 }
 
 fn fixture() -> PathBuf {
-    let tmp = std::env::temp_dir().join(format!("sloppy-diff-scan-{}", std::process::id()));
+    let tmp = std::env::temp_dir().join(format!("sloppy-code-scan-{}", std::process::id()));
     let _ = fs::remove_dir_all(&tmp);
     fs::create_dir_all(&tmp).unwrap();
     let root = fs::canonicalize(&tmp).unwrap();
@@ -107,7 +107,7 @@ async fn discover_goldens() {
 #[tokio::test]
 async fn pick_repo_outside_a_repo() {
     sloppy_core::init_for_tests();
-    let dir = std::env::temp_dir().join(format!("sloppy-diff-pick-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("sloppy-code-pick-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let err = pick_repo(dir.clone()).await.unwrap_err();
     assert_eq!(

@@ -1,4 +1,4 @@
-# sloppy-diff
+# sloppy-code
 
 A Rust desktop app on Rune (a GPU UI framework, pinned by rev in `Cargo.toml`). The UI is `crates/sloppy-app`.
 

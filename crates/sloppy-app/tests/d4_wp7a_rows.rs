@@ -392,7 +392,7 @@ fn old_app_guide_file_renders_diffs() {
     .replace("H1", &ids[1]);
     let g: Guide = serde_json::from_str(&json).unwrap();
     let g = sloppy_ai::prepare_guide(g, &f);
-    let key = format!("sloppy-diff:reviewed:/r:aaaa..bbbb:{}", g.created_at);
+    let key = format!("sloppy-code:reviewed:/r:aaaa..bbbb:{}", g.created_at);
     let mut h = open("old", g, f, Layout::Unified, (1100.0, 2400.0));
     assert!(h.find_text("a note on the first hunk").is_some());
     assert!(h.find_key(&line("s2", 1, 0)).is_some());

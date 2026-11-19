@@ -376,7 +376,7 @@ mod real {
         #[allow(clippy::await_holding_lock, reason = "test_lock serialises the env overrides")]
         async fn scans_are_shared_until_a_rescan() {
             let _lock = sloppy_core::env::test_lock();
-            let dir = std::env::temp_dir().join(format!("sloppy-diff-cached-{}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("sloppy-code-cached-{}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
             let _roots = sloppy_core::env::override_var("REPO_ROOTS", dir.to_str());
             let a = get_repos().await.unwrap();

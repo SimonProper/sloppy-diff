@@ -21,7 +21,7 @@ fn main() {
     // POST-V1(PV2): Windows / Linux single instance
     // not a headless run (`--snap`, `--tree`, a script): it would hand over to the open app and render nothing
     let socket = (!rune::is_headless())
-        .then(|| rune::dirs::AppDirs::new("sloppy-diff").map(|d| d.state().join("sloppy-diff.sock")))
+        .then(|| rune::dirs::AppDirs::new("sloppy-code").map(|d| d.state().join("sloppy-code.sock")))
         .flatten();
     let listener = match &socket {
         Some(path) => match single_instance(path) {
@@ -50,7 +50,7 @@ fn main() {
         families: ("System Font, Inter", "ui-monospace, Menlo"),
         poll: Some(poll),
         on_key: Some(window_key),
-        ..AppSpec::new("sloppy-diff", (1440.0, 900.0), AppState::default, root)
+        ..AppSpec::new("sloppy-code", (1440.0, 900.0), AppState::default, root)
     })
     .font_smoothing(FontSmoothing::Off)
     // D1-R4: the old `hiddenInset` window, traffic lights centred in the 48 px strip
@@ -135,13 +135,13 @@ fn single_instance(path: &Path) -> Instance {
 /// D1-R7: an error dialog, then quit. Rune has no message box, so AppKit's via osascript; the text is
 /// an argument, never spliced into the script.
 fn could_not_start(error: &str) -> ! {
-    eprintln!("sloppy-diff could not start: {error}");
+    eprintln!("sloppy-code could not start: {error}");
     let _ = std::process::Command::new("osascript")
         .args([
             "-e",
             "on run argv",
             "-e",
-            "display alert \"sloppy-diff could not start\" message (item 1 of argv) as critical",
+            "display alert \"sloppy-code could not start\" message (item 1 of argv) as critical",
             "-e",
             "end run",
             error,

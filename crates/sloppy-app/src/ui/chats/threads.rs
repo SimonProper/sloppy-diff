@@ -227,7 +227,7 @@ pub struct Threads {
     pub attached: BTreeMap<String, Vec<Added>>,
     pub lost: HashMap<String, bool>,
     pub panel: bool,
-    /// pref `sloppy-diff:chat-model` ‖ "default"
+    /// pref `sloppy-code:chat-model` ‖ "default"
     pub model: String,
     pub effort: Effort,
     pub tuned: HashMap<String, Tuned>,

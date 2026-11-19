@@ -98,7 +98,7 @@ fn sidebar_lists_the_worktree_and_its_session() {
     assert!(has(&h, "Not fetched yet"));
     assert!(has(&h, "Find a session"));
     // R82, R93: the title, and the composer with nothing else asked for
-    assert_eq!(h.state().agents.title, "wp9-list · agents · sloppy diff");
+    assert_eq!(h.state().agents.title, "wp9-list · agents · sloppy code");
     assert!(has(&h, "What should the agent do?"));
     assert!(has(&h, "New session"));
     // the push runs and lets go of the tree

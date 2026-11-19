@@ -138,7 +138,7 @@ pub(crate) fn argv(settings: &AgentSettings, cwd: &str, repo: &str, kind: &Kind)
 /// R2: what changes in the app's env (`None` removes the variable), given the app's variables.
 pub(crate) fn env_changes(vars: &[(String, String)]) -> Vec<(&'static str, Option<&'static str>)> {
     let get = |k: &str| vars.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str());
-    let mut out = vec![("CLAUDE_AGENT_SDK_CLIENT_APP", Some("sloppy-diff"))];
+    let mut out = vec![("CLAUDE_AGENT_SDK_CLIENT_APP", Some("sloppy-code"))];
     if get("CLAUDE_CODE_ENTRYPOINT").is_none_or(str::is_empty) {
         out.push(("CLAUDE_CODE_ENTRYPOINT", Some("sdk-ts")));
     }

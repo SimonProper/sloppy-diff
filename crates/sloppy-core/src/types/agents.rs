@@ -349,7 +349,7 @@ pub struct FetchState {
     pub fetching: bool,
 }
 
-/// ~/.sloppy-diff/agent-settings.json (tab JSON); read field by field (C-WP4), a missing or mistyped
+/// ~/.sloppy-code/agent-settings.json (tab JSON); read field by field (C-WP4), a missing or mistyped
 /// field takes its default.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", from = "serde_json::Value")]

@@ -7,7 +7,7 @@ pub use futures::future::Either;
 
 static ON: AtomicBool = AtomicBool::new(false);
 
-/// Whether the API fns use the fakes (`sloppy-diff --fixture`, `SLOPPY_FIXTURE=1`, fixture-mode tests).
+/// Whether the API fns use the fakes (`sloppy-code --fixture`, `SLOPPY_FIXTURE=1`, fixture-mode tests).
 pub fn enabled() -> bool {
     ON.load(Ordering::Relaxed)
 }

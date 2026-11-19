@@ -217,7 +217,7 @@ mod tests {
 
     /// A repo on `main` with `a.txt` committed, its listener, and Watchers following it.
     async fn followed() -> (TestRepo, watch::Receiver<u64>, Watchers) {
-        let r = TestRepo::new("sloppy-diff-watch-test-");
+        let r = TestRepo::new("sloppy-code-watch-test-");
         r.git(&["init", "-q", "-b", "main"]);
         std::fs::write(format!("{}/a.txt", r.root()), "one\n").unwrap();
         r.git(&["add", "."]);

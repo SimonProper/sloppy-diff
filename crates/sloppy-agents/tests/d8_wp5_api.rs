@@ -9,7 +9,7 @@ use sloppy_git::testing::{ISOLATED, TestRepo};
 
 fn repo() -> TestRepo {
     sloppy_core::init_for_tests();
-    let r = TestRepo::new("sloppy-diff-d8-wp5-");
+    let r = TestRepo::new("sloppy-code-d8-wp5-");
     for args in [
         &["init", "-q", "-b", "main"][..],
         &["commit", "-q", "--allow-empty", "-m", "one"],

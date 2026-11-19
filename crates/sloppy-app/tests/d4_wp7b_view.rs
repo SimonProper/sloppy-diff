@@ -251,7 +251,7 @@ fn summary_and_rationale_are_markdown() {
 fn reviewing_marks_files_and_moves_progress() {
     let files = files();
     let g = old_guide(&files);
-    let key = format!("sloppy-diff:reviewed:/r:aaaa..bbbb:{}", g.created_at);
+    let key = format!("sloppy-code:reviewed:/r:aaaa..bbbb:{}", g.created_at);
     let ids: Vec<String> = files[0].hunks.iter().map(|h| h.id.clone()).collect();
     let (mut h, prefs) = headless("review", g, files, WIDE);
     assert!(h.find_text("0/3").is_some());
@@ -274,7 +274,7 @@ fn reviewing_marks_files_and_moves_progress() {
 fn legacy_step_mark_spreads_to_files() {
     let files = files();
     let g = old_guide(&files);
-    let key = format!("sloppy-diff:reviewed:/r:aaaa..bbbb:{}", g.created_at);
+    let key = format!("sloppy-code:reviewed:/r:aaaa..bbbb:{}", g.created_at);
     let ids: Vec<String> = files[0].hunks.iter().map(|h| h.id.clone()).collect();
     let (mut h, prefs) = headless("legacy", g, files, WIDE);
     prefs.set(&key, &[format!("s2 {}", ids[0])]);

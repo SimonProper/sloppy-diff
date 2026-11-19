@@ -1,5 +1,5 @@
 //! owner: P0 (frozen wiring; INT after W1) — 00 target architecture, 04 §2.6
-//! The sloppy-diff Rune app: window state, bridge, navigation and every domain's UI.
+//! The sloppy-code Rune app: window state, bridge, navigation and every domain's UI.
 
 pub mod actions;
 pub mod bridge;

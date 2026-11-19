@@ -143,7 +143,7 @@ fn env_follows_r2() {
     assert_eq!(
         env_changes(&vars(&[("CLAUDE_CODE_ENTRYPOINT", ""), ("DEBUG", "x")])),
         [
-            ("CLAUDE_AGENT_SDK_CLIENT_APP", Some("sloppy-diff")),
+            ("CLAUDE_AGENT_SDK_CLIENT_APP", Some("sloppy-code")),
             ("CLAUDE_CODE_ENTRYPOINT", Some("sdk-ts")),
             ("CLAUDE_AGENT_SDK_VERSION", Some("0.3.318")),
             ("CLAUDE_CODE_SDK_READS_SESSION_STATE", Some("1")),
@@ -159,7 +159,7 @@ fn env_follows_r2() {
             ("DEBUG_CLAUDE_AGENT_SDK", " Yes "),
         ])),
         [
-            ("CLAUDE_AGENT_SDK_CLIENT_APP", Some("sloppy-diff")),
+            ("CLAUDE_AGENT_SDK_CLIENT_APP", Some("sloppy-code")),
             ("NODE_OPTIONS", None),
             ("DEBUG", Some("1")),
         ]

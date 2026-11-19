@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build the release binary and stage a signed sloppy-diff.app at target/release/bundle/.
+# Build the release binary and stage a signed sloppy-code.app at target/release/bundle/.
 #   scripts/bundle-mac.sh                  stage only (nothing installed, nothing launched)
 #   scripts/bundle-mac.sh --install [-- APP ARGS]   install to ~/Applications and relaunch (scripts/mac-app)
 set -eu
@@ -13,10 +13,10 @@ fi
 install=
 if [ "${1:-}" = --install ]; then install=1; shift; fi
 [ "${1:-}" = -- ] && shift
-scripts/lease cargo build --release -p sloppy-app --bin sloppy-diff
+scripts/lease cargo build --release -p sloppy-app --bin sloppy-code
 target=${CARGO_TARGET_DIR:-target}
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-set -- --name sloppy-diff --id dev.sloppy-diff --exe sloppy-diff --bin "$target/release/sloppy-diff" \
+set -- --name sloppy-code --id dev.sloppy-code --exe sloppy-code --bin "$target/release/sloppy-code" \
   --icon packaging/icon.icns --version "$version" -- "$@"
 if [ -n "$install" ]; then exec scripts/mac-app "$@"; fi
 exec python3 scripts/mac_app_install.py --out "$target/release/bundle" "$@"

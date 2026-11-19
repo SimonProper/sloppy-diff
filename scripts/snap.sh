@@ -11,7 +11,7 @@ out=${1:-target/snaps}
 [ $# -gt 0 ] && shift
 mkdir -p "$out"
 cargo build --quiet -p sloppy-app
-bin=target/debug/sloppy-diff
+bin=target/debug/sloppy-code
 # never the real HOME (prefs, ~/.claude, git config), as scripts/check.sh
 HOME=$(mktemp -d "${TMPDIR:-/tmp}/sloppy-snap-home.XXXXXX")
 export HOME

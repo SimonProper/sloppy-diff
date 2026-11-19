@@ -8,7 +8,7 @@ use sloppy_core::types::diff::Layout;
 fn temp(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("sloppy-c-wp6-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    dir.join("sloppy-diff").join("prefs.json")
+    dir.join("sloppy-code").join("prefs.json")
 }
 
 #[test]
@@ -42,7 +42,7 @@ fn keys_with_prefix_returns_exactly_the_tweaks() {
     p.set(keys::THEMES, &Vec::<String>::new());
     let mut got = p.keys_with_prefix(keys::THEME_CSS_PREFIX);
     got.sort();
-    assert_eq!(got, vec!["sloppy-diff:theme-css:a", "sloppy-diff:theme-css:b"]);
+    assert_eq!(got, vec!["sloppy-code:theme-css:a", "sloppy-code:theme-css:b"]);
 }
 
 #[test]
@@ -91,7 +91,7 @@ fn set_flush_reopen_returns_the_value() {
     // tab-indented, sorted keys, no trailing newline; no temp file left behind
     assert_eq!(
         std::fs::read_to_string(&path).unwrap(),
-        "{\n\t\"layout\": \"unified\",\n\t\"sidebar-width\": 240.5,\n\t\"sloppy-diff:reviewed:r:a..b:t\": [\n\t\t\"h1\",\n\t\t\"h2\"\n\t],\n\t\"vim\": true\n}"
+        "{\n\t\"layout\": \"unified\",\n\t\"sidebar-width\": 240.5,\n\t\"sloppy-code:reviewed:r:a..b:t\": [\n\t\t\"h1\",\n\t\t\"h2\"\n\t],\n\t\"vim\": true\n}"
     );
     assert!(!path.with_file_name("prefs.json.tmp").exists());
 }

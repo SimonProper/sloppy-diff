@@ -15,7 +15,7 @@ fn repo() -> TestRepo {
         sloppy_core::init_for_tests();
         std::mem::forget(sloppy_core::env::override_var("SHELL", Some("/bin/sh")));
     });
-    let r = TestRepo::new("sloppy-diff-d8-wp6-");
+    let r = TestRepo::new("sloppy-code-d8-wp6-");
     r.git(&["init", "-q", "-b", "main"]);
     r.commit("one");
     r

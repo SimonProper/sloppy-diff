@@ -36,7 +36,7 @@ impl Case {
         let lock = test_lock();
         let stub = Stub::new();
         let guides = tempfile::Builder::new()
-            .prefix("sloppy-diff-generate-")
+            .prefix("sloppy-code-generate-")
             .tempdir()
             .unwrap();
         let bin = stub.bin.to_str().unwrap();
@@ -49,7 +49,7 @@ impl Case {
             override_var("CODEX_MODEL", None),
             override_var("CODEX_GUIDE_MODEL", None),
         ];
-        let repo = TestRepo::new("sloppy-diff-generate-repo-");
+        let repo = TestRepo::new("sloppy-code-generate-repo-");
         repo.git(&["init", "-q", "-b", "main"]);
         repo.commit("empty start");
         Case {

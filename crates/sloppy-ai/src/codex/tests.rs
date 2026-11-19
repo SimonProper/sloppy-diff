@@ -271,7 +271,7 @@ struct Stub {
 impl Stub {
     fn new(spec: Spec) -> Stub {
         let tmp = tempfile::Builder::new()
-            .prefix("sloppy-diff-agent-test-")
+            .prefix("sloppy-code-agent-test-")
             .tempdir()
             .unwrap();
         let dir = tmp.path().canonicalize().unwrap();

@@ -18,7 +18,7 @@ fn git(cwd: &str, args: &[&str]) {
 
 /// A repo on `main` with one commit and a linked worktree `<root>-side` on `side`.
 fn repo() -> (TestRepo, String) {
-    let r = TestRepo::new("sloppy-diff-d8-wp3-");
+    let r = TestRepo::new("sloppy-code-d8-wp3-");
     git(r.root(), &["init", "-q", "-b", "main"]);
     git(r.root(), &["commit", "-q", "--allow-empty", "-m", "one"]);
     let side = format!("{}/side", r.root());
@@ -62,7 +62,7 @@ async fn the_agents_page_names_the_main_checkout() {
     std::fs::create_dir(format!("{side}/sub")).unwrap();
     let page = agents_page(Some(&format!("{side}/sub"))).await.unwrap();
     assert_eq!((page.repo.as_str(), page.here.as_str()), (r.root(), side.as_str()));
-    let not_a_repo = TestRepo::new("sloppy-diff-d8-wp3-none-");
+    let not_a_repo = TestRepo::new("sloppy-code-d8-wp3-none-");
     assert!(matches!(
         agents_page(Some(not_a_repo.root())).await,
         Err(sloppy_core::Error::BadRequest(_))

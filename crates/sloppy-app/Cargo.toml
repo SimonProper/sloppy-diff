@@ -1,6 +1,6 @@
 [package]
 name = "sloppy-app"
-description = "The sloppy-diff Rune binary"
+description = "The sloppy-code Rune binary"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
@@ -8,7 +8,7 @@ publish.workspace = true
 autotests = false
 
 [[bin]]
-name = "sloppy-diff"
+name = "sloppy-code"
 path = "src/main.rs"
 
 [features]

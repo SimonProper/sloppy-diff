@@ -29,7 +29,7 @@ impl Case {
         Case {
             stub: Stub::new(),
             d: tempfile::Builder::new()
-                .prefix("sloppy-diff-agent-test-")
+                .prefix("sloppy-code-agent-test-")
                 .tempdir()
                 .unwrap(),
             spawn_errors: Arc::default(),

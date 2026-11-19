@@ -18,7 +18,7 @@ fn repo() -> TestRepo {
         std::mem::forget(sloppy_core::env::override_var("CLAUDE_CONFIG_DIR", dir.to_str()));
         dir
     });
-    let r = TestRepo::new("sloppy-diff-d8-wp4-");
+    let r = TestRepo::new("sloppy-code-d8-wp4-");
     r.git(&["init", "-q", "-b", "main"]);
     std::fs::write(format!("{}/a.txt", r.root()), "one\n").unwrap();
     r.git(&["add", "."]);
@@ -89,7 +89,7 @@ async fn notify_reads_it_again() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn outside_a_repo_the_first_item_is_the_error() {
-    let dir = TestRepo::new("sloppy-diff-d8-wp4-none-");
+    let dir = TestRepo::new("sloppy-code-d8-wp4-none-");
     let mut s = Box::pin(follow_worktrees(dir.root().to_string(), false));
     let first = timeout(Duration::from_secs(30), s.next()).await.unwrap();
     assert!(matches!(first, Some(Err(_))), "{first:?}");

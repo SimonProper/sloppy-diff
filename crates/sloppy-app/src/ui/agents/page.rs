@@ -153,7 +153,7 @@ pub fn label(t: &WorktreeStatus) -> String {
         .unwrap_or_else(|| format!("detached {}", head.get(..7).unwrap_or(head)))
 }
 
-/// R82: `(n) <repo> · agents · sloppy diff`, n the open sessions waiting on you.
+/// R82: `(n) <repo> · agents · sloppy code`, n the open sessions waiting on you.
 pub fn window_title(p: &Page) -> String {
     let n = p
         .trees
@@ -162,7 +162,7 @@ pub fn window_title(p: &Page) -> String {
         .filter(|x| x.open && x.waiting)
         .count();
     let lead = if n > 0 { format!("({n}) ") } else { String::new() };
-    format!("{lead}{} · agents · sloppy diff", repo_name(&p.repo))
+    format!("{lead}{} · agents · sloppy code", repo_name(&p.repo))
 }
 
 pub(crate) fn bridge(s: &AppState) -> Bridge<AppState> {

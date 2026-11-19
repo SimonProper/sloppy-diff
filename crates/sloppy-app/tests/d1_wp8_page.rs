@@ -60,8 +60,8 @@ fn m1_uncommitted_edit() {
     assert_eq!(data.mode, DiffMode::Worktree);
     // D1-R5's title is set by the router from this
     assert_eq!(
-        format!("{} · sloppy diff", repo_name(&data.repo)),
-        format!("{} · sloppy diff", repo_name(f.root()))
+        format!("{} · sloppy code", repo_name(&data.repo)),
+        format!("{} · sloppy code", repo_name(f.root()))
     );
     assert!(h.find_key("page-header").is_some());
     assert!(h.find_key("page-mode-bar").is_some());

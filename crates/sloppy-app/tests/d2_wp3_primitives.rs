@@ -454,7 +454,7 @@ fn every_primitive_mounts_with_its_a11y() {
     assert_eq!(h.find_key("b03").unwrap()["rect"][2], 32.0);
     assert_eq!(h.find_key("b10").unwrap()["rect"][3], 20.0);
     assert_eq!(h.find_key("off").unwrap()["focusable"], false);
-    assert_eq!(h.find_key("logo").unwrap()["label"], "sloppy diff");
+    assert_eq!(h.find_key("logo").unwrap()["label"], "sloppy code");
     assert_eq!(h.find_key("done").unwrap()["label"], "Also in step 1: One");
     assert_eq!(h.find_key("pill").unwrap()["label"], "Choice");
     assert!(h.find_text("choice 0").is_some());
