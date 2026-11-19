@@ -46,8 +46,10 @@ pub async fn get_terminals(repo: &str, cwd: &str) -> Result<Vec<TerminalInfo>> {
     Ok(list_terminals(&path))
 }
 
-/// R75: `run` types the repo's run script into a terminal titled `Run`, else `Terminal`.
-pub async fn new_terminal(repo: &str, cwd: &str, run: bool) -> Result<TerminalInfo> {
+/// R75: `run` types the repo's run script into a terminal titled `Run`, else `Terminal`. `size` is the
+/// columns and rows it starts at, so the shell's first prompt is drawn for the width it's shown in; (0, 0)
+/// when that isn't known yet.
+pub async fn new_terminal(repo: &str, cwd: &str, run: bool, size: (u16, u16)) -> Result<TerminalInfo> {
     let (main, path) = worktree(repo, cwd).await?;
     let command = if run {
         get_scripts(&main).await?.run
@@ -57,7 +59,7 @@ pub async fn new_terminal(repo: &str, cwd: &str, run: bool) -> Result<TerminalIn
     if run && command.trim().is_empty() {
         return Err(Error::bad("This repo has no run script, see Settings"));
     }
-    open_terminal(&path, &main, if run { "Run" } else { "Terminal" }, &command)
+    open_terminal(&path, &main, if run { "Run" } else { "Terminal" }, &command, size)
 }
 
 pub async fn close_terminal_in(repo: &str, cwd: &str, id: &str) -> Result<()> {
@@ -141,9 +143,15 @@ fn get(id: &str) -> Result<Arc<Live>> {
 }
 
 /// R73: a login shell in `cwd`, `command` typed into it. D8-WP5 opens Setup terminals with it.
-pub(crate) fn open_terminal(cwd: &str, repo: &str, title: &str, command: &str) -> Result<TerminalInfo> {
+pub(crate) fn open_terminal(
+    cwd: &str,
+    repo: &str,
+    title: &str,
+    command: &str,
+    size: (u16, u16),
+) -> Result<TerminalInfo> {
     let shell = sloppy_core::env::var("SHELL").unwrap_or_else(|| "/bin/zsh".into());
-    open_in(&shell, std::env::vars_os(), cwd, repo, title, command)
+    open_in(&shell, std::env::vars_os(), cwd, repo, title, command, size)
 }
 
 /// The terminal the app was started in hands down its variables; a shell that saw them would set
@@ -170,12 +178,13 @@ fn open_in(
     repo: &str,
     title: &str,
     command: &str,
+    (cols, rows): (u16, u16),
 ) -> Result<TerminalInfo> {
     let failed = |e: &dyn std::fmt::Display| Error::msg(e.to_string());
     let pair = native_pty_system()
         .openpty(PtySize {
-            rows: 24,
-            cols: 80,
+            rows: if rows == 0 { 24 } else { rows },
+            cols: if cols == 0 { 80 } else { cols.max(2) },
             ..PtySize::default()
         })
         .map_err(|e| failed(&e))?;
@@ -309,7 +318,7 @@ mod tests {
 
     fn sh(cwd: &str, title: &str, command: &str, extra: &[(&str, &str)]) -> TerminalInfo {
         let env = std::env::vars_os().chain(extra.iter().map(|(k, v)| (OsString::from(k), OsString::from(v))));
-        open_in("/bin/sh", env, cwd, "/repo", title, command).unwrap()
+        open_in("/bin/sh", env, cwd, "/repo", title, command, (0, 0)).unwrap()
     }
 
     #[tokio::test]

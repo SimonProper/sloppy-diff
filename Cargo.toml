@@ -63,6 +63,7 @@ sloppy-ai = { path = "crates/sloppy-ai" }
 sloppy-chat = { path = "crates/sloppy-chat" }
 sloppy-gh = { path = "crates/sloppy-gh" }
 sloppy-agents = { path = "crates/sloppy-agents" }
+sloppy-term = { path = "crates/sloppy-term" }
 
 # UI (04 §2.3): one pinned rev of dev, never rewritten
 rune = { git = "https://github.com/anomalyco/rune", rev = "bca47138e9c31a7870a79272ee2523b592b1248d", features = ["native-file-dialog"] }
@@ -96,7 +97,6 @@ scraper = "=0.23.1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 notify = "8"
 portable-pty = "0.9"
-alacritty_terminal = "0.25"
 csscolorparser = "0.7"
 # exactly what rune links via its `svg` feature (Rune's Cargo.lock)
 resvg = "=0.45.1"

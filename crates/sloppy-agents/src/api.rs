@@ -48,7 +48,7 @@ async fn session(repo: &str, id: &str) -> Result<String> {
 async fn setup_terminal(main: &str, cwd: &str) -> Result<()> {
     let setup = crate::terminals::get_scripts(main).await?.setup;
     if !setup.is_empty() {
-        crate::terminals::open_terminal(cwd, main, "Setup", &setup)?;
+        crate::terminals::open_terminal(cwd, main, "Setup", &setup, (0, 0))?;
     }
     Ok(())
 }

@@ -263,3 +263,58 @@ fn a_mode_tab_goes_to_the_diff() {
     assert_eq!(loc.get("from"), Some("HEAD~1"));
     assert_eq!(loc.get("to"), Some("HEAD"));
 }
+
+/// R106, as a tenant of the right-hand panel: ⌘J shows the worktree's terminals there and hides them again;
+/// output longer than the panel stays inside it, under the header.
+#[test]
+fn cmd_j_shows_the_worktrees_terminal_in_the_panel() {
+    let mut h = boot("/fx/terminal", &[("session", SESSION)]);
+    assert!(h.find_key("terminal-panel").is_none());
+    h.key("cmd+j");
+    settle(&mut h);
+    let rect = |h: &Headless<AppState>, key: &str| -> [f64; 4] {
+        let r = &h.find_key(key).unwrap_or_else(|| panic!("no {key}"))["rect"];
+        [0, 1, 2, 3].map(|i| r[i].as_f64().unwrap())
+    };
+    assert!(has(&h, "Terminal"), "its tab");
+    assert!(has(&h, "$"), "the shell's prompt");
+    assert!(has(&h, "Explain the change"), "the session is still beside it");
+
+    h.click("terminal");
+    for i in 0..200 {
+        sloppy_agents::type_in_terminal(sloppy_agents::fake::TERMINAL, format!("line {i}\r\n").as_bytes()).unwrap();
+    }
+    settle(&mut h);
+    assert!(has(&h, "line 199") && !has(&h, "line 0\u{20}"), "scrolled to the end");
+    let (panel, header, grid) = (
+        rect(&h, "terminal-panel"),
+        rect(&h, "terminal-panel/header"),
+        rect(&h, "terminal/grid"),
+    );
+    assert_eq!(header[1], panel[1], "the header stays at the panel's top");
+    assert!(grid[1] >= header[1] + header[3], "the grid starts under it: {grid:?}");
+    assert!(
+        grid[1] + grid[3] <= panel[1] + panel[3] + 0.5,
+        "and ends inside the panel: {grid:?} in {panel:?}"
+    );
+    assert!(grid[3] > 300.0, "as tall as the panel leaves it: {grid:?}");
+
+    h.key("cmd+j");
+    settle(&mut h);
+    assert!(
+        h.find_key("terminal-panel").is_none(),
+        "⌘J from inside the terminal hides it"
+    );
+    h.key("cmd+j");
+    settle(&mut h);
+    assert!(has(&h, "line 199"), "shown again, the shell's output is replayed");
+
+    // a second terminal takes the first one's place and starts
+    h.click("terminal-panel/new");
+    settle(&mut h);
+    assert!(!has(&h, "line 199"), "the new terminal's own screen");
+    assert!(has(&h, "$"), "with its shell's prompt");
+    h.click(&format!("terminal-panel/tab/{}", sloppy_agents::fake::TERMINAL));
+    settle(&mut h);
+    assert!(has(&h, "$"), "back on the first, it's drawn again");
+}

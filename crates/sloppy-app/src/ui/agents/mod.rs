@@ -9,7 +9,9 @@ pub mod session_view;
 pub mod settings;
 pub mod sidebar;
 pub mod subagent;
+pub mod terminal_look;
 pub mod terminal_panel;
+pub mod terminal_shapes;
 pub mod terminal_view;
 
 use std::rc::Rc;

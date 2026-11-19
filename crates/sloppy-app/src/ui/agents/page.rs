@@ -16,7 +16,7 @@ use sloppy_core::types::{
 
 use super::session_view::{SessionViewProps, SessionViewState, session_view};
 use super::terminal_view::TerminalViewState;
-use super::{composer, palette, settings, sidebar};
+use super::{composer, palette, settings, sidebar, terminal_panel};
 use crate::AppState;
 use crate::actions::Action;
 use crate::bridge::{Bridge, LiveQuery, Query};
@@ -65,6 +65,7 @@ pub struct AgentsUi {
     pub drafts: HashMap<String, String>,
     pub session_view: SessionViewState,
     pub terminal_view: TerminalViewState,
+    pub terminal_panel: super::terminal_panel::TerminalPanelState,
     /// `agents_page(repo param)`: the main checkout and `here` (R81), for the param in `here_for`
     pub here: Query<AgentsPage>,
     pub here_for: Option<String>,
@@ -340,7 +341,7 @@ pub fn set_task(s: &mut AppState, text: &str) {
 // ---- keys (R92)
 
 /// R92: ⌘K finds a session (global, so it closes the finder it opened), ⌘N starts one where you are. ⌘J is the
-/// terminal's, on hold (GAP(D8-WP9-terminal)); ⌘. is the SessionView's.
+/// terminal panel's (`terminal_panel::toggle`); ⌘. is the SessionView's.
 fn page_actions() -> [Action; 2] {
     let find = Action::new("agents.find", "Find a session", |s, _| {
         s.agents.finding = !s.agents.finding;
@@ -446,13 +447,23 @@ pub fn agents_page(s: &AppState, cx: &mut Cx<AppState>) -> El {
     props.rail = Some(sidebar::rail(s, cx, &p));
     props.size_key = keys::AGENTS_SIDEBAR_WIDTH.into();
     props.default_width = 300.0;
-    // GAP(D8-WP9-terminal): `panel = terminal ? TerminalPanel : none`, panelKey "agents-terminal-width" (R84, §7.6)
     props.panel_key = keys::AGENTS_TERMINAL_WIDTH.into();
-    props.panel = file;
+    // the worktree's terminals while they're shown (⌘J), else the file
+    props.panel = if s.agents.terminal {
+        Some(terminal_panel::terminal_panel(s, cx, &p.repo, &p.cwd, terminal_panel::hide()))
+    } else {
+        file
+    };
     // half the window until it's dragged
     props.panel_width = s.page.browse.panel_width.or(Some(width * 0.5));
     props.bind_panel_width = Some(|s| &mut s.page.browse.panel_width);
-    props.on_panel_close = Some(Rc::new(|s: &mut AppState, _: &mut Tx| s.page.browse.close()));
+    props.on_panel_close = Some(Rc::new(|s: &mut AppState, _: &mut Tx| {
+        if s.agents.terminal {
+            s.agents.terminal = false;
+        } else {
+            s.page.browse.close()
+        }
+    }));
     let body = col()
         .key("agents-page/main")
         .grow(1.0)
@@ -483,7 +494,7 @@ pub fn agents_page(s: &AppState, cx: &mut Cx<AppState>) -> El {
     }
     let [find, new] = page_actions();
     let (find_file, close_file) = browse::actions(&p.cwd, "", Default::default());
-    s.actions.attach_global([find, find_file]);
+    s.actions.attach_global([find, find_file, terminal_panel::toggle()]);
     s.actions.attach([new, close_file]);
     root
 }
@@ -583,7 +594,14 @@ fn bar(s: &AppState, p: &Page, width: f32) -> El {
         .gap(if wide { 8.0 } else { 6.0 })
         .child(col().child(segmented(seg)))
         .child(el().grow(1.0))
-        // GAP(D8-WP9-terminal): the "Terminal" toggle (R84), hidden while §7.6 is on hold
+        .child(crate::ui::chat::header::icon_button(
+            "agents-page/terminal".into(),
+            crate::ui::visual::Icon::Terminal,
+            1.5,
+            "Terminal (⌘J)",
+            "Terminal",
+            Some(Rc::new(|s: &mut AppState, _: &mut Tx| s.agents.terminal = !s.agents.terminal)),
+        ))
         .child(settings)
 }
 

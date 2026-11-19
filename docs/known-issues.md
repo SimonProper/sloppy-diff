@@ -5,7 +5,15 @@ every upstream commit. Feature specs live in `specs/`.
 
 ## Not ported (yet)
 - Upstream commits after `1548510`.
-- Vim keys in the editor, the agent terminal widget, the theme editor — paused.
+- Vim keys in the editor, the theme editor — paused.
+- The terminal (⌘J, in the right-hand panel; libghostty-vt through `sloppy-term`): no selection or copy, paste,
+  mouse reporting, cursor blink or IME composition; double box-drawing lines and diagonals come from the font,
+  dashed lines are drawn solid and rounded corners square (`terminal_shapes.rs`); without a Ghostty config only
+  red and green of the ANSI colours are the theme's; of a Ghostty config, `config-file` includes, named colours
+  and `cursor-style` aren't read, and its `font-family` is found by file name in the Fonts folders
+  (`terminal_look.rs`); no Run/Stop for the
+  run script; open isn't remembered across launches; no button for it on the diff, guide and PR pages (the agents
+  page has one).
 - Pasted/dropped images in chat messages (upstream 50557b6).
 - Branch name suggestion (D1-R81).
 - Windows and Linux builds (macOS only for v1).

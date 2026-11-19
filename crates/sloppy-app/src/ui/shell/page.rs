@@ -281,7 +281,8 @@ pub(crate) fn derive(s: &AppState) -> Option<Derived<'_>> {
     let opening_pr = headed.is_some() && page.diff.mode == DiffMode::Pr && pr.is_none() && (navigating || page.pending);
     let has_view_nav = page.ready && !picking_pr && !loading_list && diff.error.is_none();
     let asking = diff.scope.is_some() && sel.is_some();
-    let docked = asking && s.threads.panel && !s.threads.expanded;
+    // the panel holds the worktree's terminals while they're shown (⌘J), else the conversations
+    let docked = s.agents.terminal || (asking && s.threads.panel && !s.threads.expanded);
     Some(Derived {
         s,
         data,
@@ -737,7 +738,7 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     s.actions.attach(find_actions());
     s.actions.attach(offer_actions());
     let (find, close) = super::browse::actions(&d.data.repo, rev, d.diff.files.clone());
-    s.actions.attach_global([find]);
+    s.actions.attach_global([find, crate::ui::agents::terminal_panel::toggle()]);
     s.actions.attach([close]);
     if s.page.browse.finding() {
         let _layer = s.actions.push_layer();

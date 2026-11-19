@@ -248,7 +248,7 @@ pub(super) fn body_el(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, body: Bo
                 threads: d.asking.then_some(&s.threads),
                 review: d.pr.map_or(&[][..], |p| &p.threads),
                 on_regenerate: Rc::new(guide_here),
-                panel: d.docked.then(|| chats_panel(s, cx, d)),
+                panel: d.docked.then(|| side_panel(s, cx, d)),
                 panel_width: |s| &mut s.page.panel_width,
                 on_panel_close: close_panel(),
             };
@@ -267,6 +267,10 @@ pub(super) fn body_el(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, body: Bo
 
 pub(super) fn close_panel() -> Action {
     Rc::new(|s: &mut AppState, tx: &mut Tx| {
+        if s.agents.terminal {
+            s.agents.terminal = false;
+            return;
+        }
         s.threads.close();
         let b = s.shell.bridge().clone();
         sync_threads(s, &b, tx);
@@ -346,7 +350,7 @@ pub(super) fn files_layout(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, win
     p.chars = sloppy_core::types::columns_of(d.files()) as u32;
     p.size_key = size_key.into();
     p.default_width = if overview { 340.0 } else { 272.0 };
-    p.panel = d.docked.then(|| chats_panel(s, cx, d));
+    p.panel = d.docked.then(|| side_panel(s, cx, d));
     p.panel_width = s.page.panel_width;
     p.bind_panel_width = Some(|s| &mut s.page.panel_width);
     p.on_panel_close = Some(close_panel());
@@ -449,6 +453,16 @@ pub(super) fn file_rail(s: &AppState, d: &Derived) -> El {
         )
     });
     col().gap(6.0).items_center().children(items)
+}
+
+/// The right-hand panel's tenant: the worktree's terminals while they're shown (⌘J), else the conversations.
+pub(super) fn side_panel(s: &AppState, cx: &mut Cx<AppState>, d: &Derived) -> El {
+    use crate::ui::agents::terminal_panel::{hide, terminal_panel};
+    if s.agents.terminal {
+        terminal_panel(s, cx, d.main, &d.data.repo, hide())
+    } else {
+        chats_panel(s, cx, d)
+    }
 }
 
 /// §7.5 `chats_panel` (only when asking).

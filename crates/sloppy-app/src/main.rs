@@ -48,6 +48,8 @@ fn main() {
         scenes: SCENES,
         // SP-VIS: the macOS system font by name, Inter as the fallback; greyscale AA
         families: ("System Font, Inter", "ui-monospace, Menlo"),
+        // for the terminal; Inter was only ever the fallback of a system font that's always there
+        fonts: sloppy_app::ui::agents::terminal_look::fonts(),
         poll: Some(poll),
         on_key: Some(window_key),
         ..AppSpec::new("sloppy-code", (1440.0, 900.0), AppState::default, root)

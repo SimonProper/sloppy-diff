@@ -74,7 +74,7 @@ sloppy_core::io_fns! { terminals, fake;
     pub async fn close_terminal_in(repo: &str, cwd: &str, id: &str) -> Result<()>;
     pub async fn get_scripts(repo: &str) -> Result<Scripts>;
     pub async fn get_terminals(repo: &str, cwd: &str) -> Result<Vec<TerminalInfo>>;
-    pub async fn new_terminal(repo: &str, cwd: &str, run: bool) -> Result<TerminalInfo>;
+    pub async fn new_terminal(repo: &str, cwd: &str, run: bool, size: (u16, u16)) -> Result<TerminalInfo>;
     pub async fn set_scripts(repo: &str, scripts: Scripts) -> Result<()>;
     pub fn size_terminal(id: &str, cols: u16, rows: u16) -> Result<()>;
     pub fn type_in_terminal(id: &str, data: &[u8]) -> Result<()>;

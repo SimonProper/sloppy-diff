@@ -17,6 +17,11 @@ use crate::api::StartSession;
 pub const SESSION: &str = "00000000-0000-4000-8000-000000000001";
 pub const FORK: &str = "00000000-0000-4000-8000-000000000002";
 pub const TERMINAL: &str = "00000000-0000-4000-8000-000000000003";
+/// What a themed shell and a TUI draw: a box and blocks, which a terminal draws itself, then a prompt of a
+/// coloured segment closed by a powerline shape and an icon, which only a symbols font has.
+pub const PROMPT: &str = "\u{250c}\u{2500}\u{252c}\u{2500}\u{2510} \u{2581}\u{2583}\u{2585}\u{2588}\u{2593}\u{2592}\u{2591} \x1b[44m \x1b[0;34m\u{e0b4}\u{e0b1}\x1b[0m\r\n\
+                          \u{2514}\u{2500}\u{2534}\u{2500}\u{2518}\r\n\
+                          \x1b[30;44m ~/repo \x1b[0;34m\u{e0b0}\x1b[32m \u{f418} main \x1b[0m$ ";
 const AT: &str = "2026-01-01T00:00:00.000Z";
 /// 2026-01-01T00:00:00Z in ms
 const AT_MS: f64 = 1_767_225_600_000.0;
@@ -303,25 +308,56 @@ pub async fn get_terminals(repo: &str, cwd: &str) -> Result<Vec<TerminalInfo>> {
     Ok(vec![terminal(cwd, "Terminal")])
 }
 
-pub async fn new_terminal(repo: &str, cwd: &str, run: bool) -> Result<TerminalInfo> {
-    Ok(terminal(cwd, if run { "Run" } else { "Terminal" }))
+pub async fn new_terminal(repo: &str, cwd: &str, run: bool, size: (u16, u16)) -> Result<TerminalInfo> {
+    // an id of its own, as a real one has
+    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    Ok(TerminalInfo {
+        id: format!("{TERMINAL}-{n}"),
+        ..terminal(cwd, if run { "Run" } else { "Terminal" })
+    })
 }
 
 pub async fn close_terminal_in(repo: &str, cwd: &str, id: &str) -> Result<()> {
     Ok(())
 }
 
+/// What's typed, kept for [`typed`] and echoed to whoever watches, as a shell's line editor would.
 pub fn type_in_terminal(id: &str, data: &[u8]) -> Result<()> {
+    let mut shell = SHELL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    shell.typed.extend_from_slice(data);
+    shell
+        .watchers
+        .retain(|w| w.unbounded_send(TerminalEvent::Data(data.to_vec())).is_ok());
     Ok(())
 }
+
+/// The bytes typed into the fake terminal since the last call.
+pub fn typed() -> Vec<u8> {
+    std::mem::take(&mut SHELL.lock().unwrap_or_else(std::sync::PoisonError::into_inner).typed)
+}
+
+#[derive(Default)]
+struct Shell {
+    typed: Vec<u8>,
+    watchers: Vec<futures::channel::mpsc::UnboundedSender<TerminalEvent>>,
+}
+
+static SHELL: std::sync::LazyLock<std::sync::Mutex<Shell>> = std::sync::LazyLock::new(Default::default);
 
 pub fn size_terminal(id: &str, cols: u16, rows: u16) -> Result<()> {
     Ok(())
 }
 
-/// A prompt, then nothing (the shell never exits).
+/// A prompt, then what's typed (the shell never exits).
 pub fn watch_terminal(id: &str) -> Result<impl Stream<Item = TerminalEvent> + Send + 'static + use<>> {
-    Ok(futures::stream::once(async { TerminalEvent::Data(b"$ ".to_vec()) }).chain(futures::stream::pending()))
+    let (tx, rx) = futures::channel::mpsc::unbounded();
+    SHELL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .watchers
+        .push(tx);
+    Ok(futures::stream::once(async { TerminalEvent::Data(PROMPT.as_bytes().to_vec()) }).chain(rx))
 }
 
 pub async fn get_scripts(repo: &str) -> Result<Scripts> {
@@ -351,7 +387,7 @@ mod tests {
     #[tokio::test]
     async fn watch_terminal_prompts_then_waits() {
         let mut s = Box::pin(watch_terminal(TERMINAL).unwrap());
-        assert_eq!(s.next().await, Some(TerminalEvent::Data(b"$ ".to_vec())));
+        assert_eq!(s.next().await, Some(TerminalEvent::Data(PROMPT.as_bytes().to_vec())));
         let more = tokio::time::timeout(Duration::from_millis(50), s.next()).await;
         assert!(more.is_err(), "nothing after the prompt");
     }

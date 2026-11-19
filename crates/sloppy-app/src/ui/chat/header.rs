@@ -64,7 +64,7 @@ const GHOST: Look = Look {
 };
 
 /// A ghost icon button keyed `key`, with its tooltip and accessible label, running `on`.
-fn icon_button(key: String, glyph: Icon, sw: f32, title: &str, label: &str, on: Option<On>) -> El {
+pub(crate) fn icon_button(key: String, glyph: Icon, sw: f32, title: &str, label: &str, on: Option<On>) -> El {
     let b = button(GHOST)
         .key(key)
         .label(label)

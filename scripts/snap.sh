@@ -41,4 +41,7 @@ still pr-diff-composer --scene pr-diff --script scripts/snap/comment-composer.js
 still pr-diff-find --scene pr-diff --script scripts/snap/find.json "$@"
 # the session's branch picker, open
 still agents-switch --scene agents-session --script scripts/snap/switch-branch.json "$@"
+# the worktree's terminal in the right-hand panel (⌘J), beside a session and beside a diff
+still agents-terminal --scene agents-session --script scripts/snap/terminal.json "$@"
+still pr-diff-terminal --scene pr-diff --script scripts/snap/terminal.json "$@"
 echo "snap: $(ls "$out"/*.png | wc -l | tr -d ' ') stills in $out"

@@ -58,7 +58,7 @@ async fn a_missing_field_reads_as_blank() {
 #[tokio::test]
 async fn run_needs_a_run_script() {
     let r = repo();
-    let err = new_terminal(r.root(), r.root(), true).await.unwrap_err();
+    let err = new_terminal(r.root(), r.root(), true, (0, 0)).await.unwrap_err();
     assert_eq!(err.to_string(), "This repo has no run script, see Settings");
 }
 
@@ -78,7 +78,7 @@ async fn a_terminal_types_runs_and_closes() {
         run: "echo ran-$((40 + 2))".into(),
     };
     set_scripts(r.root(), scripts).await.unwrap();
-    let term = new_terminal(r.root(), r.root(), true).await.unwrap();
+    let term = new_terminal(r.root(), r.root(), true, (0, 0)).await.unwrap();
     assert_eq!(
         (term.cwd.as_str(), term.title.as_str(), term.exited),
         (r.root(), "Run", None)
