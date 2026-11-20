@@ -10,7 +10,15 @@ enum Slot {
     /// loaded, decoding on the cache's worker
     Decoding(Image),
     Ready(Image),
-    Failed,
+    /// with the URL that failed: one signed anew is tried again
+    Failed(String),
+}
+
+/// What an image is kept under: its URL without the signature GitHub puts on a private repo's images
+/// (`?jwt=..`), which is new in every reload of the page, so the picture was fetched again each time (every 30 s
+/// on a pull request) with its placeholder shown meanwhile, and the page under it jumped.
+fn key(url: &str) -> &str {
+    url.split_once("?jwt=").map_or(url, |(base, _)| base)
 }
 
 #[derive(Default)]
@@ -22,19 +30,19 @@ struct Slots {
 
 impl Slots {
     /// A decoded image is ready, or failed.
-    fn settle(&mut self, url: &str) {
-        let Some(Slot::Decoding(img)) = self.map.get(url) else {
+    fn settle(&mut self, key: &str) {
+        let Some(Slot::Decoding(img)) = self.map.get(key) else {
             return;
         };
         if !img.is_ready() {
             return;
         }
         let slot = if img.error().is_some() {
-            Slot::Failed
+            Slot::Failed(String::new())
         } else {
             Slot::Ready(img.clone())
         };
-        self.map.insert(url.to_string(), slot);
+        self.map.insert(key.to_string(), slot);
         self.dirty = true;
     }
 }
@@ -68,15 +76,18 @@ impl Images {
             return None;
         }
         let mut slots = self.slots.lock().unwrap_or_else(|e| e.into_inner());
-        slots.settle(url);
-        match slots.map.get(url) {
+        let key = key(url);
+        slots.settle(key);
+        match slots.map.get(key) {
             Some(Slot::Ready(img)) => return Some(img.clone()),
+            Some(Slot::Failed(tried)) if !tried.is_empty() && tried != url => {}
             Some(_) => return None,
             None => {}
         }
-        slots.map.insert(url.to_string(), Slot::Loading);
+        slots.map.insert(key.to_string(), Slot::Loading);
         drop(slots);
-        let (url, cache, slots, waker) = (
+        let (key, url, cache, slots, waker) = (
+            key.to_string(),
             url.to_string(),
             self.cache.clone(),
             self.slots.clone(),
@@ -88,10 +99,10 @@ impl Images {
             match loaded {
                 // the cache wakes the app itself when it has decoded
                 Ok(bytes) => {
-                    slots.map.insert(url, Slot::Decoding(cache.load(bytes)));
+                    slots.map.insert(key, Slot::Decoding(cache.load(bytes)));
                 }
                 Err(_) => {
-                    slots.map.insert(url, Slot::Failed);
+                    slots.map.insert(key, Slot::Failed(url));
                     slots.dirty = true;
                     drop(slots);
                     waker();
@@ -163,12 +174,24 @@ mod tests {
     }
 
     #[test]
+    fn an_image_signed_anew_is_the_one_already_here() {
+        let i = images();
+        let url = "https://private-user-images.githubusercontent.com/1/2-a.png";
+        let img = i.cache.rgba(1, 1, vec![0u8; 4]);
+        img.wait().unwrap();
+        i.slots.lock().unwrap().map.insert(url.into(), Slot::Decoding(img));
+        assert!(i.get(&format!("{url}?jwt=first")).is_some());
+        assert!(i.get(&format!("{url}?jwt=second")).is_some(), "not fetched again");
+        assert_eq!(i.slots.lock().unwrap().map.len(), 1);
+    }
+
+    #[test]
     fn a_failed_fetch_is_kept_and_polled() {
         let mut i = images();
         let url = "https://avatars.githubusercontent.com/u/2";
         {
             let mut s = i.slots.lock().unwrap();
-            s.map.insert(url.into(), Slot::Failed);
+            s.map.insert(url.into(), Slot::Failed(url.into()));
             s.dirty = true;
         }
         assert!(i.poll());
