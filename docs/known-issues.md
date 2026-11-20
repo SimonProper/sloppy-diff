@@ -48,6 +48,8 @@ every upstream commit. Feature specs live in `specs/`.
   by pointer only.
 - Markdown list items and quotes grow from no width, so in a box as wide as its content they wrap a word a line; a
   user message with one fills its 85% instead of fitting its text (`ui/chat/user_message.rs`).
+- A picture that's `w_full().max_w(..)` in a column (kit Markdown's images) has its height counted from the
+  unclamped width, leaving a blank under the column; `ui/chat/markdown.rs` puts each image in a row.
 - A `stick_bottom` viewport follows its end as drawn, read from the last of what scrolls. The transcript ends on
   a spacer for that (`ui/chat/transcript.rs`): springing while the transcript is written, so the foot stays still
   and what's above eases up as something opens (landing at once, the view went to its new end in one frame);

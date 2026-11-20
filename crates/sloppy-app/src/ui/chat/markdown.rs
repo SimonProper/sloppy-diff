@@ -84,6 +84,10 @@ pub fn markdown(md: &str, o: MarkdownOpts) -> El {
         })
         .link_ring(move |url| url.starts_with(REF_SCHEME).then_some((ring, 1.0)))
         .images(move |src| images(src))
+        // kit sizes a picture `w_full().max_w(its width)`, and as a column's child its height is counted from the
+        // unclamped width: one narrower than the text left a blank under the text as tall as it would be at full
+        // width. In a row its width is clamped first
+        .image_frame(|e, _| rune::row().w_full().items_start().child(e))
         .highlighter(highlighter)
         .code_frame(move |card, c| match (&diagrams, c.language) {
             (Some(draw), Some("svg")) => draw(c.source, c.open).unwrap_or(card),
