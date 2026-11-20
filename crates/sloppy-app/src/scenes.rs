@@ -12,6 +12,8 @@ pub const SCENES: &[Scene] = &[
     ("pr", pr_open),
     ("agents-new", agents_new),
     ("agents-session", agents_session),
+    ("factory", factory),
+    ("factory-states", factory_states),
     ("pr-diff", pr_diff),
     ("pr-list", pr_list),
 ];
@@ -39,6 +41,19 @@ fn agents_new(s: &mut AppState) {
 fn agents_session(s: &mut AppState) {
     s.shell.location.route = crate::nav::Route::Agents;
     start_at(s, "session", sloppy_agents::fake::SESSION);
+}
+
+/// The factory's overview with no flow started yet. One is a press away: `scripts/snap/factory-flow.json`.
+fn factory(s: &mut AppState) {
+    s.shell.location.route = crate::nav::Route::Agents;
+    start_at(s, "factory", "");
+}
+
+/// The factory's cards in the states no press of the fixture reaches: working, fixing, being reviewed, stopped
+/// with its error, interrupted, and ready with its checks failing.
+fn factory_states(s: &mut AppState) {
+    sloppy_agents::fake::show_flow_states();
+    factory(s);
 }
 
 /// The fixture pull request's diff, with the review marks of its threads in the gutter.

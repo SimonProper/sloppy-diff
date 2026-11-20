@@ -368,6 +368,154 @@ pub async fn set_scripts(repo: &str, scripts: Scripts) -> Result<()> {
     Ok(())
 }
 
+// factory.rs
+
+use crate::factory::{Checks, Finding, Flow, Stage};
+
+static FLOWS: std::sync::LazyLock<tokio::sync::watch::Sender<Vec<Flow>>> =
+    std::sync::LazyLock::new(|| tokio::sync::watch::channel(Vec::new()).0);
+
+/// A flow whose spec is written already, waiting for the user.
+pub async fn start_flow(repo: &str, text: &str, base: &str) -> Result<String> {
+    let id = format!("flow-{}", FLOWS.borrow().len() + 1);
+    let flow = Flow {
+        id: id.clone(),
+        repo: repo.into(),
+        request: text.trim().into(),
+        created_at: AT.into(),
+        base: base.into(),
+        stage: Stage::Approve,
+        // long enough for the overview to clamp
+        spec: Some(
+            "## What changes\n\n`format` in `util.ts` clamps the total before it's shown.\n\n- `format(total)` returns \
+             `0` for a total below zero\n- `format(total)` returns `0` for a total that isn't a number\n- The cart \
+             calls `format` where it built the string itself\n\n## What stays\n\n- The currency and its rounding\n- \
+             The cart's markup\n\n## Acceptance\n\n- A total below zero shows as 0\n- A total that isn't a number \
+             shows as 0\n- A total of 12.345 shows as 12.35\n- The cart's tests pass\n- No other caller of `format` \
+             changes what it shows"
+                .into(),
+        ),
+        session: None,
+        cwd: None,
+        round: 0,
+        checks: None,
+        findings: Vec::new(),
+        error: None,
+        running: false,
+    };
+    FLOWS.send_modify(|flows| flows.insert(0, flow));
+    Ok(id)
+}
+
+/// Built, checked and reviewed at once: the fixture session in the repo's own worktree, one finding left.
+pub async fn approve_flow(repo: &str, id: &str) -> Result<()> {
+    FLOWS.send_modify(|flows| {
+        for f in flows.iter_mut().filter(|f| f.id == id) {
+            f.stage = Stage::Ready;
+            f.session = Some(SESSION.into());
+            f.cwd = Some(repo.into());
+            f.round = 1;
+            f.checks = Some(Checks {
+                ok: true,
+                log: "12 passed".into(),
+            });
+            f.findings = vec![Finding {
+                path: "src/util.ts".into(),
+                line: Some(3),
+                text: "A total that isn't a number shows as NaN, the spec asks for 0".into(),
+            }];
+        }
+    });
+    Ok(())
+}
+
+pub async fn resume_flow(repo: &str, id: &str) -> Result<()> {
+    Ok(())
+}
+
+pub async fn forget_flow(repo: &str, id: &str) -> Result<()> {
+    FLOWS.send_modify(|flows| flows.retain(|f| f.id != id));
+    Ok(())
+}
+
+/// `show_flow_states` was called: `follow_flows` gives `flow_states`, whatever the repo.
+static STATES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// For a still: a flow in each state no press of the fake reaches (working, fixing, stopped, interrupted, its
+/// checks failing).
+pub fn show_flow_states() {
+    STATES.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn flow_states(repo: &str) -> Vec<Flow> {
+    let flow = |n: u32, request: &str, stage: Stage, running: bool| Flow {
+        id: format!("state-{n}"),
+        repo: repo.into(),
+        request: request.into(),
+        created_at: AT.into(),
+        base: "main".into(),
+        stage,
+        spec: Some("## What changes\n\nOne line.".into()),
+        session: None,
+        cwd: None,
+        round: 0,
+        checks: None,
+        findings: Vec::new(),
+        error: None,
+        running,
+    };
+    let log: Vec<String> = (1..=20).map(|n| format!("test cart::total_{n} ... FAILED")).collect();
+    let failed = Checks {
+        ok: false,
+        log: log.join("\n"),
+    };
+    vec![
+        flow(1, "Show the cart's total in the header", Stage::Spec, true),
+        Flow {
+            round: 1,
+            checks: Some(failed.clone()),
+            ..flow(2, "Round totals to two places", Stage::Build, true)
+        },
+        Flow {
+            checks: Some(Checks {
+                ok: true,
+                log: "12 passed".into(),
+            }),
+            ..flow(3, "Sort the cart by price", Stage::Review, true)
+        },
+        Flow {
+            error: Some(
+                "git worktree add failed\nfatal: invalid reference: origin/main\nhint: fetch the remote first".into(),
+            ),
+            ..flow(4, "Let a line of the cart be removed", Stage::Build, false)
+        },
+        flow(5, "Keep the cart across reloads", Stage::Checks, false),
+        Flow {
+            round: 2,
+            cwd: Some(format!("{repo}-gone")),
+            checks: Some(failed),
+            ..flow(6, "Clamp the total before it's shown", Stage::Ready, false)
+        },
+    ]
+}
+
+pub fn follow_flows(repo: String) -> impl Stream<Item = Result<Vec<Flow>>> + Send + 'static {
+    async_stream::stream! {
+        if STATES.load(std::sync::atomic::Ordering::Relaxed) {
+            yield Ok(flow_states(&repo));
+            return;
+        }
+        let mut changes = FLOWS.subscribe();
+        loop {
+            let flows: Vec<Flow> = changes.borrow_and_update().iter().filter(|f| f.repo == repo).cloned().collect();
+            yield Ok(flows);
+            if changes.changed().await.is_err() {
+                return;
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

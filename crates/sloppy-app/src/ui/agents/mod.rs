@@ -2,6 +2,7 @@
 
 pub mod band;
 pub mod composer;
+pub mod factory;
 pub mod page;
 pub mod palette;
 pub mod pickers;

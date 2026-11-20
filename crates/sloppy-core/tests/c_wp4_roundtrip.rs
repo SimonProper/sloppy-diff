@@ -143,7 +143,7 @@ fn sync_conflicts_empty_is_kept() {
 fn scripts_missing_fields_are_empty() {
     let (s, written): (Scripts, _) = round_trip(r#"{"setup":"npm i"}"#, to_json_tabs);
     assert_eq!(s.run, "");
-    assert_eq!(written, "{\n\t\"setup\": \"npm i\",\n\t\"run\": \"\"\n}");
+    assert_eq!(written, "{\n\t\"setup\": \"npm i\",\n\t\"run\": \"\",\n\t\"checks\": \"\"\n}");
 }
 
 #[test]

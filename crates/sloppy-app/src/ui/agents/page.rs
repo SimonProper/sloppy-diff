@@ -16,7 +16,7 @@ use sloppy_core::types::{
 
 use super::session_view::{SessionViewProps, SessionViewState, session_view};
 use super::terminal_view::TerminalViewState;
-use super::{composer, palette, settings, sidebar, terminal_panel};
+use super::{composer, factory, palette, settings, sidebar, terminal_panel};
 use crate::AppState;
 use crate::actions::Action;
 use crate::bridge::{Bridge, LiveQuery, Query};
@@ -81,11 +81,13 @@ pub struct AgentsUi {
     pub closing: Option<SessionSummary>,
     /// the composer's field; its text is `task`
     pub field: EditorState,
+    /// the flows and the field one is started from (`factory`)
+    pub factory: factory::FactoryUi,
     /// the palette's input and picked row (R105)
     pub query: TextEdit,
     pub picked: usize,
-    /// the settings form's text inputs (R94): wrapper, setup, run
-    pub inputs: [TextEdit; 3],
+    /// the settings form's text inputs (R94): wrapper, setup, run, checks
+    pub inputs: [TextEdit; 4],
     /// the sidebar row under the pointer (its element key): its actions are mounted only then (R85)
     pub hovered: Option<String>,
 }
@@ -393,6 +395,8 @@ pub fn agents_page(s: &AppState, cx: &mut Cx<AppState>) -> El {
 
     let main = if s.agents.editing.is_some() {
         scrolling(settings::settings_form(s, cx, &p))
+    } else if s.shell.location().has("factory") {
+        scrolling(factory::overview(s, cx, &p))
     } else if let Some(id) = &p.session {
         let tree = p.tree();
         let mut review = Location::new(Route::Diff);
@@ -593,13 +597,31 @@ fn bar(s: &AppState, p: &Page, width: f32) -> El {
             for (input, v) in a
                 .inputs
                 .iter_mut()
-                .zip([&editing.wrapper, &scripts.setup, &scripts.run])
+                .zip([&editing.wrapper, &scripts.setup, &scripts.run, &scripts.checks])
             {
                 *input = TextEdit::default();
                 input.text = v.clone();
             }
             a.editing = Some(editing);
             a.editing_scripts = scripts;
+        });
+    let on = s.shell.location().has("factory");
+    let flows = Look {
+        size: Size::Lg,
+        pressed: on,
+        ..Look::default()
+    };
+    let (repo, at) = (p.repo.clone(), p.cwd.clone());
+    let factory = button(flows)
+        .key("agents-page/factory")
+        .child(flows.label("Factory"))
+        .on_press_tx(move |s: &mut AppState, tx: &mut Tx| {
+            let to: &[(&str, &str)] = if on {
+                &[("cwd", &at)]
+            } else {
+                &[("cwd", &at), ("factory", "")]
+            };
+            open(s, tx, &repo, to);
         });
     row()
         .key("agents-page/bar")
@@ -618,6 +640,7 @@ fn bar(s: &AppState, p: &Page, width: f32) -> El {
             "Terminal",
             Some(Rc::new(terminal_panel::flip)),
         ))
+        .child(factory)
         .child(settings)
 }
 
@@ -737,7 +760,9 @@ fn sync(s: &mut AppState, tx: &mut Tx) {
             .any(|x| &x.id == id && x.open)
             .then(|| id.clone())
     });
-    let fresh = p.fresh;
+    // the factory is a view asked for, as a new session is
+    let fresh = p.fresh || s.shell.location().has("factory");
+    factory::follow(s, &repo);
     if s.agents.title != title {
         tx.set_title(title.clone());
         s.agents.title = title;

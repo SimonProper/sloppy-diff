@@ -118,6 +118,7 @@ pub async fn set_scripts(repo: &str, scripts: Scripts) -> Result<()> {
     let scripts = Scripts {
         setup: scripts.setup.trim().to_string(),
         run: scripts.run.trim().to_string(),
+        checks: scripts.checks.trim().to_string(),
     };
     if let Some(dir) = path.parent() {
         tokio::fs::create_dir_all(dir).await?;

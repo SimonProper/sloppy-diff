@@ -46,6 +46,13 @@ still agents-switch --scene agents-session --script scripts/snap/switch-branch.j
 # the worktree's terminal in the right-hand panel (⌘J), beside a session and beside a diff
 still agents-terminal --scene agents-session --script scripts/snap/terminal.json "$@"
 still pr-diff-terminal --scene pr-diff --script scripts/snap/terminal.json "$@"
+# a flow started from the factory's overview: its spec to approve, then approved (the fake has it built, checked
+# and reviewed at once, a finding left). Later than the rest: the script's typing takes its time
+"$bin" --fixture --scene factory --script scripts/snap/factory-flow.json "$@" \
+  --snap "$out/factory-flow.png" --at 5.5 >/dev/null 2>&1
+still factory-states-tall --scene factory-states --size 1440x2000 "$@"
+"$bin" --fixture --scene factory --script scripts/snap/factory-ready.json "$@" \
+  --snap "$out/factory-ready.png" --at 7 >/dev/null 2>&1
 # expanded into the page's place: later than the rest, once the panel is in, pressed and the page has gone
 for scene in agents-session pr-diff; do
   "$bin" --fixture --scene "$scene" --script scripts/snap/terminal-wide.json "$@" \

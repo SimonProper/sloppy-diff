@@ -11,6 +11,7 @@ sloppy-core.workspace = true
 sloppy-git.workspace = true
 sloppy-gh.workspace = true
 sloppy-chat.workspace = true
+sloppy-ai.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 futures.workspace = true

@@ -31,6 +31,16 @@ every upstream commit. Feature specs live in `specs/`.
   the agent picker alert.
 - In a narrow window, a guide with long lines can squeeze its sidebar, which moves the side-by-side threshold.
 
+## The factory (a first version)
+- It has run on fixtures only: no flow has been taken through Claude Code, the checks script and the reviewer for
+  real yet.
+- The reviewer's findings are listed on the flow's card, not marked in the diff.
+- A spec is approved or its request revised; it can't be edited, and it's shown as the markdown it's written in.
+- The spec and review agents use the CLI's own model unless `FACTORY_SPEC_MODEL` / `FACTORY_REVIEW_MODEL` name
+  one, and are Claude Code whatever the provider setting says. The builder uses the agent settings.
+- One flow at a time is all it's meant for: nothing queues or limits them, and nothing takes requests from issues.
+- Removing a flow that's running stops it without asking.
+
 ## Rune limitations worked around
 - Hover ignores what covers the pointer; layers mark what's under them inert while the pointer is on them.
 - A `.scroll()` element's own bottom padding isn't scrollable extent; padding goes on a column inside it.

@@ -1,0 +1,2 @@
+[{"t": 0.3, "type": "type", "text": "Let a worktree's tab be renamed from the strip, and keep the name across restarts of the app, wherever the tab is shown"},
+ {"t": 5.0, "type": "key", "name": "Enter", "cmd": true}]

@@ -14,4 +14,5 @@ mod d7_overview;
 mod d7_wp8_threads;
 mod d8_wp7_terminal;
 mod d8_wp9_page;
+mod factory;
 mod m5_pr_review;

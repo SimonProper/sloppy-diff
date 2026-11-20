@@ -28,16 +28,18 @@ async fn scripts_are_trimmed_tab_json() {
     let scripts = Scripts {
         setup: "  pnpm i ".into(),
         run: "\npnpm dev\n".into(),
+        checks: " pnpm test ".into(),
     };
     set_scripts(r.root(), scripts).await.unwrap();
     let file = sloppy_core::paths::repo_dir(r.root()).join("worktree-scripts.json");
     assert_eq!(
         std::fs::read_to_string(file).unwrap(),
-        "{\n\t\"setup\": \"pnpm i\",\n\t\"run\": \"pnpm dev\"\n}"
+        "{\n\t\"setup\": \"pnpm i\",\n\t\"run\": \"pnpm dev\",\n\t\"checks\": \"pnpm test\"\n}"
     );
     let saved = Scripts {
         setup: "pnpm i".into(),
         run: "pnpm dev".into(),
+        checks: "pnpm test".into(),
     };
     assert_eq!(get_scripts(r.root()).await.unwrap(), saved);
 }
@@ -51,6 +53,7 @@ async fn a_missing_field_reads_as_blank() {
     let scripts = Scripts {
         setup: String::new(),
         run: "make".into(),
+        checks: String::new(),
     };
     assert_eq!(get_scripts(r.root()).await.unwrap(), scripts);
 }
@@ -76,6 +79,7 @@ async fn a_terminal_types_runs_and_closes() {
     let scripts = Scripts {
         setup: String::new(),
         run: "echo ran-$((40 + 2))".into(),
+        checks: String::new(),
     };
     set_scripts(r.root(), scripts).await.unwrap();
     let term = new_terminal(r.root(), r.root(), true, (0, 0)).await.unwrap();

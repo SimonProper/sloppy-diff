@@ -92,9 +92,9 @@ fn save(s: &mut AppState, repo: String) {
     let Some(mut settings) = s.agents.editing.clone() else {
         return;
     };
-    let [wrapper, setup, run] = s.agents.inputs.clone().map(|e| e.text.clone());
+    let [wrapper, setup, run, checks] = s.agents.inputs.clone().map(|e| e.text.clone());
     settings.wrapper = wrapper;
-    let scripts = Scripts { setup, run };
+    let scripts = Scripts { setup, run, checks };
     act(
         s,
         async move {
@@ -203,6 +203,14 @@ pub fn settings_form(s: &AppState, cx: &mut Cx<AppState>, p: &Page) -> El {
             "Run with",
             "pnpm dev",
             "This repo's. The terminal panel's Run button types it into a terminal of its own, Stop closes it.",
+        ))
+        .child(input(
+            3,
+            s,
+            "Check a flow's build with",
+            "pnpm test && pnpm lint",
+            "This repo's. The factory runs it in a flow's worktree once its build is done: a failure goes back to \
+             the builder with what it printed, before anything is reviewed. Empty skips the checks.",
         ))
         .child(
             col()

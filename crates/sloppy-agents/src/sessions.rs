@@ -246,7 +246,7 @@ fn changed(entry: &Entry, l: &mut Live) {
     }
 }
 
-fn waiting(s: &Session) -> bool {
+pub(crate) fn waiting(s: &Session) -> bool {
     s.items
         .iter()
         .any(|i| matches!(i, Item::Approval { decision: None, .. }))
@@ -257,7 +257,7 @@ fn has_tasks(s: &Session) -> bool {
 }
 
 /// R25
-fn shown_status(s: &Session) -> SessionStatus {
+pub(crate) fn shown_status(s: &Session) -> SessionStatus {
     if s.status == SessionStatus::Idle && has_tasks(s) {
         SessionStatus::Running
     } else {

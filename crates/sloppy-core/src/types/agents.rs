@@ -426,4 +426,6 @@ pub enum TerminalEvent {
 pub struct Scripts {
     pub setup: String,
     pub run: String,
+    /// what decides whether a flow's build works (the factory): tests, lints, the build
+    pub checks: String,
 }

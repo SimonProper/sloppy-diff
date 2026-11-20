@@ -7,6 +7,7 @@ mod api;
 pub mod branch;
 mod claude;
 mod describe;
+pub mod factory;
 mod follow;
 pub mod fuzzy;
 mod refs;
@@ -54,6 +55,14 @@ sloppy_core::io_fns! { api, fake;
     pub async fn start_session(start: StartSession) -> Result<Started>;
     pub async fn stop_agent(repo: &str, id: &str, task_id: &str) -> Result<()>;
     pub async fn stop_turn(repo: &str, id: &str) -> Result<()>;
+}
+
+sloppy_core::io_fns! { factory, fake;
+    pub async fn approve_flow(repo: &str, id: &str) -> Result<()>;
+    pub stream fn follow_flows(repo: String) -> impl Stream<Item = Result<Vec<factory::Flow>>> + Send + 'static;
+    pub async fn forget_flow(repo: &str, id: &str) -> Result<()>;
+    pub async fn resume_flow(repo: &str, id: &str) -> Result<()>;
+    pub async fn start_flow(repo: &str, text: &str, base: &str) -> Result<String>;
 }
 
 sloppy_core::io_fns! { follow, fake;
