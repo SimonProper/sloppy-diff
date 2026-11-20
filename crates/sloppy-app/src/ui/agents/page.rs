@@ -39,6 +39,10 @@ pub struct AgentsUi {
     pub finding: bool,
     /// pref `agents-terminal == "open"`
     pub terminal: bool,
+    /// the terminals in the main column's place, not beside it
+    pub terminal_wide: bool,
+    /// until when the panel counts as just shown or hidden (`terminal_panel::flipped`)
+    pub terminal_flipped: Option<std::time::Instant>,
     /// `stored_size("agents-terminal-width")`
     pub panel_width: Option<f32>,
     pub syncing: HashSet<String>,
@@ -400,7 +404,7 @@ pub fn agents_page(s: &AppState, cx: &mut Cx<AppState>) -> El {
         }
         let repo = p.repo.clone();
         let cwd = p.cwd.clone();
-        col()
+        let session = col()
             // the same element for every session (SessionView keys what's a session's own by its id)
             .key("agents-page/session")
             .w_full()
@@ -427,7 +431,13 @@ pub fn agents_page(s: &AppState, cx: &mut Cx<AppState>) -> El {
                     attach: Some(Rc::new(browse::with_picks)),
                     on_jump: Rc::new(|_: &mut AppState, _: &mut Tx, _| {}),
                 },
-            ))
+            ));
+        // beside the terminal panel as it comes or goes, it's at its new width at once
+        if terminal_panel::flipped(s) {
+            session.instant_changes()
+        } else {
+            session
+        }
     } else {
         scrolling(composer::new_session(s, cx, &p))
     };
@@ -441,8 +451,8 @@ pub fn agents_page(s: &AppState, cx: &mut Cx<AppState>) -> El {
     let mut props = SidebarProps::new(Layout::Unified, main);
     // beside a file the session keeps less: the panel may take what's past 40 columns of it
     props.chars = if file.is_some() { 40 } else { 70 };
-    // the session springs to its new place itself (`.motion` above)
-    props.slide = false;
+    // the session springs to its new place itself (`.motion` above), but for the terminal panel's coming or going
+    props.slide = terminal_panel::flipped(s);
     props.aside = Some(sidebar::sidebar(s, cx, &p));
     props.rail = Some(sidebar::rail(s, cx, &p));
     props.size_key = keys::AGENTS_SIDEBAR_WIDTH.into();
@@ -450,16 +460,22 @@ pub fn agents_page(s: &AppState, cx: &mut Cx<AppState>) -> El {
     props.panel_key = keys::AGENTS_TERMINAL_WIDTH.into();
     // the worktree's terminals while they're shown (⌘J), else the file
     props.panel = if s.agents.terminal {
-        Some(terminal_panel::terminal_panel(s, cx, &p.repo, &p.cwd, terminal_panel::hide()))
+        Some(terminal_panel::terminal_panel(
+            s,
+            cx,
+            &p.repo,
+            &p.cwd,
+            terminal_panel::hide(),
+        ))
     } else {
         file
     };
     // half the window until it's dragged
     props.panel_width = s.page.browse.panel_width.or(Some(width * 0.5));
     props.bind_panel_width = Some(|s| &mut s.page.browse.panel_width);
-    props.on_panel_close = Some(Rc::new(|s: &mut AppState, _: &mut Tx| {
+    props.on_panel_close = Some(Rc::new(|s: &mut AppState, tx: &mut Tx| {
         if s.agents.terminal {
-            s.agents.terminal = false;
+            terminal_panel::flip(s, tx);
         } else {
             s.page.browse.close()
         }
@@ -600,7 +616,7 @@ fn bar(s: &AppState, p: &Page, width: f32) -> El {
             1.5,
             "Terminal (⌘J)",
             "Terminal",
-            Some(Rc::new(|s: &mut AppState, _: &mut Tx| s.agents.terminal = !s.agents.terminal)),
+            Some(Rc::new(terminal_panel::flip)),
         ))
         .child(settings)
 }

@@ -39,9 +39,16 @@ still pr-diff-card --scene pr-diff --script scripts/snap/open-card.json "$@"
 still pr-diff-composer --scene pr-diff --script scripts/snap/comment-composer.json "$@"
 # ⌘F: the find bar under the view toolbar, over the diff, and its matches marked
 still pr-diff-find --scene pr-diff --script scripts/snap/find.json "$@"
+# a narrow window's rail, opened: its header over the view toolbar
+still pr-diff-rail-open --scene pr-diff --size 900x700 --script scripts/snap/rail-open.json "$@"
 # the session's branch picker, open
 still agents-switch --scene agents-session --script scripts/snap/switch-branch.json "$@"
 # the worktree's terminal in the right-hand panel (⌘J), beside a session and beside a diff
 still agents-terminal --scene agents-session --script scripts/snap/terminal.json "$@"
 still pr-diff-terminal --scene pr-diff --script scripts/snap/terminal.json "$@"
+# expanded into the page's place: later than the rest, once the panel is in, pressed and the page has gone
+for scene in agents-session pr-diff; do
+  "$bin" --fixture --scene "$scene" --script scripts/snap/terminal-wide.json "$@" \
+    --snap "$out/$scene-terminal-wide.png" --at 2.5 >/dev/null 2>&1
+done
 echo "snap: $(ls "$out"/*.png | wc -l | tr -d ' ') stills in $out"

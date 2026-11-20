@@ -34,17 +34,33 @@ pub struct TerminalPanelState {
 
 /// ⌘J, from anywhere on a worktree's pages: the panel shows its terminals, or what it showed before.
 pub fn toggle() -> Action {
-    Action::new("terminal.toggle", "Terminal", |s, _| {
-        s.agents.terminal = !s.agents.terminal
-    })
-    .keys(&["mod+j"])
-    .allow_in_inputs(true)
-    .icon(Icon::Terminal)
+    Action::new("terminal.toggle", "Terminal", flip)
+        .keys(&["mod+j"])
+        .allow_in_inputs(true)
+        .icon(Icon::Terminal)
 }
 
 /// What closes the panel from inside it: its ×, or its last terminal closing.
 pub fn hide() -> Handler {
-    Rc::new(|s: &mut AppState, _: &mut Tx| s.agents.terminal = false)
+    Rc::new(|s: &mut AppState, tx: &mut Tx| {
+        if s.agents.terminal {
+            flip(s, tx)
+        }
+    })
+}
+
+/// Shows or hides the panel, which slides; `flipped` says so to the session beside it, for a moment.
+pub fn flip(s: &mut AppState, _: &mut Tx) {
+    s.agents.terminal = !s.agents.terminal;
+    s.agents.terminal_flipped = Some(std::time::Instant::now() + std::time::Duration::from_millis(250));
+}
+
+/// The panel was just shown or hidden: the session beside it lands at its new width at once and slides there
+/// whole. Springing, a transcript whose lines wrap anew went blank, came back short of its end and slid to it.
+pub fn flipped(s: &AppState) -> bool {
+    s.agents
+        .terminal_flipped
+        .is_some_and(|until| std::time::Instant::now() < until)
 }
 
 /// R106: the worktree's terminals; `on_close` hides the panel, also after its last terminal closes.
@@ -101,6 +117,24 @@ pub fn terminal_panel(s: &AppState, cx: &mut Cx<AppState>, repo: &str, cwd: &str
         "New terminal",
         Some(Rc::new(move |s: &mut AppState, _: &mut Tx| open_terminal(s, &r, &c))),
     );
+    let wide = icon_button(
+        "terminal-panel/wide".into(),
+        Icon::Expand,
+        1.75,
+        if s.agents.terminal_wide {
+            "Show it beside the page"
+        } else {
+            "Show it in the page's place"
+        },
+        if s.agents.terminal_wide {
+            "Shrink the terminal"
+        } else {
+            "Expand the terminal"
+        },
+        Some(Rc::new(|s: &mut AppState, _: &mut Tx| {
+            s.agents.terminal_wide = !s.agents.terminal_wide
+        })),
+    );
     let close = on_close.clone();
     let hide = icon_button(
         "terminal-panel/hide".into(),
@@ -120,6 +154,7 @@ pub fn terminal_panel(s: &AppState, cx: &mut Cx<AppState>, repo: &str, cwd: &str
         .child(row().role("tablist").min_w(0.0).shrink().gap(2.0).children(tabs))
         .child(add)
         .child(el().grow(1.0))
+        .child(wide)
         .child(hide);
 
     let (r, c) = (repo.to_string(), cwd.to_string());

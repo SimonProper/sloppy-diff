@@ -407,6 +407,9 @@ pub fn sidebar_layout(s: &AppState, p: SidebarProps) -> El {
         }
     };
     let total = rune::memo::layout_size(&root).map_or(0.0, |r| r[0]);
+    // the terminals expanded: the panel's card reaches over the main column, which stays as it is under it
+    // (every page's panel is the terminals while they're shown)
+    let wide = s.agents.terminal && s.agents.terminal_wide && p.panel.is_some();
     let g = geometry(&GeoIn {
         total,
         char_px: char_px(),
@@ -464,9 +467,22 @@ pub fn sidebar_layout(s: &AppState, p: SidebarProps) -> El {
     let toolbar = p.toolbar.is_some();
     if let Some(bar) = p.toolbar {
         // raised: the find bar hangs under the bar, over the body that is drawn after it
-        middle = middle.child(col().key(format!("{root}/toolbar")).w_full().h(band).raise().child(bar));
+        let bar = col().key(format!("{root}/toolbar")).w_full().h(band).child(bar);
+        // not over the terminals where they reach over the column
+        middle = middle.child(if wide { bar } else { bar.raise() });
     }
     middle = middle.child(p.children);
+    if wide {
+        // the page fades out under the terminals as they reach over it, and back in as they go: left there,
+        // it showed in the gaps around their card
+        let fade = Spring::smooth(0.2, 0.0);
+        middle = middle.child(
+            el().key(format!("{root}/under"))
+                .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+                .fill(t.canvas)
+                .transition(Transition::opacity().springs(SpringPair::new(fade, fade))),
+        );
+    }
     if toolbar {
         // what scrolls under the bar fades into it
         middle = middle.child(
@@ -494,7 +510,11 @@ pub fn sidebar_layout(s: &AppState, p: SidebarProps) -> El {
             p.panel,
             p.panel_width,
             p.bind_panel_width,
-            (key.clone(), st.panel_dragging),
+            (
+                key.clone(),
+                st.panel_dragging,
+                wide.then_some(total - g.left - 2.0 * EDGE),
+            ),
             g,
         ));
 
@@ -644,7 +664,8 @@ pub fn sidebar_layout(s: &AppState, p: SidebarProps) -> El {
                     .child(rail),
             );
         }
-        layout = layout.child(aside_card);
+        // a rail opens over the middle, whose toolbar is raised: raised after it, it's over that too
+        layout = layout.child(if g.rail { aside_card.raise() } else { aside_card });
 
         if !g.rail {
             // the sidebar's edge, grabbable the whole height of the page
@@ -744,10 +765,12 @@ fn right_column(
     panel: Option<El>,
     panel_width: Option<f32>,
     bind: Option<fn(&mut AppState) -> &mut Option<f32>>,
-    sidebar: (String, bool),
+    // the sidebar's key, whether the panel is being dragged, and the card's width where it reaches over the
+    // main column
+    sidebar: (String, bool, Option<f32>),
     g: Geo,
 ) -> El {
-    let (size_key, dragging) = sidebar;
+    let (size_key, dragging, wide) = sidebar;
     let column_key = format!("{root}/right");
     let mut column = el().key(column_key.clone()).w(g.right).h_full().motion(Spring::NONE);
     if let Some(panel) = panel {
@@ -766,11 +789,21 @@ fn right_column(
             }),
             dragging: Rc::new(move |s, v| state(s, &size_key).panel_dragging = v),
         };
+        // no resizing while it reaches over
+        let grip = wide
+            .is_none()
+            .then(|| handle(panel_key, props, bind).pin(Some(0.0), Some(0.0), None, Some(0.0)));
+        let mut card_col = col()
+            .key(format!("{root}/panel"))
+            .pin(None, Some(EDGE), Some(EDGE), Some(EDGE))
+            .w(wide.unwrap_or(g.panel_size - INSET));
+        if !dragging {
+            // on the card's own spring, so its left edge reaches over and back while its right one stays: on
+            // another, the two ran apart and the card moved as it grew. A drag lands at once (the column's)
+            card_col = card_col.motion(rune_motion::motion::DEFAULT);
+        }
         column = column.child(
-            col()
-                .key(format!("{root}/panel"))
-                .pin(None, Some(EDGE), Some(EDGE), Some(EDGE))
-                .w(g.panel_size - INSET)
+            card_col
                 // 200 ms quintOut, as a spring of that length (transitions take springs)
                 .transition(
                     Transition::offset(g.panel_size - INSET + 2.0 * EDGE, 0.0)
@@ -782,7 +815,7 @@ fn right_column(
                         .motion(rune_motion::motion::DEFAULT)
                         .child(panel),
                 )
-                .child(handle(panel_key, props, bind).pin(Some(0.0), Some(0.0), None, Some(0.0))),
+                .children(grip),
         );
     }
     column

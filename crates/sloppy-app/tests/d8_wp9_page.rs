@@ -317,4 +317,35 @@ fn cmd_j_shows_the_worktrees_terminal_in_the_panel() {
     h.click(&format!("terminal-panel/tab/{}", sloppy_agents::fake::TERMINAL));
     settle(&mut h);
     assert!(has(&h, "$"), "back on the first, it's drawn again");
+
+    // expanded, the same panel reaches over the session, under its header still, and goes back beside it
+    sloppy_agents::type_in_terminal(sloppy_agents::fake::TERMINAL, b"make check\r\n").unwrap();
+    settle(&mut h);
+    let beside = rect(&h, "terminal/grid");
+    h.click("terminal-panel/wide");
+    settle(&mut h);
+    let (panel, header, grid) = (
+        rect(&h, "terminal-panel"),
+        rect(&h, "terminal-panel/header"),
+        rect(&h, "terminal/grid"),
+    );
+    let session = rect(&h, "agents-page/session");
+    assert!(
+        panel[0] <= session[0] + 16.0,
+        "over the session, which stays under it: {panel:?} over {session:?}"
+    );
+    assert!(has(&h, "make check"), "the same shell's screen");
+    assert!(grid[2] > beside[2] + 200.0, "wider: {grid:?}, where {beside:?}");
+    assert_eq!(header[1], panel[1], "the header stays at the panel's top");
+    assert!(
+        grid[1] + grid[3] <= panel[1] + panel[3] + 0.5,
+        "the grid ends inside it: {grid:?} in {panel:?}"
+    );
+    h.click("terminal-panel/wide");
+    settle(&mut h);
+    assert!(
+        rect(&h, "terminal-panel")[0] > session[0] + 200.0,
+        "beside the session again"
+    );
+    assert_eq!(rect(&h, "terminal/grid")[2], beside[2]);
 }

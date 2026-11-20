@@ -268,7 +268,7 @@ pub(super) fn body_el(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, body: Bo
 pub(super) fn close_panel() -> Action {
     Rc::new(|s: &mut AppState, tx: &mut Tx| {
         if s.agents.terminal {
-            s.agents.terminal = false;
+            crate::ui::agents::terminal_panel::flip(s, tx);
             return;
         }
         s.threads.close();
