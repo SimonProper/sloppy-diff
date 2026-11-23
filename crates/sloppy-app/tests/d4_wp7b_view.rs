@@ -288,6 +288,36 @@ fn legacy_step_mark_spreads_to_files() {
 }
 
 #[test]
+fn an_updated_guide_keeps_the_marks_of_what_didnt_change() {
+    let files = files();
+    let old = old_guide(&files);
+    let key = format!("sloppy-code:reviewed:{}", old.marks_key());
+    let ids: Vec<String> = files[0].hunks.iter().map(|h| h.id.clone()).collect();
+    // the update: written later for a later range, its steps under the ids they had
+    let new = Guide {
+        version: 2,
+        stop: "cccc".into(),
+        created_at: "2026-02-02T00:00:00.000Z".into(),
+        review_key: Some(old.marks_key()),
+        ..old
+    };
+    let (mut h, prefs) = headless("updated", new, files, WIDE);
+    // read on the old guide: a.ts in s2 as it still is, b.ts in s1 with a hunk the push changed
+    prefs.set(&key, &[format!("s2/file-0 {}", ids[0]), "s1/file-1 hgone".to_string()]);
+    h.updates().update(|_, _| {});
+    h.frame();
+    assert!(h.find_text("1/3").is_some());
+    assert_eq!(
+        label(&h, "guide/check/s2"),
+        "Mark as not reviewed: Translate the first file"
+    );
+    assert!(label(&h, "guide/check/s1").starts_with("Mark reviewed: "));
+    // and a mark made on the update lands beside them
+    h.click("guide/check/s1");
+    assert_eq!(prefs.get::<Vec<String>>(&key).unwrap().len(), 3);
+}
+
+#[test]
 fn selected_section_follows_the_scroll() {
     let files = files();
     let (mut h, _) = headless("reading", old_guide(&files), files, (1600.0, 400.0));
@@ -385,7 +415,7 @@ fn earlier_guide_offers_regenerate() {
     g.changed = 2;
     g.sections[1].changed = true;
     let (mut h, _) = headless("earlier", g, files, WIDE);
-    assert!(h.find_text("Written for an earlier version of this branch.").is_some());
+    assert!(h.find_text("Written for an earlier version of this change.").is_some());
     assert!(
         h.find_text(" 2 steps have changed since, their descriptions may be out of date.")
             .is_some()

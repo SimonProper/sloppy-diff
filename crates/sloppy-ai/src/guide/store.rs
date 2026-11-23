@@ -113,6 +113,24 @@ pub async fn guide_ending_at(root: &str, tips: &[String]) -> Option<Guide> {
     None
 }
 
+/// The newest saved guide written for pull request `pr`: the one a push left behind.
+pub async fn guide_of_pr(root: &str, pr: u64) -> Option<Guide> {
+    let dir = repo_dir(root);
+    let mut newest: Option<Guide> = None;
+    for name in names(dir.clone()).await.into_iter().filter(|n| n.ends_with(".json")) {
+        let Ok(text) = tokio::fs::read_to_string(dir.join(name)).await else {
+            continue;
+        };
+        let Ok(g) = serde_json::from_str::<Guide>(&text) else {
+            continue;
+        };
+        if g.pr == Some(pr) && newest.as_ref().is_none_or(|n| n.created_at < g.created_at) {
+            newest = Some(g);
+        }
+    }
+    newest
+}
+
 /// Every repo's saved guides, newest first (D4-R45).
 pub async fn list_guides() -> Vec<GuideListing> {
     #[derive(serde::Deserialize)]
@@ -205,15 +223,95 @@ pub fn reconcile(draft: &GuideDraft, files: &[DiffFile]) -> Vec<GuideSection> {
     sections
 }
 
+/// The position in the draft of a section `reconcile` numbered; none for "other".
+fn position(id: &str) -> Option<usize> {
+    id.strip_prefix('s')?.parse::<usize>().ok()?.checked_sub(1)
+}
+
+/// The `id` each section of an update's draft came with: the step of the previous guide it continues.
+pub(crate) fn draft_ids(structured: Option<&Value>) -> Vec<Option<String>> {
+    let sections = structured.and_then(|v| v.get("sections")).and_then(Value::as_array);
+    sections.map_or_else(Vec::new, |s| {
+        s.iter()
+            .map(|s| s.get("id").and_then(Value::as_str).map(String::from))
+            .collect()
+    })
+}
+
+/// An update's sections under the ids the reader's marks are kept by: a section continuing a step of
+/// `previous` (as `prepare_guide` gave it) takes that step's id, once; any other, "other" included, gets a
+/// number past the previous guide's.
+pub(crate) fn keep_ids(sections: &mut [GuideSection], claimed: &[Option<String>], previous: &[GuideSection]) {
+    let known: HashSet<&str> = previous
+        .iter()
+        .map(|s| s.id.as_str())
+        .filter(|id| *id != "other")
+        .collect();
+    let mut next = previous
+        .iter()
+        .filter_map(|s| position(&s.id))
+        .max()
+        .map_or(1, |n| n + 2);
+    let mut used: HashSet<String> = HashSet::new();
+    for s in sections {
+        let kept = position(&s.id)
+            .and_then(|i| claimed.get(i)?.clone())
+            .filter(|id| known.contains(id.as_str()) && !used.contains(id));
+        s.id = kept.unwrap_or_else(|| {
+            next += 1;
+            format!("s{}", next - 1)
+        });
+        used.insert(s.id.clone());
+    }
+}
+
+/// The id each stored section is read by: its position, dropped ones counted; an update's keep their own.
+fn read_ids(g: &Guide) -> Vec<String> {
+    g.sections
+        .iter()
+        .enumerate()
+        .map(|(i, s)| {
+            if g.version >= 2 {
+                s.id.clone()
+            } else {
+                format!("s{}", i + 1)
+            }
+        })
+        .collect()
+}
+
+/// A stored guide for the agent to update: `prepare_guide`, with a step that lost every hunk still there, empty,
+/// so what was written about it isn't lost with them.
+pub(crate) fn previous_guide(g: Guide, files: &[DiffFile]) -> Guide {
+    let ids = read_ids(&g);
+    let prepared = prepare_guide(g.clone(), files);
+    let found = |id: &str| prepared.sections.iter().find(|p| p.id == id).cloned();
+    let mut sections: Vec<GuideSection> = g
+        .sections
+        .into_iter()
+        .zip(ids)
+        .map(|(s, id)| {
+            found(&id).unwrap_or(GuideSection {
+                id,
+                hunks: vec![],
+                notes: vec![],
+                changed: true,
+                ..s
+            })
+        })
+        .collect();
+    sections.extend(found("other"));
+    Guide { sections, ..prepared }
+}
+
 /// Re-checks a stored guide against the current diff: a step that lost hunks, or new ones left over, is
 /// `changed` (D4-R47). The markdown is rendered by the UI, not here.
 pub fn prepare_guide(g: Guide, files: &[DiffFile]) -> Guide {
-    // reconcile numbers the stored sections in order, dropped ones included
-    let stored: Vec<(String, String)> = g
-        .sections
+    let ids = read_ids(&g);
+    let stored: Vec<(String, String)> = ids
         .iter()
-        .enumerate()
-        .map(|(i, s)| (format!("s{}", i + 1), s.hunks.join(" ")))
+        .cloned()
+        .zip(g.sections.iter().map(|s| s.hunks.join(" ")))
         .collect();
     let draft = GuideDraft {
         title: g.title.clone(),
@@ -232,6 +330,11 @@ pub fn prepare_guide(g: Guide, files: &[DiffFile]) -> Guide {
             .collect(),
     };
     let mut sections = reconcile(&draft, files);
+    for s in &mut sections {
+        if let Some(id) = position(&s.id).and_then(|i| ids.get(i)) {
+            s.id = id.clone();
+        }
+    }
     let kept: HashMap<&str, String> = sections.iter().map(|s| (s.id.as_str(), s.hunks.join(" "))).collect();
     let changed = stored
         .iter()
@@ -304,6 +407,8 @@ mod tests {
                 created_at: "2026-11-07T14:48:00.123Z".into(),
                 model: "m".into(),
                 provider: Some(AgentProvider::Codex),
+                pr: None,
+                review_key: None,
                 sections: reconcile(&draft, &files),
                 title: draft.title,
                 summary: draft.summary,

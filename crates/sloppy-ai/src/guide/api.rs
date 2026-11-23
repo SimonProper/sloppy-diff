@@ -87,11 +87,17 @@ pub async fn get_range(repo: &str, start: &str, stop: &str) -> Result<RangeInfo>
 }
 
 /// Reads the provider with `get_agent_provider()`; returns without waiting for the job (D4-R52).
-pub async fn generate_guide(repo: &str, start: &str, stop: &str, pr: Option<u64>) -> Result<GuideRange> {
+pub async fn generate_guide(
+    repo: &str,
+    start: &str,
+    stop: &str,
+    pr: Option<u64>,
+    previous: Option<(String, String)>,
+) -> Result<GuideRange> {
     bad_request(
         async {
             let (root, s, t) = resolve(repo, start, stop).await?;
-            start_guide(&root, &s, &t, pr, get_agent_provider()?);
+            start_guide(&root, &s, &t, pr, previous, get_agent_provider()?);
             Ok(GuideRange {
                 repo: root,
                 start: s,

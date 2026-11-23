@@ -24,6 +24,14 @@ pub use sloppy_core::types::guide::{KINDS, order_sections};
 /// The structured output the agent must return (40 Appendix C, `JSON.stringify` of the old object).
 pub const GUIDE_SCHEMA: &str = r#"{"type":"object","additionalProperties":false,"required":["title","summary","sections"],"properties":{"title":{"type":"string","description":"Short title for the whole change"},"summary":{"type":"string","description":"Markdown, 2-4 sentences on what the change does"},"sections":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["title","kind","rationale","commits","hunks","notes"],"properties":{"title":{"type":"string"},"kind":{"type":"string","enum":["core","supporting","chore"]},"rationale":{"type":"string","description":"Markdown: why this part exists"},"commits":{"type":"array","items":{"type":"string"}},"hunks":{"type":"array","items":{"type":"string"},"minItems":1},"notes":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["hunk","text"],"properties":{"hunk":{"type":"string"},"text":{"type":"string"}}}}}}}}}"#;
 
+/// `GUIDE_SCHEMA` for an update: each section also says which step of the previous guide it continues.
+static UPDATE_SCHEMA: LazyLock<String> = LazyLock::new(|| {
+    GUIDE_SCHEMA.replace(
+        r#""required":["title","kind","rationale","commits","hunks","notes"],"properties":{"#,
+        r#""required":["id","title","kind","rationale","commits","hunks","notes"],"properties":{"id":{"type":"string","description":"The id of the step of the previous guide this one continues, empty for a new step"},"#,
+    )
+});
+
 /// 40 Appendix A, no trailing newline.
 const PROMPT: &str = include_str!("../../assets/guide-prompt.txt");
 
@@ -38,17 +46,20 @@ fn job_key(root: &str, start: &str, stop: &str) -> String {
     format!("{root}\0{start}..{stop}")
 }
 
-/// Joins a running job for the range, else starts one on the `guides` queue (D4-R35…).
+/// Joins a running job for the range, else starts one on the `guides` queue (D4-R35…). `previous` is the range
+/// of a saved guide for an earlier version of the change: the agent updates that one, and the steps it keeps
+/// stay under their ids.
 pub fn start_guide(
     root: &str,
     start: &str,
     stop: &str,
     pr: Option<u64>,
+    previous: Option<(String, String)>,
     provider: AgentProvider,
 ) -> Arc<Job<GuideEvent>> {
     let (r, a, b) = (root.to_string(), start.to_string(), stop.to_string());
     GUIDES.start(job_key(root, start, stop), move |job| {
-        Box::pin(run(job, r, a, b, pr, provider))
+        Box::pin(run(job, r, a, b, pr, previous, provider))
     })
 }
 
@@ -71,6 +82,7 @@ async fn run(
     start: String,
     stop: String,
     pr: Option<u64>,
+    previous: Option<(String, String)>,
     provider: AgentProvider,
 ) -> Result<()> {
     let emit = |e: GuideEvent| GUIDES.emit(&job, e);
@@ -95,6 +107,18 @@ async fn run(
         return Err(Error::msg("There are no content changes to guide in this range."));
     }
 
+    // as the reader sees it now: the hunks each step still has, under the ids the marks are kept by
+    let previous = match &previous {
+        Some((a, b)) => store::load_guide(&root, a, b)
+            .await
+            .map(|g| store::previous_guide(g, &files)),
+        None => None,
+    };
+    let mut input = prompt(&start, &stop, &log, &files, &context);
+    if let Some(p) = &previous {
+        input.push_str(&update_block(p));
+    }
+
     let label = provider_label(provider);
     let selected = model_for(provider, Purpose::Guide);
     let failed = job.clone();
@@ -103,12 +127,16 @@ async fn run(
         cwd: root.clone().into(),
         root: root.clone().into(),
         dirs: vec![],
-        input: prompt(&start, &stop, &log, &files, &context),
+        input,
         system: None,
         model: selected.clone(),
         effort: None,
         resume: None,
-        schema: Some(GUIDE_SCHEMA),
+        schema: Some(if previous.is_some() {
+            &UPDATE_SCHEMA
+        } else {
+            GUIDE_SCHEMA
+        }),
         thinking: false,
         cancel: job.stop.clone(),
         on_spawn_error: Box::new(move |e| {
@@ -147,6 +175,7 @@ async fn run(
             }
             AgentEvent::Result { error, structured, .. } => {
                 let keys = store::draft_keys(structured.as_ref());
+                let ids = store::draft_ids(structured.as_ref());
                 let draft = structured.and_then(|v| serde_json::from_value::<GuideDraft>(v).ok());
                 let draft = match (error.filter(|e| !e.is_empty()), draft) {
                     (None, Some(draft)) => draft,
@@ -157,15 +186,21 @@ async fn run(
                     }
                 };
                 emit(status("Writing the guide"));
+                let mut sections = store::reconcile(&draft, &files);
+                if let Some(p) = &previous {
+                    store::keep_ids(&mut sections, &ids, &p.sections);
+                }
                 let guide = Guide {
-                    version: 1,
+                    version: if previous.is_some() { 2 } else { 1 },
                     repo: root.clone(),
                     start: start.clone(),
                     stop: stop.clone(),
                     created_at: now_iso(),
                     model,
                     provider: Some(provider),
-                    sections: store::reconcile(&draft, &files),
+                    pr,
+                    review_key: previous.as_ref().map(Guide::marks_key),
+                    sections,
                     title: draft.title,
                     summary: draft.summary,
                     earlier: false,
@@ -237,6 +272,39 @@ pub fn prompt(start: &str, stop: &str, log: &str, files: &[DiffFile], pr: &str) 
     }
     out.push_str(rest);
     out
+}
+
+/// What follows the prompt when the change was guided before: the previous guide as it fits the diff now, and
+/// what to keep of it.
+fn update_block(previous: &Guide) -> String {
+    let (new, steps): (Vec<_>, Vec<_>) = previous.sections.iter().partition(|s| s.id == "other");
+    let ids = |of: Vec<&str>| if of.is_empty() { "none".into() } else { of.join(" ") };
+    let new = ids(new.iter().flat_map(|s| s.hunks.iter().map(String::as_str)).collect());
+    let lost = ids(steps.iter().filter(|s| s.changed).map(|s| s.id.as_str()).collect());
+    format!(
+        r#"
+
+This change was guided before, at an earlier version of it, and the reviewer has been reading that guide. Update it instead of starting over wherever it still fits. Its title was "{title}" and its summary:
+
+{summary}
+
+Its steps, each with the hunks it still has in the diff above, which may be none:
+
+<previous-guide>
+{steps}
+</previous-guide>
+
+Hunks that are new or changed since then, in no step yet: {new}
+Steps that lost hunks since then: {lost}
+
+- Return a step that still holds with its `id`, also one whose hunks all changed and are now among the new ones, and with its title, rationale and notes as they were, corrected only where the newer commits made them untrue or incomplete. The reviewer's progress is kept by step id and hunk, so leave an unchanged hunk in its step unless it plainly belongs elsewhere now.
+- Put each new or changed hunk in the step it belongs to, or in a new step. A new step has an empty `id`.
+- Leave out a step that has no hunks left, and rewrite the title and the summary where they no longer describe the whole change.
+- If the change has become a different one that the old steps no longer describe, write a new guide: every `id` empty."#,
+        title = previous.title,
+        summary = previous.summary,
+        steps = serde_json::to_string_pretty(&steps).unwrap_or_default(),
+    )
 }
 
 /// Every file in full, or every hunk cut to 30 lines when that is over 400 000 UTF-16 units (D4-R38).

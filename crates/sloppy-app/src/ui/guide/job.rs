@@ -73,6 +73,8 @@ pub struct GuideRequest {
     pub start: String,
     pub stop: String,
     pub pr: Option<u64>,
+    /// the range of the earlier guide this one updates
+    pub previous: Option<(String, String)>,
 }
 
 /// `generate`'s second argument: the range as `get_range` resolved it (D4-R56).
@@ -94,10 +96,16 @@ impl GuideJob {
         self.commits = resolved.commits;
         self.reset();
         let (commits, follow_b) = (resolved.commits, b.clone());
-        let GuideRequest { repo, start, stop, pr } = request;
+        let GuideRequest {
+            repo,
+            start,
+            stop,
+            pr,
+            previous,
+        } = request;
         b.command(
             async move {
-                let started = sloppy_ai::generate_guide(&repo, &start, &stop, pr).await?;
+                let started = sloppy_ai::generate_guide(&repo, &start, &stop, pr, previous).await?;
                 Ok(GuideRange { repo, ..started })
             },
             move |s, _, r| match r {

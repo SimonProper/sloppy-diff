@@ -148,7 +148,7 @@ pub fn anchor(section: &str, file: &str) -> String {
 
 impl<'a> Model<'a> {
     pub fn new(guide: &'a Guide, files: &'a [DiffFile], prefs: &Prefs) -> Model<'a> {
-        let key = format!("{}:{}..{}:{}", guide.repo, guide.start, guide.stop, guide.created_at);
+        let key = guide.marks_key();
         Model {
             guide,
             sections: order_sections(&guide.sections),

@@ -6,7 +6,9 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use sloppy_ai::guide::{GUIDE_SCHEMA, prompt, render_diff, render_file};
-use sloppy_ai::{delete_guide, guide_ending_at, list_guides, load_guide, prepare_guide, reconcile, save_guide};
+use sloppy_ai::{
+    delete_guide, guide_ending_at, guide_of_pr, list_guides, load_guide, prepare_guide, reconcile, save_guide,
+};
 use sloppy_core::env::{EnvGuard, override_var, test_lock};
 use sloppy_core::types::{
     AgentProvider, DiffFile, Guide, GuideDraft, GuideDraftSection, GuideNote, GuideSection, SectionKind,
@@ -45,6 +47,8 @@ fn guide(repo: &str, start: &str, stop: &str) -> Guide {
         created_at: sloppy_core::json::now_iso(),
         model: "m".into(),
         provider: None,
+        pr: None,
+        review_key: None,
         title: format!("{start}..{stop}"),
         summary: String::new(),
         sections: vec![],
@@ -176,6 +180,8 @@ fn saved_guides_are_tab_json_without_a_trailing_newline_and_old_files_load() {
         let dir = guides_dir();
         let g = Guide {
             provider: Some(AgentProvider::Codex),
+            pr: None,
+            review_key: None,
             sections: vec![GuideSection {
                 id: "s1".into(),
                 title: "A".into(),
@@ -348,6 +354,29 @@ fn s7_a_step_that_lost_hunks_and_new_ones_left_over_are_changed() {
     );
     assert_eq!(prepared.changed, 1);
     assert_eq!(prepare_guide(saved, &files).changed, 0);
+}
+
+#[test]
+fn a_pull_requests_guide_is_its_newest() {
+    let _lock = test_lock();
+    let _dir = guides_dir();
+    block_on(async {
+        let at = |pr, stop: &str, created: &str| Guide {
+            pr,
+            created_at: created.into(),
+            ..guide("/work/pr", "aaaa", stop)
+        };
+        for g in [
+            at(Some(7), "bbbb", "2026-11-01T00:00:00.000Z"),
+            at(Some(7), "cccc", "2026-11-02T00:00:00.000Z"),
+            at(Some(8), "dddd", "2026-11-03T00:00:00.000Z"),
+            at(None, "eeee", "2026-11-04T00:00:00.000Z"),
+        ] {
+            save_guide(&g).await.unwrap();
+        }
+        assert_eq!(guide_of_pr("/work/pr", 7).await.unwrap().stop, "cccc");
+        assert_eq!(guide_of_pr("/work/pr", 9).await, None);
+    });
 }
 
 // ---- render_diff (R1–R6) ----------------------------------------------------------------------------------------

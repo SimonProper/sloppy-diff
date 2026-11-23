@@ -25,7 +25,7 @@ pub(crate) fn intro(c: &Ctx, on_regenerate: &Action) -> El {
             .fill(t.subtle)
             .child(icon(Icon::History, 14.0, t.faint))
             .child(
-                text("Written for an earlier version of this branch.")
+                text("Written for an earlier version of this change.")
                     .font(MEDIUM_12)
                     .color(t.fg),
             );
@@ -48,7 +48,7 @@ pub(crate) fn intro(c: &Ctx, on_regenerate: &Action) -> El {
         band = band.child(el().grow(1.0)).child(
             button(look)
                 .key("guide/regenerate")
-                .child(look.label("Regenerate").font(TextStyle {
+                .child(look.label("Update").font(TextStyle {
                     weight: 500.0,
                     ..look.font()
                 }))

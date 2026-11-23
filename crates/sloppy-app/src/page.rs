@@ -549,7 +549,13 @@ mod real {
         let (guide, threads) = join!(
             ld.timing.measure(
                 "guide",
-                guide_for(&ld.root, selection.range.as_ref(), &files, whole_branch.as_deref()),
+                guide_for(
+                    &ld.root,
+                    selection.range.as_ref(),
+                    &files,
+                    whole_branch.as_deref(),
+                    selection.pr.as_ref().map(|p| p.number)
+                ),
             ),
             ld.timing.measure("threads", threads)
         );
@@ -567,22 +573,28 @@ mod real {
         })
     }
 
-    /// D1-R36 step 6: the saved guide for exactly this range, else for a whole branch the one ending where it
-    /// pointed before.
+    /// D1-R36 step 6: the saved guide for exactly this range, else the one written for this pull request before
+    /// it was pushed to, else for a whole branch the one ending where it pointed before.
     async fn guide_for(
         root: &str,
         range: Option<&ResolvedRange>,
         files: &[DiffFile],
         branch: Option<&str>,
+        pr: Option<u64>,
     ) -> Result<Option<Guide>> {
         let Some(range) = range else { return Ok(None) };
         let found = async {
             if let Some(g) = sloppy_ai::load_guide(root, &range.from, &range.to).await {
                 return Ok(Some(sloppy_ai::prepare_guide(g, files)));
             }
-            let Some(branch) = branch else { return Ok(None) };
-            let tips = git::former_tips(root, branch).await?;
-            let earlier = sloppy_ai::guide_ending_at(root, &tips).await;
+            let mut earlier = match pr {
+                Some(n) => sloppy_ai::guide_of_pr(root, n).await,
+                None => None,
+            };
+            if let (None, Some(branch)) = (&earlier, branch) {
+                let tips = git::former_tips(root, branch).await?;
+                earlier = sloppy_ai::guide_ending_at(root, &tips).await;
+            }
             Ok(earlier.map(|g| Guide {
                 earlier: true,
                 ..sloppy_ai::prepare_guide(g, files)

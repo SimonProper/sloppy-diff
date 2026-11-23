@@ -153,7 +153,7 @@ fn g1_a_result_is_saved_as_the_guide() {
     case.result();
     let (start, stop) = case.range("saved", 10);
     run(async {
-        let job = start_guide(case.root(), &start, &stop, None, AgentProvider::Claude);
+        let job = start_guide(case.root(), &start, &stop, None, None, AgentProvider::Claude);
         assert_eq!(finished(&job).await, done(&start, &stop));
         let g = load_guide(case.root(), &start, &stop).await.unwrap();
         assert_eq!(g.title, "T");
@@ -169,7 +169,7 @@ fn g2_exiting_before_reading_a_large_prompt_is_an_error_not_a_crash() {
     case.stub.quit_before_input().exit_code(3);
     let (start, stop) = case.range("early", 400_000);
     run(async {
-        let job = start_guide(case.root(), &start, &stop, None, AgentProvider::Claude);
+        let job = start_guide(case.root(), &start, &stop, None, None, AgentProvider::Claude);
         assert_eq!(
             finished(&job).await,
             error("Claude Code exited with code 3 before finishing")
@@ -183,7 +183,7 @@ fn g3_cancelling_while_reading_never_starts_the_cli() {
     case.result();
     let (start, stop) = case.range("cancelled", 10);
     run(async {
-        let job = start_guide(case.root(), &start, &stop, None, AgentProvider::Claude);
+        let job = start_guide(case.root(), &start, &stop, None, None, AgentProvider::Claude);
         cancel_job(case.root(), &start, &stop);
         assert_eq!(finished(&job).await, error("Cancelled"));
         tokio::time::sleep(Duration::from_millis(300)).await;
@@ -203,7 +203,7 @@ fn g4_the_event_sequence() {
     ]);
     let (start, stop) = case.range("sequence", 10);
     run(async {
-        let job = start_guide(case.root(), &start, &stop, None, AgentProvider::Claude);
+        let job = start_guide(case.root(), &start, &stop, None, None, AgentProvider::Claude);
         finished(&job).await;
         assert_eq!(
             job.events(),
@@ -228,7 +228,7 @@ fn g5_an_empty_commit_has_nothing_to_guide() {
     case.repo.commit("nothing");
     let (start, stop) = case.head();
     run(async {
-        let job = start_guide(case.root(), &start, &stop, None, AgentProvider::Claude);
+        let job = start_guide(case.root(), &start, &stop, None, None, AgentProvider::Claude);
         assert_eq!(
             finished(&job).await,
             error("There are no content changes to guide in this range.")
@@ -246,7 +246,7 @@ fn g6_an_error_result_is_the_jobs_error() {
     ]);
     let (start, stop) = case.range("logged-out", 10);
     run(async {
-        let job = start_guide(case.root(), &start, &stop, None, AgentProvider::Claude);
+        let job = start_guide(case.root(), &start, &stop, None, None, AgentProvider::Claude);
         assert_eq!(finished(&job).await, error("Not logged in"));
     });
 }
@@ -257,7 +257,7 @@ fn g7_a_missing_cli_cannot_start() {
     case.set("CLAUDE_BIN", Some("/no/such/claude"));
     let (start, stop) = case.range("missing", 10);
     run(async {
-        let job = start_guide(case.root(), &start, &stop, None, AgentProvider::Claude);
+        let job = start_guide(case.root(), &start, &stop, None, None, AgentProvider::Claude);
         let GuideEvent::Error { message } = finished(&job).await else {
             panic!("not an error")
         };
@@ -272,7 +272,7 @@ fn g8_exiting_without_a_result() {
     case.stub.events(&[Case::init()]);
     let (start, stop) = case.range("no-result", 10);
     run(async {
-        let job = start_guide(case.root(), &start, &stop, None, AgentProvider::Claude);
+        let job = start_guide(case.root(), &start, &stop, None, None, AgentProvider::Claude);
         assert_eq!(
             finished(&job).await,
             error("Claude Code exited with code 0 before finishing")
@@ -289,7 +289,7 @@ fn g8b_stderr_wins_over_the_exit_code() {
         .stderr("  Not authorised\n");
     let (start, stop) = case.range("stderr", 10);
     run(async {
-        let job = start_guide(case.root(), &start, &stop, None, AgentProvider::Claude);
+        let job = start_guide(case.root(), &start, &stop, None, None, AgentProvider::Claude);
         assert_eq!(finished(&job).await, error("Not authorised"));
     });
 }
@@ -301,7 +301,7 @@ fn g9_a_result_without_structured_output() {
         .events(&[Case::init(), json!({"type":"result","result":"done"})]);
     let (start, stop) = case.range("unstructured", 10);
     run(async {
-        let job = start_guide(case.root(), &start, &stop, None, AgentProvider::Claude);
+        let job = start_guide(case.root(), &start, &stop, None, None, AgentProvider::Claude);
         assert_eq!(finished(&job).await, error("Claude Code stopped without a guide"));
     });
 }
@@ -315,7 +315,7 @@ fn g9b_a_malformed_draft_is_no_guide() {
     ]);
     let (start, stop) = case.range("malformed", 10);
     run(async {
-        let job = start_guide(case.root(), &start, &stop, None, AgentProvider::Claude);
+        let job = start_guide(case.root(), &start, &stop, None, None, AgentProvider::Claude);
         assert_eq!(finished(&job).await, error("Claude Code stopped without a guide"));
         assert_eq!(load_guide(case.root(), &start, &stop).await, None);
     });
@@ -336,7 +336,7 @@ fn g10_missing_commits_and_notes_default_to_empty() {
         ]}}),
     ]);
     run(async {
-        let job = start_guide(case.root(), &start, &stop, None, AgentProvider::Claude);
+        let job = start_guide(case.root(), &start, &stop, None, None, AgentProvider::Claude);
         assert_eq!(finished(&job).await, done(&start, &stop));
         let g = load_guide(case.root(), &start, &stop).await.unwrap();
         assert_eq!(g.sections.len(), 1);
@@ -370,7 +370,7 @@ fn a2_a_running_guide_shows_in_the_range_until_cancelled() {
     case.stub.hang();
     let (start, stop) = case.range("running", 10);
     run(async {
-        let started = generate_guide(case.root(), "HEAD~1", "HEAD", None).await.unwrap();
+        let started = generate_guide(case.root(), "HEAD~1", "HEAD", None, None).await.unwrap();
         assert_eq!(
             (started.repo.as_str(), started.start.as_str(), started.stop.as_str()),
             (case.root(), start.as_str(), stop.as_str())
@@ -417,7 +417,7 @@ fn pr_generation_uses_the_published_context_api_with_unmerged_dependency_fallbac
     case.result();
     let (start, stop) = case.range("pr-context", 10);
     run(async {
-        let job = start_guide(case.root(), &start, &stop, Some(7), AgentProvider::Claude);
+        let job = start_guide(case.root(), &start, &stop, Some(7), None, AgentProvider::Claude);
         assert_eq!(finished(&job).await, done(&start, &stop));
     });
     assert!(
@@ -435,7 +435,7 @@ fn invalid_pr_numbers_finish_with_an_error_before_spawning() {
     let (start, stop) = case.range("invalid-pr", 10);
     run(async {
         for number in [0, 10_000_000_000] {
-            let job = start_guide(case.root(), &start, &stop, Some(number), AgentProvider::Claude);
+            let job = start_guide(case.root(), &start, &stop, Some(number), None, AgentProvider::Claude);
             assert_eq!(
                 finished(&job).await,
                 error(&format!("Invalid pull request number: {number}"))
@@ -443,6 +443,82 @@ fn invalid_pr_numbers_finish_with_an_error_before_spawning() {
         }
     });
     assert!(!case.stub.recorded());
+}
+
+// ---- updating a guide after a push ------------------------------------------------------------------------------
+
+/// The hunk id of each named file in the range.
+async fn hunk_ids(case: &Case, start: &str, stop: &str, names: &[&str]) -> Vec<String> {
+    let patch = sloppy_git::read_diff(case.root(), start, stop).await.unwrap();
+    let files = sloppy_diff::parse_diff(&patch);
+    let id = |name: &&str| {
+        let path = format!("{name}.txt");
+        files.iter().find(|f| f.new_path == path).unwrap().hunks[0].id.clone()
+    };
+    names.iter().map(id).collect()
+}
+
+#[test]
+fn an_update_keeps_the_ids_of_the_steps_it_keeps_and_the_marks_key() {
+    let case = Case::new();
+    let (base, _) = case.range("a", 10);
+    let (_, first) = case.range("b", 10);
+    run(async {
+        let ids = hunk_ids(&case, &base, &first, &["a", "b"]).await;
+        case.stub.events(&[
+            Case::init(),
+            json!({"type":"result","structured_output":{"title":"T","summary":"S","sections":[
+                {"title":"A","kind":"core","rationale":"r","hunks":[ids[0]]},
+                {"title":"B","kind":"core","rationale":"r","hunks":[ids[1]]}
+            ]}}),
+        ]);
+        let job = start_guide(case.root(), &base, &first, None, None, AgentProvider::Claude);
+        assert_eq!(finished(&job).await, done(&base, &first));
+        let old = load_guide(case.root(), &base, &first).await.unwrap();
+
+        // the push: b changes, c is new, a is as it was
+        case.range("b", 20);
+        let (_, second) = case.range("c", 10);
+        let now = hunk_ids(&case, &base, &second, &["a", "b", "c"]).await;
+        assert_eq!(now[0], ids[0]);
+        assert_ne!(now[1], ids[1]);
+        // the agent puts the new step first, keeps both old ones, and makes up an id
+        case.stub.events(&[
+            Case::init(),
+            json!({"type":"result","structured_output":{"title":"T2","summary":"S2","sections":[
+                {"id":"","title":"C","kind":"core","rationale":"r","commits":[],"hunks":[now[2]],"notes":[]},
+                {"id":"s2","title":"B","kind":"core","rationale":"r","commits":[],"hunks":[now[1]],"notes":[]},
+                {"id":"s1","title":"A","kind":"core","rationale":"r","commits":[],"hunks":[now[0]],"notes":[]},
+                {"id":"s9","title":"D","kind":"chore","rationale":"r","commits":[],"hunks":[],"notes":[]}
+            ]}}),
+        ]);
+        let previous = Some((base.clone(), first.clone()));
+        let job = start_guide(case.root(), &base, &second, None, previous, AgentProvider::Claude);
+        assert_eq!(finished(&job).await, done(&base, &second));
+
+        let record = case.stub.record();
+        assert!(record.input.contains("<previous-guide>"), "{}", record.input);
+        assert!(
+            record
+                .input
+                .contains(&format!("in no step yet: {} {}\n", now[1], now[2]))
+        );
+        assert!(record.input.contains("Steps that lost hunks since then: s2\n"));
+        assert!(after(&record.args, "--json-schema").contains(r#""required":["id","title""#));
+
+        let new = load_guide(case.root(), &base, &second).await.unwrap();
+        let titled = |g: &sloppy_core::types::Guide| -> Vec<(String, String)> {
+            g.sections.iter().map(|s| (s.id.clone(), s.title.clone())).collect()
+        };
+        let want = [("s3", "C"), ("s2", "B"), ("s1", "A")].map(|(i, t)| (i.to_string(), t.to_string()));
+        assert_eq!(titled(&new), want);
+        assert_eq!((new.version, new.review_key.clone()), (2, Some(old.marks_key())));
+        assert_eq!(new.marks_key(), old.marks_key());
+        // read again, the ids stay as stored
+        let patch = sloppy_git::read_diff(case.root(), &base, &second).await.unwrap();
+        let prepared = sloppy_ai::prepare_guide(new, &sloppy_diff::parse_diff(&patch));
+        assert_eq!((titled(&prepared), prepared.changed), (want.to_vec(), 0));
+    });
 }
 
 // ---- 9.4 re-homed job cases -------------------------------------------------------------------------------------
@@ -458,7 +534,7 @@ fn j8_a_cancel_from_a_listener_ignores_the_result_already_queued() {
     ]);
     let (start, stop) = case.range("queued", 10);
     run(async {
-        let job = start_guide(case.root(), &start, &stop, None, AgentProvider::Claude);
+        let job = start_guide(case.root(), &start, &stop, None, None, AgentProvider::Claude);
         let (root, a, b) = (case.root().to_string(), start.clone(), stop.clone());
         job.listen(Arc::new(move |e| {
             if matches!(e, GuideEvent::Tool { .. }) {
@@ -478,14 +554,14 @@ fn j9_a_finished_range_starts_again_as_a_new_job() {
     case.result();
     let (start, stop) = case.range("again", 10);
     run(async {
-        let first = start_guide(case.root(), &start, &stop, None, AgentProvider::Claude);
+        let first = start_guide(case.root(), &start, &stop, None, None, AgentProvider::Claude);
         assert!(Arc::ptr_eq(
             &first,
-            &start_guide(case.root(), &start, &stop, None, AgentProvider::Claude)
+            &start_guide(case.root(), &start, &stop, None, None, AgentProvider::Claude)
         ));
         finished(&first).await;
         std::fs::remove_file(case.stub.dir().join("recorded")).unwrap();
-        let second = start_guide(case.root(), &start, &stop, None, AgentProvider::Claude);
+        let second = start_guide(case.root(), &start, &stop, None, None, AgentProvider::Claude);
         assert!(!Arc::ptr_eq(&first, &second));
         assert!(Arc::ptr_eq(&get_job(case.root(), &start, &stop).unwrap(), &second));
         assert_eq!(finished(&second).await, done(&start, &stop));
@@ -500,7 +576,15 @@ fn j10_the_guide_runs_read_only_with_the_guide_model() {
     case.result();
     let (start, stop) = case.range("argv", 10);
     run(async {
-        finished(&start_guide(case.root(), &start, &stop, None, AgentProvider::Claude)).await;
+        finished(&start_guide(
+            case.root(),
+            &start,
+            &stop,
+            None,
+            None,
+            AgentProvider::Claude,
+        ))
+        .await;
     });
     let record = case.stub.record();
     assert_eq!(after(&record.args, "--allowedTools"), "Read,Grep,Glob");
@@ -527,7 +611,15 @@ fn j11_the_prompt_holds_the_commits_and_every_hunk_id() {
     std::fs::write(Path::new(case.root()).join("b.txt"), "b\n").unwrap();
     let (start, stop) = case.range("prompt", 10);
     let ids: Vec<String> = run(async {
-        finished(&start_guide(case.root(), &start, &stop, None, AgentProvider::Claude)).await;
+        finished(&start_guide(
+            case.root(),
+            &start,
+            &stop,
+            None,
+            None,
+            AgentProvider::Claude,
+        ))
+        .await;
         let patch = sloppy_git::read_diff(case.root(), &start, &stop).await.unwrap();
         sloppy_diff::parse_diff(&patch)
             .iter()
@@ -568,7 +660,7 @@ fn x1_a_codex_guide_is_saved_with_the_codex_model_and_provider() {
     codex_answer(&case);
     let (start, stop) = case.range("guide", 10);
     run(async {
-        let job = start_guide(case.root(), &start, &stop, None, default_provider().unwrap());
+        let job = start_guide(case.root(), &start, &stop, None, None, default_provider().unwrap());
         assert_eq!(finished(&job).await, done(&start, &stop));
         assert!(
             job.events()
@@ -596,7 +688,7 @@ fn x2_a_codex_failure_saves_nothing() {
     ]);
     let (start, stop) = case.range("failure", 10);
     run(async {
-        let job = start_guide(case.root(), &start, &stop, None, default_provider().unwrap());
+        let job = start_guide(case.root(), &start, &stop, None, None, default_provider().unwrap());
         assert_eq!(finished(&job).await, error("Codex test failure"));
         assert_eq!(load_guide(case.root(), &start, &stop).await, None);
     });
@@ -609,7 +701,7 @@ fn x3_a_codex_guide_cancelled_at_once_saves_nothing() {
     codex_answer(&case);
     let (start, stop) = case.range("cancel", 10);
     run(async {
-        let job = start_guide(case.root(), &start, &stop, None, default_provider().unwrap());
+        let job = start_guide(case.root(), &start, &stop, None, None, default_provider().unwrap());
         cancel_job(case.root(), &start, &stop);
         assert_eq!(finished(&job).await, error("Cancelled"));
         tokio::time::sleep(Duration::from_millis(100)).await;

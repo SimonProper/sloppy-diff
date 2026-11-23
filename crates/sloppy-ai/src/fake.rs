@@ -80,7 +80,13 @@ pub async fn get_range(repo: &str, start: &str, stop: &str) -> Result<RangeInfo>
     })
 }
 
-pub async fn generate_guide(repo: &str, start: &str, stop: &str, pr: Option<u64>) -> Result<GuideRange> {
+pub async fn generate_guide(
+    repo: &str,
+    start: &str,
+    stop: &str,
+    pr: Option<u64>,
+    previous: Option<(String, String)>,
+) -> Result<GuideRange> {
     Ok(GuideRange {
         repo: repo.into(),
         start: start.into(),
@@ -146,6 +152,10 @@ pub async fn guide_ending_at(root: &str, tips: &[String]) -> Option<Guide> {
     None
 }
 
+pub async fn guide_of_pr(root: &str, pr: u64) -> Option<Guide> {
+    None
+}
+
 pub async fn list_guides() -> Vec<GuideListing> {
     vec![GuideListing {
         repo: GUIDE.repo.clone(),
@@ -165,6 +175,7 @@ pub fn start_guide(
     start: &str,
     stop: &str,
     pr: Option<u64>,
+    previous: Option<(String, String)>,
     provider: AgentProvider,
 ) -> Arc<Job<GuideEvent>> {
     GUIDES.start(format!("{root}\0{start}\0{stop}"), |_| Box::pin(async { Ok(()) }))

@@ -67,6 +67,8 @@ pub struct GuideDraft {
 }
 
 /// <repoDir>/<start>..<stop>.json (tab JSON). Old files may carry summaryHtml/html: ignored.
+/// `version` 2 is an update of an earlier guide: its sections keep the ids they are stored with, where a
+/// version 1's are numbered by position when it's read (`prepare_guide`).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Guide {
@@ -79,6 +81,12 @@ pub struct Guide {
     /// None = Claude
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<AgentProvider>,
+    /// the pull request it was written for: its guide is found again after a push
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pr: Option<u64>,
+    /// the `marks_key` of the guide this one updates, so the reader's marks carry over
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review_key: Option<String>,
     pub title: String,
     pub summary: String,
     pub sections: Vec<GuideSection>,
@@ -88,6 +96,15 @@ pub struct Guide {
     /// derived
     #[serde(default, skip_serializing)]
     pub changed: u32,
+}
+
+impl Guide {
+    /// What the reader's reviewed marks and open steps are kept under.
+    pub fn marks_key(&self) -> String {
+        self.review_key
+            .clone()
+            .unwrap_or_else(|| format!("{}:{}..{}:{}", self.repo, self.start, self.stop, self.created_at))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]

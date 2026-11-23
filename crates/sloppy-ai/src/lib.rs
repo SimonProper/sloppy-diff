@@ -39,7 +39,7 @@ sloppy_core::io_fns! { guide::api, fake;
     pub async fn delete_saved_guide(repo: &str, start: &str, stop: &str) -> Result<()>;
     pub try_stream fn follow_guide(repo: &str, start: &str, stop: &str, cancel: CancellationToken)
         -> Result<impl Stream<Item = GuideProgress> + Send + 'static + use<>>;
-    pub async fn generate_guide(repo: &str, start: &str, stop: &str, pr: Option<u64>) -> Result<GuideRange>;
+    pub async fn generate_guide(repo: &str, start: &str, stop: &str, pr: Option<u64>, previous: Option<(String, String)>) -> Result<GuideRange>;
     pub async fn get_branch(repo: &str, branch: &str) -> Result<BranchStatus>;
     pub async fn get_range(repo: &str, start: &str, stop: &str) -> Result<RangeInfo>;
 }
@@ -47,12 +47,13 @@ sloppy_core::io_fns! { guide::api, fake;
 sloppy_core::io_fns! { guide, fake;
     pub fn cancel_job(root: &str, start: &str, stop: &str);
     pub fn get_job(root: &str, start: &str, stop: &str) -> Option<Arc<Job<GuideEvent>>>;
-    pub fn start_guide(root: &str, start: &str, stop: &str, pr: Option<u64>, provider: AgentProvider) -> Arc<Job<GuideEvent>>;
+    pub fn start_guide(root: &str, start: &str, stop: &str, pr: Option<u64>, previous: Option<(String, String)>, provider: AgentProvider) -> Arc<Job<GuideEvent>>;
 }
 
 sloppy_core::io_fns! { guide::store, fake;
     pub async fn delete_guide(root: &str, start: &str, stop: &str) -> Result<()>;
     pub async fn guide_ending_at(root: &str, tips: &[String]) -> Option<Guide>;
+    pub async fn guide_of_pr(root: &str, pr: u64) -> Option<Guide>;
     pub async fn list_guides() -> Vec<GuideListing>;
     pub async fn load_guide(root: &str, start: &str, stop: &str) -> Option<Guide>;
     pub async fn save_guide(g: &Guide) -> Result<()>;

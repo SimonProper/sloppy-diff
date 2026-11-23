@@ -738,7 +738,8 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     s.actions.attach(find_actions());
     s.actions.attach(offer_actions());
     let (find, close) = super::browse::actions(&d.data.repo, rev, d.diff.files.clone());
-    s.actions.attach_global([find, crate::ui::agents::terminal_panel::toggle()]);
+    s.actions
+        .attach_global([find, crate::ui::agents::terminal_panel::toggle()]);
     s.actions.attach([close]);
     if s.page.browse.finding() {
         let _layer = s.actions.push_layer();
@@ -781,6 +782,12 @@ fn dialog_props<'a>(d: &Derived<'a>, mode: GuideDialogMode) -> GuideDialogProps<
         can_generate: !d.data.commits.is_empty(),
         onscreen,
         pr: d.pr.filter(|_| onscreen).map(|p| p.number),
+        previous: d
+            .diff
+            .guide
+            .as_ref()
+            .filter(|g| onscreen && g.earlier)
+            .map(|g| (g.start.clone(), g.stop.clone())),
         on_open: on_range(),
         on_close: Rc::new(|s: &mut AppState, _: &mut Tx| s.page.dialog = None),
     }

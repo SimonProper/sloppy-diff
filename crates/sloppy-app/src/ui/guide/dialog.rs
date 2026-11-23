@@ -60,6 +60,8 @@ pub struct GuideDialogProps<'a> {
     pub onscreen: bool,
     /// only when onscreen
     pub pr: Option<u64>,
+    /// only when onscreen: the range of the guide shown, written for an earlier version of this change
+    pub previous: Option<(String, String)>,
     pub on_open: OnRange,
     pub on_close: Action,
 }
@@ -774,15 +776,18 @@ fn footer(b: &Bridge<AppState>, p: &GuideDialogProps, st: &DialogState, close_wi
     let look = lg(Variant::Solid);
     let label = if range.is_some_and(|r| r.has_guide) {
         "Regenerate"
+    } else if p.previous.is_some() {
+        "Update guide"
     } else {
         "Generate guide"
     };
     let off = st.target().is_none() || range.is_none_or(|r| r.commits.is_empty());
     let generate = {
-        let (b, repo, pr, close_with, on_open) = (
+        let (b, repo, pr, previous, close_with, on_open) = (
             b.clone(),
             p.repo.to_owned(),
             p.pr,
+            p.previous.clone(),
             close_with.clone(),
             p.on_open.clone(),
         );
@@ -796,6 +801,7 @@ fn footer(b: &Bridge<AppState>, p: &GuideDialogProps, st: &DialogState, close_wi
                 start,
                 stop,
                 pr,
+                previous: previous.clone(),
             };
             let resolved = Resolved {
                 start: r.start.clone(),

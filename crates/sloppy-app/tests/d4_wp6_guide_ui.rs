@@ -85,6 +85,7 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 can_generate: cfg.can_generate,
                 onscreen: cfg.onscreen,
                 pr: None,
+                previous: None,
                 on_open: on_open(),
                 on_close: on_close(),
             },
@@ -272,6 +273,7 @@ fixture_only! {
             start: "a".into(),
             stop: "b".into(),
             pr: None,
+            previous: None,
         };
         let resolved = Resolved {
             start: "a".into(),
