@@ -67,6 +67,8 @@ pub struct GuideRows {
     extent: Live<[f32; 2]>,
     /// wide: each step column's measured height, by section id
     col_h: HashMap<String, f32>,
+    /// wide and sideways: the intro's measured height, drawn over the grid (its row only holds its place)
+    intro_h: f32,
     /// wide: the sections whose step column is drawn (their rows meet the visible ones)
     cols: Vec<usize>,
     top_section: Option<usize>,
@@ -96,6 +98,7 @@ impl Default for GuideRows {
             offset: Live::new([0.0, 0.0]),
             extent: Live::new([0.0, 0.0]),
             col_h: HashMap::new(),
+            intro_h: 0.0,
             cols: Vec::new(),
             top_section: None,
             stuck: None,
@@ -171,6 +174,8 @@ struct Built {
     copies: Vec<CopySource>,
     /// D3b-R24: the list's `min_w`, once per build, never from the mounted rows
     content_width: f32,
+    /// `GuideRows.intro_h` at this build
+    intro_h: f32,
     /// `(margin_left, width)` inside the list's padding: the page column (narrow) or the two-column grid (wide)
     grid: (f32, f32),
     /// wide: the step column's track
@@ -220,6 +225,7 @@ impl Built {
             grid: (gm, gw),
             left,
             column: (PAD + gm + gap, gw - gap),
+            intro_h: s.guide.rows.intro_h,
             ..Built::default()
         };
         b.push(GuideRow::Intro, "intro".into(), None);
@@ -269,7 +275,7 @@ impl Built {
                 b.sources.push(fd.find_source());
                 b.page.push(fd.page_file());
                 b.copies.push(fd.copy_source(s));
-                widest = widest.max(fd.content_width(ch));
+                widest = widest.max(fd.content_width(s, ch));
             }
             if c.wide {
                 b.push(GuideRow::ColumnPad(si), format!("pad-{}", sec.id), Some(si));
@@ -292,6 +298,12 @@ impl Built {
     /// A hunk is wider than the grid: the viewport scrolls sideways, over the diffs' column only.
     fn sideways(&self) -> bool {
         self.content_width > self.grid.1
+    }
+
+    /// Wide and sideways, the viewport is the diffs' track, right of the step column: the intro, which spans the
+    /// grid, is drawn over the viewport then (`sticky::Pins`, riding its row), where it was as narrow as a diff.
+    fn intro_over(&self) -> bool {
+        self.wide && self.sideways()
     }
 
     fn file_diff(&self, gi: usize) -> FileDiff<AppState> {
@@ -361,6 +373,7 @@ fn built(s: &AppState, c: &Ctx, p: &GuideViewProps) -> Rc<Built> {
         p.threads.is_some(),
         (p.review.as_ptr() as usize, p.review.len()),
         &c.m.reviewed,
+        s.guide.rows.intro_h.to_bits(),
     )
         .hash(&mut h);
     let hash = h.finish();
@@ -536,6 +549,7 @@ fn build_row(s: &AppState, cx: &mut Cx<AppState>, b: &Built, regenerate: &Action
     // that scrolls sideways is the scrolled width, and their right ends (a step's chip, Mark reviewed) went past it
     let shown = if b.sideways() { b.column.1 } else { b.grid.1 };
     let (row, tracked) = match &b.rows[i] {
+        GuideRow::Intro if b.intro_over() => (el().w(1.0).h(b.intro_h), false),
         GuideRow::Intro => (
             with_ctx(s, b, |c| {
                 col().w(shown).sticky_left(0.0).child(view::intro(c, regenerate))
@@ -596,6 +610,7 @@ pub(crate) fn main(s: &AppState, cx: &mut Cx<AppState>, c: &Ctx, p: &GuideViewPr
     // `build_row` takes a `Cx`; list rows use it for D7's views (gaps/D3b-WP3.md 9) and the offer (`rows_cx`)
     let row_cx = Rc::new(RefCell::new(s.diff.rows_cx(cx)));
     let (keys, rows, regenerate) = (b.clone(), b.clone(), p.on_regenerate.clone());
+    let p_regenerate = p.on_regenerate.clone();
     // sideways only when wider than the grid: so a scroll's row mounts skip the view (gaps/PERF-scroll.md). Then
     // the viewport is the diffs' column (wide, the grid less the step column's track), so it clips the rows to the
     // cards and `sticky_left(0)` is the cards' left. The intro, which spans the grid, spans that column then.
@@ -664,6 +679,24 @@ pub(crate) fn main(s: &AppState, cx: &mut Cx<AppState>, c: &Ctx, p: &GuideViewPr
             false => header.key(format!("pin/{}", b.keys[g.rows.start])),
         };
         copies.push(p.el(header.instant_changes(), b.column.0));
+        pins.push(p);
+    }
+    if b.intro_over() {
+        let p = pin(0, 0, 0.0).follow();
+        let intro = col()
+            .key("intro-over")
+            .w(gw)
+            .child(view::intro(c, &p_regenerate))
+            .on_layout_tx(|s: &mut AppState, rect, tx: &mut Tx| {
+                let h = &mut s.guide.rows.intro_h;
+                if (*h - rect[3]).abs() > 0.5 {
+                    // its row changes
+                    *h = rect[3];
+                    return;
+                }
+                tx.live_only();
+            });
+        copies.push(p.el(intro, PAD + gm));
         pins.push(p);
     }
     // wide: each visible section's step column in the grid's left track, mid-viewport while its section scrolls

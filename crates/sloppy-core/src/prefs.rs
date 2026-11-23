@@ -180,6 +180,7 @@ pub mod keys {
     pub const CHANGES: &str = "changes";
     pub const LAYOUT: &str = "layout";
     pub const WIDTH: &str = "width";
+    pub const WRAP: &str = "wrap";
     pub const PRS: &str = "prs";
     pub const AI_PROVIDER: &str = "ai-provider";
     pub const VIM: &str = "vim";

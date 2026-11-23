@@ -61,6 +61,7 @@ impl<S: 'static> FileDiff<S> {
             splits: &splits,
             layout: self.layout,
             col_w: self.column,
+            wrap: st.wrap,
             whole: gaps.is_some(),
             gaps,
             notes: &self.notes,

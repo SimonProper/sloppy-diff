@@ -191,7 +191,7 @@ impl Built {
             b.copies.push(fd.copy_source(s));
             b.files.push(file.id.clone());
             b.sources.push(fd.find_source());
-            b.content_width = b.content_width.max(fd.content_width(ch));
+            b.content_width = b.content_width.max(fd.content_width(s, ch));
         }
         if p.files.is_empty() {
             b.rows.push(HostRow::NoChanges);

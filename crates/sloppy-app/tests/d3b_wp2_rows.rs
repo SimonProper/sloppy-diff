@@ -137,6 +137,7 @@ fn view(s: &S, _: &mut Cx<S>) -> El {
         file: &key,
         hunks: &hunks,
         splits: &splits,
+        wrap: false,
         layout,
         col_w: COL_W,
         whole: s.whole,

@@ -330,6 +330,37 @@ fn wide_overlays() {
     );
 }
 
+/// Wide, with a line long enough to scroll sideways: the viewport is the diffs' track, and the intro still spans
+/// the grid from the step column's left, over its own place in the rows, and scrolls away with them.
+#[test]
+fn wide_intro_spans_the_grid_while_a_hunk_scrolls_sideways() {
+    let mut f = files(2, 60);
+    f[0].hunks[0].lines[0].text = "x".repeat(400);
+    let g = guide(&f, &[&[0], &[1]]);
+    let mut h = open("wide-sideways", g, f, Layout::Unified, WIDE);
+    frames(&mut h, 10);
+    let port = rect(&h, "guide-rows");
+    assert!(h.state().guide.rows.content_width() > port[2], "sideways");
+    let (intro, col) = (rect(&h, "intro-over"), rect(&h, "col-s1"));
+    assert_eq!(intro[0], col[0], "from the step column's left: {intro:?}");
+    assert!(
+        (intro[0] + intro[2] - (port[0] + port[2])).abs() < 1.0,
+        "to the diffs' right: {intro:?} in {port:?}"
+    );
+    let head = rect(&h, &header("s1", 0));
+    assert!(
+        head[1] >= intro[1] + intro[3],
+        "the first file is under it: {head:?}, {intro:?}"
+    );
+    h.scroll("guide-rows", -50.0);
+    frames(&mut h, 2);
+    assert!(
+        (y(&h, "intro-over") - (intro[1] - 50.0)).abs() < 1.0,
+        "it scrolls with the rows"
+    );
+    assert!((y(&h, &header("s1", 0)) - (head[1] - 50.0)).abs() < 1.0);
+}
+
 /// Host item 6: a file row's link lands that FileDiff's header row at 200 px (narrow), mounting it first; any row
 /// is reachable by its `row_key`.
 #[test]

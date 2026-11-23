@@ -96,7 +96,7 @@ fn host(s: &State, cx: &mut Cx<State>) -> El {
     let list = col()
         .key("rows")
         .w_full()
-        .min_w(f.content_width(7.5).max(900.0))
+        .min_w(f.content_width(s, 7.5).max(900.0))
         .growth(GrowthSpec::default())
         .virtual_rows(
             rows.len(),
@@ -189,7 +189,7 @@ fn whole_file_loads_through_poll() {
         assert!(!has_gap(&h));
     } else {
         assert!(has_gap(&h));
-        let w = component(h.state()).content_width(7.5);
+        let w = component(h.state()).content_width(h.state(), 7.5);
         assert!(w > 0.0);
     }
 
@@ -352,7 +352,7 @@ fn split_rows_and_filler() {
         .filter(|r| matches!(r, RowItem::Line { .. }))
         .count();
     assert_eq!(lines, 2);
-    assert_eq!(component(&s).content_width(7.5), 900.0);
+    assert_eq!(component(&s).content_width(&s, 7.5), 900.0);
     let h = Headless::new(s, card, (1200.0, 700.0));
     assert!(h.find_key("filler").is_some());
     let hunk = &h.state().files[0].hunks[0].id;

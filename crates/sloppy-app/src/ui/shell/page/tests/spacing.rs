@@ -166,7 +166,7 @@ fn the_view_menus_switches_share_a_right_edge() {
     let els = h.rt.elements();
     let body = rect(&els, "changes-toolbar/body");
     let switches = tracks(&els, "root/changes-toolbar/body");
-    assert_eq!(switches.len(), 4);
+    assert_eq!(switches.len(), 5);
     for s in switches {
         assert_eq!(s[0] + s[2], body[0] + body[2] - 12.0, "{s:?}");
     }

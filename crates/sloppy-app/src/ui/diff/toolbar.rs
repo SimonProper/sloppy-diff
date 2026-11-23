@@ -48,6 +48,7 @@ pub fn changes_toolbar(
         n => format!("Highlight the changed tokens inside lines, and find reformatted code. {n} formatting only"),
     };
     let vim = s.vim_keys;
+    let wrap = s.diff.wrap;
 
     let trigger = |_| {
         let look = Look {
@@ -84,6 +85,17 @@ pub fn changes_toolbar(
                 Rc::new(move |s: &mut AppState, _: &mut Tx, m| on_mode(s, m)),
             )
         };
+        let wraps = Segmented {
+            label: Some("Long lines".into()),
+            ..Segmented::new(
+                vec![
+                    opt(false, "Scroll", "A long line runs on, the diff scrolls sideways"),
+                    opt(true, "Wrap", "A long line wraps at the column. Split always wraps"),
+                ],
+                wrap,
+                Rc::new(|s: &mut AppState, tx: &mut Tx, on| choose_wrap(s, tx, on)),
+            )
+        };
         let vims = Segmented {
             label: Some("Keys".into()),
             ..Segmented::new(
@@ -113,10 +125,24 @@ pub fn changes_toolbar(
             .gap(8.0)
             .child(entry("Layout", layout_toggle(layout, on_layout)))
             .child(entry("Width", segmented(widths)))
+            .child(entry("Long lines", segmented(wraps)))
             .child(entry("Changes", segmented(modes)))
             .child(entry("Keys", segmented(vims)))
     };
     popover(p, trigger, body)
+}
+
+/// The `wrap` pref, `true` or absent; the rows are built again (`version`, R74). At once: animated, the list
+/// travelled between the widest line's width and the column's, the diff drawn off its place on the way.
+fn choose_wrap(s: &mut AppState, tx: &mut Tx, on: bool) {
+    tx.instant();
+    s.diff.wrap = on;
+    s.diff.version += 1;
+    if on {
+        prefs().set(keys::WRAP, &true);
+    } else {
+        prefs().remove(keys::WRAP);
+    }
 }
 
 /// Old `chooseVim`: app-state `vim_keys`, and the `vim` pref `true` or absent (02 §4.4, §8.3).

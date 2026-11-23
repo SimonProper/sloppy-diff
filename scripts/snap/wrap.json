@@ -1,0 +1,4 @@
+[{"t": 0.3, "type": "tap", "key": "changes-toolbar/trigger"},
+ {"t": 0.5, "type": "tap", "key": "seg-df9009bf35862f66/0"},
+ {"t": 0.7, "type": "tap", "key": "seg-6bb50b67e14b0b2/1"},
+ {"t": 0.9, "type": "key", "name": "Escape"}]

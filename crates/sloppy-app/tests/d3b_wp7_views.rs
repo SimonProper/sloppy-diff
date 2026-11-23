@@ -191,6 +191,8 @@ fn tooltips_are_verbatim() {
         ("Split", "Old on the left, new on the right"),
         ("Max", "Centred, as wide as a 100-column line"),
         ("Full", "As wide as the window"),
+        ("Scroll", "A long line runs on, the diff scrolls sideways"),
+        ("Wrap", "A long line wraps at the column. Split always wraps"),
         ("Lines", "Whole lines, as git reports them"),
         (
             "Tokens",
@@ -278,6 +280,20 @@ fn return_presses_the_focused_option() {
     h.frame();
     h.key("enter");
     assert_eq!(host(|h| h.width), Width::Full);
+}
+
+#[test]
+fn long_lines_choice_sets_wrap_and_the_pref() {
+    let _turn = prefs_turn();
+    let mut h = opened(Tb::default());
+    let version = h.state().diff.version;
+    click_text(&mut h, "Wrap");
+    assert!(h.state().diff.wrap);
+    assert!(h.state().diff.version > version, "the rows are built again");
+    assert_eq!(prefs().get::<bool>(keys::WRAP), Some(true));
+    click_text(&mut h, "Scroll");
+    assert!(!h.state().diff.wrap);
+    assert_eq!(prefs().get::<serde_json::Value>(keys::WRAP), None);
 }
 
 #[test]

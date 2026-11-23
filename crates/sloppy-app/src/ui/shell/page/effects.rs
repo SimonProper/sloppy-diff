@@ -48,6 +48,7 @@ pub(super) fn sync_key(s: &AppState, d: &Derived) -> u64 {
 pub(crate) fn sync(s: &mut AppState, tx: &mut Tx) {
     if !s.page.prefs_read {
         read_prefs(&mut s.page);
+        s.diff.wrap = prefs().get(keys::WRAP).unwrap_or_default();
     }
     let b = s.shell.bridge().clone();
     let Some(d) = derive(s) else { return };

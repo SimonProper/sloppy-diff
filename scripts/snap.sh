@@ -39,6 +39,11 @@ still pr-diff-card --scene pr-diff --script scripts/snap/open-card.json "$@"
 still pr-diff-composer --scene pr-diff --script scripts/snap/comment-composer.json "$@"
 # ⌘F: the find bar under the view toolbar, over the diff, and its matches marked
 still pr-diff-find --scene pr-diff --script scripts/snap/find.json "$@"
+# View ▸ Unified, Long lines ▸ Wrap, in a window narrow enough that the fixture's lines wrap (the script's keys
+# are the switches' `auto_id`s, a hash of their labels: they change when a label does). Later than the rest, once
+# the menu has closed
+"$bin" --fixture --scene pr-diff --size 760x700 --script scripts/snap/wrap.json "$@" \
+  --snap "$out/pr-diff-wrap.png" --at 2.5 >/dev/null 2>&1
 # a narrow window's rail, opened: its header over the view toolbar
 still pr-diff-rail-open --scene pr-diff --size 900x700 --script scripts/snap/rail-open.json "$@"
 # the session's branch picker, open

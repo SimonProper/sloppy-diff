@@ -230,6 +230,33 @@ fn content_width_and_one_horizontal_offset() {
     assert_eq!(files_host::host(h.state()).content_width(), column().1);
 }
 
+/// The Wrap option: a unified line longer than the column wraps inside the card, where it scrolled sideways.
+#[test]
+fn wrapped_unified_lines_stay_in_the_column() {
+    let mut h = open(vec![file("a.md", 3, 300), file("b.rs", 3, 4)], Layout::Unified, None);
+    assert!(files_host::host(h.state()).content_width() > column().1);
+    // at once, as the switch does it: animated, the list is off its place for the frames it takes to narrow
+    h.rt.update(|s, tx| {
+        tx.instant();
+        s.diff.wrap = true;
+        s.diff.version += 1;
+    });
+    frames(&mut h, 2);
+    assert_eq!(files_host::host(h.state()).content_width(), column().1);
+    let code = |h: &Headless<AppState>, f: usize| {
+        let hunk = PAGE.with(|p| p.borrow().files[f].hunks[0].id.clone());
+        rect(&h.find_key(&format!("{}/code/{hunk}/0", id(f))).unwrap())
+    };
+    let (long, short) = (code(&h, 0), code(&h, 1));
+    let right = 8.0 + column().0 + column().1;
+    assert!(long[3] >= 3.0 * 20.0, "300 characters take several lines: {long:?}");
+    assert!(long[0] + long[2] <= right, "and end inside the card: {long:?}");
+    assert_eq!(short[3], 20.0, "a short line is one row");
+    // the next file starts under the wrapped rows, not over them
+    assert!(rect(&h.find_key(&header(1)).unwrap())[1] >= long[1] + 3.0 * long[3]);
+    assert_eq!(shown_outside_card(&h), Vec::<String>::new());
+}
+
 /// D1-R131 row 3: no files → the "No changes" row; row 1: a single commit's card.
 #[test]
 fn empty_diff_and_commit_card() {

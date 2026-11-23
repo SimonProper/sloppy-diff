@@ -24,6 +24,8 @@ pub struct DiffViewState {
     /// Bumps on any change that alters some file's row list or row heights (R74).
     /// The host memoises its concatenated rows on (its files version, layout, this).
     pub version: u64,
+    /// Unified lines wrap at the column, as split ones always do, where they scroll sideways (the `wrap` pref).
+    pub wrap: bool,
     pub folds: Folds,
     pub find: FindState,
     /// row → flash start (D5-triggered)

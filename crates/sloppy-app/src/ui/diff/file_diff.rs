@@ -437,9 +437,9 @@ impl<S: 'static> FileDiff<S> {
             depth(card, Depth::Card).clip_rounded(t().radius(Radius::Xxl))
         }
     }
-    /// R22 widths: the largest unified hunk or gap width in this file (column width in split).
-    pub fn content_width(&self, ch: f32) -> f32 {
-        if self.layout == Layout::Split {
+    /// R22 widths: the largest unified hunk or gap width in this file (column width in split, and when lines wrap).
+    pub fn content_width(&self, s: &S, ch: f32) -> f32 {
+        if self.layout == Layout::Split || (self.state.0)(s).wrap {
             return self.column;
         }
         let loads = loads();

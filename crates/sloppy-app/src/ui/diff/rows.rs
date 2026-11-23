@@ -84,6 +84,8 @@ pub struct Rows<'a, S> {
     pub layout: Layout,
     /// the page column width (R23); pins the chrome and the marker slot (R24)
     pub col_w: f32,
+    /// unified code wraps at the column (split always does, R13)
+    pub wrap: bool,
     /// `whole_here` (R19): hunk tops are 0 px markers
     pub whole: bool,
     pub gaps: Option<&'a Gaps>,
@@ -451,7 +453,7 @@ impl<S: 'static> Rows<'_, S> {
                 .color(th.fg)
                 .pl(12.0)
                 .pr(pr);
-            if side.is_some() {
+            if side.is_some() || self.wrap {
                 e.wrap_anywhere().grow(1.0).shrink().min_w(0.0)
             } else {
                 e
@@ -526,7 +528,10 @@ impl<S: 'static> Rows<'_, S> {
                     .fill(cell.paint.row)
                     .items_stretch()
                     .child(cell.gutter.sticky_left(0.0))
-                    .child(cell.code);
+                    .child(match self.wrap {
+                        true => cell.code.grow(1.0).shrink().min_w(0.0),
+                        false => cell.code,
+                    });
                 if let Some(slot) = cell.slot {
                     // SP-ROWS R7: at the column's visible right edge (`sticky_left` is a no-op without sideways scroll)
                     let x = self.col_w - SLOT - 1.0;
@@ -681,8 +686,8 @@ impl<S: 'static> Rows<'_, S> {
                     .into_iter()
                     .map(|(r, col)| TextHighlight::new(r, col).pad(1.0)),
             );
-        if side.is_some() {
-            // R13: split code wraps at any character
+        if side.is_some() || self.wrap {
+            // R13: split code wraps at any character, and unified code when asked to
             code_el = code_el.wrap_anywhere().shrink().min_w(0.0);
         }
         if let Some(f) = &self.hooks.code {
