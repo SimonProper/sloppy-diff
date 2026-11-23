@@ -1,5 +1,5 @@
 //! owner: D1-WP4 (written by P0) — 10 §6.1 R1–R9; 04 §2.6
-//! Startup: single instance, login PATH, the tokio runtime, then the Rune window.
+//! Startup: single instance, login environment, the tokio runtime, then the Rune window.
 
 use std::io::Write;
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -31,7 +31,7 @@ fn main() {
         None => None,
     };
     // C-R1: before any thread exists
-    sloppy_core::env::login_path();
+    sloppy_core::env::login_env();
     // INT (gaps/INT-fixtures.md): canned data instead of IO; Rune passes the arg through
     if std::env::args().any(|a| a == "--fixture") || sloppy_core::env::var("SLOPPY_FIXTURE").is_some() {
         sloppy_core::fixtures::enable();

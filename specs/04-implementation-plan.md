@@ -153,7 +153,7 @@ The rejected crates are listed in 03 §E. `unicode-segmentation` is added only i
 
 - **C-WP1 fully implemented:**
   - `error.rs` (C-R6, C-R7);
-  - `env.rs` (C-R1, C-R2: `var`, `override_var`, `test_lock`, `login_path`, `init_for_tests`);
+  - `env.rs` (C-R1, C-R2: `var`, `override_var`, `test_lock`, `login_env`, `init_for_tests`);
   - `paths.rs` (§8.1, C-R4, S2 slug quirk);
   - `json.rs` (C-R15, C-R16, C-R23);
   - `serde_util.rs`;

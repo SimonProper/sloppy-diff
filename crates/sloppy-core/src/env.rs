@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// name → Some(value) or None ("unset"); checked before the process env.
 static OVERRIDES: LazyLock<Mutex<HashMap<String, Option<String>>>> = LazyLock::new(Mutex::default);
@@ -56,43 +56,66 @@ pub fn test_lock() -> MutexGuard<'static, ()> {
     LOCK.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// C-R1: take PATH from a login shell, so children find what the user's terminal finds.
-/// Call first in `main`, while the process is still single-threaded. Any failure keeps PATH.
-pub fn login_path() {
+/// C-R1: take the environment from a login shell, so children find and see what the user's terminal
+/// does (PATH, and XDG_CONFIG_HOME for a wrapper that reads its config). An app opened from the Dock
+/// has launchd's variables only. Call first in `main`, while the process is still single-threaded.
+/// Any failure keeps the environment.
+pub fn login_env() {
     if cfg!(windows) {
         return; // POST-V1(PV7)
     }
-    if let Some(path) = shell_path() {
+    for (k, v) in shell_env().unwrap_or_default() {
         // SAFETY: called at the very start of main, before any other thread exists (C-R1).
-        unsafe { std::env::set_var("PATH", path) };
+        unsafe { std::env::set_var(k, v) };
     }
 }
 
-fn shell_path() -> Option<String> {
+const ENV_START: &str = "\n__sloppy_env__\n";
+const ENV_END: &str = "__sloppy_end__";
+
+fn shell_env() -> Option<Vec<(String, String)>> {
     let shell = var("SHELL").unwrap_or_else(|| "/bin/zsh".into());
     let mut child = std::process::Command::new(shell)
-        .args(["-ilc", r#"printf "\n%s\n" "$PATH""#])
+        .args([
+            "-ilc",
+            r#"printf "\n__sloppy_env__\n"; /usr/bin/env -0; printf __sloppy_end__"#,
+        ])
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
         .spawn()
         .ok()?;
-    let deadline = Instant::now() + Duration::from_millis(5000);
-    loop {
-        match child.try_wait() {
-            Ok(Some(_)) => break,
-            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(10)),
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
+    // read while it runs (an environment can be more than a pipe holds), up to the end marker: a
+    // background job an rc file starts can hold the pipe open after the shell is gone
+    let mut stdout = child.stdout.take()?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let (mut out, mut buf) = (Vec::new(), [0u8; 4096]);
+        while let Ok(n) = std::io::Read::read(&mut stdout, &mut buf) {
+            out.extend_from_slice(&buf[..n]);
+            if n == 0 || String::from_utf8_lossy(&out).contains(ENV_END) {
+                break;
             }
         }
-    }
-    let mut out = String::new();
-    std::io::Read::read_to_string(&mut child.stdout.take()?, &mut out).ok()?;
-    let last = out.trim().lines().last()?.trim().to_string();
-    (!last.is_empty()).then_some(last)
+        let _ = tx.send(String::from_utf8_lossy(&out).into_owned());
+    });
+    let out = rx.recv_timeout(Duration::from_millis(5000)).ok();
+    let _ = child.kill();
+    let _ = child.wait();
+    parse_env(&out?)
+}
+
+/// What the shell printed between the markers, without the variables that are the shell's own.
+fn parse_env(out: &str) -> Option<Vec<(String, String)>> {
+    let body = &out[out.rfind(ENV_START)? + ENV_START.len()..];
+    let body = &body[..body.rfind(ENV_END)?];
+    Some(
+        body.split('\0')
+            .filter_map(|kv| kv.split_once('='))
+            .filter(|(k, _)| !k.is_empty() && !["PWD", "OLDPWD", "SHLVL", "_"].contains(k))
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
+    )
 }
 
 /// Once per test binary: `guides_dir()` becomes a fresh temp dir (through a `GUIDES_DIR` override)
@@ -113,6 +136,24 @@ pub fn init_for_tests() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // an rc file's noise before the marker is dropped, a value keeps its newline and its `=`,
+    // and the shell's own variables stay the app's
+    #[test]
+    fn login_env_is_what_the_shell_printed_between_the_markers() {
+        let out = "motd\nA=noise\n__sloppy_env__\nXDG_CONFIG_HOME=/u/cfg\0M=a\nb=c\0PWD=/\0SHLVL=2\0_=/usr/bin/env\0__sloppy_end__bye";
+        let want = [("XDG_CONFIG_HOME", "/u/cfg"), ("M", "a\nb=c")].map(|(k, v)| (k.to_string(), v.to_string()));
+        assert_eq!(parse_env(out).unwrap(), want);
+        assert_eq!(parse_env("no markers"), None);
+    }
+
+    #[test]
+    fn the_login_shell_hands_over_its_environment() {
+        let _lock = test_lock();
+        let _g = override_var("SHELL", Some("/bin/sh"));
+        let env = shell_env().unwrap();
+        assert!(env.iter().any(|(k, v)| k == "PATH" && !v.is_empty()));
+    }
 
     #[test]
     fn overrides_win_and_restore() {

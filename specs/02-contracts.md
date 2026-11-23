@@ -65,7 +65,7 @@ Source files read for this spec, from the working tree. ✅ means read in full; 
 sloppy-core/src/
   lib.rs           init(rt Handle), init_for_tests(), spawn(), Live<T>, live_result(), re-exports
   error.rs         Error, ProcessError, GitError (alias), Failure, Result (C-R6)
-  env.rs           var(), override_var(), test_lock(), login_path() (C-R1, C-R2)
+  env.rs           var(), override_var(), test_lock(), login_env() (C-R1, C-R2)
   paths.rs         path_slug, guides_dir, repo_dir, resources_dir, … (§8.1)
   json.rs          write_json_tabs, write_json_compact, atomic_write, now_iso, now_ms
   js.rs            JS-semantics helpers (C-R24)
@@ -1903,7 +1903,7 @@ Also:
 
 | WP | Content | LOC | Depends |
 |---|---|---|---|
-| **C-WP1** | Workspace `Cargo.toml` (all 9 crates as skeletons). `sloppy-core`: `error.rs` (Error, ProcessError, GitError, Failure), `env.rs` (var, overrides, test_lock, login_path, `init_for_tests`), `paths.rs` (incl. `resources_dir`), `json.rs`, `serde_util.rs`, runtime handle + `spawn`, `Live` + `live_result`, `log.rs`, `timing.rs`, `chunk.rs`. Tests: error, paths, env, log, timing, chunk. | ~650 | — |
+| **C-WP1** | Workspace `Cargo.toml` (all 9 crates as skeletons). `sloppy-core`: `error.rs` (Error, ProcessError, GitError, Failure), `env.rs` (var, overrides, test_lock, login_env, `init_for_tests`), `paths.rs` (incl. `resources_dir`), `json.rs`, `serde_util.rs`, runtime handle + `spawn`, `Live` + `live_result`, `log.rs`, `timing.rs`, `chunk.rs`. Tests: error, paths, env, log, timing, chunk. | ~650 | — |
 | **C-WP2** | `js.rs` (C-R24: utf16 helpers, `js_trim`, `is_js_space`, `is_ascii_word`, `js_number`, `js_round`, `round_half_even`, `to_fixed`, `locale_cmp` via icu_collator; `linkify.rs`) and tests. | ~450 | WP1 |
 | **C-WP3** | `types::{highlight, diff, refs, repos, ask, guide, provider}` with serde and helpers (hunks.ts fns, `same_sha`, `time_ago`, `repo_name`, `lines_of`, scope fns with the `Scope` newtype, span helpers, KINDS / `order_sections`), with the hunks.ts and span.ts goldens (30 §9.4 T-HUNK, 50 §9.9; 04 §10 G5). The `role_of` table, `TokenType::{COUNT, ALL, from_name, as_str}` and the 100 names come verbatim from 30-diff-engine.md §5. Golden tests and round-trip fixtures. | ~1300 | WP1 |
 | **C-WP4** | `types::{pr (FromStr impls), map, agents, page, results, theme}` with serde, plus `MODES` / `EFFORTS`, the `check_*` fns, `next_mode`, `cycles_mode`, `modes`, `HEADER`, `DiffPayload::no_diff`, field-by-field `AgentSettings` load, round-trip fixtures. | ~900 | WP1, WP3 |
