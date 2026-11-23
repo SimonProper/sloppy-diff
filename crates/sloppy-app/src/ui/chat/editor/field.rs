@@ -487,18 +487,34 @@ pub fn chat_field(
             .color(th.faint)
             .help("What this conversation holds and has cost so far")
     });
-    // one row under the text, so the send button is in the card's corner whatever else the row holds
-    let bar = row()
-        .min_h(24.0)
+    // one row under the text, so the send button is in the card's corner whatever else the row holds. What's
+    // left of the hint takes the room the button leaves and wraps in it: in a narrow card (an agent docked beside
+    // a diff) the pickers and the token count ran on past its edge, the button with them.
+    let lead = row()
+        .key("chat-field/lead")
+        .grow(1.0)
+        .min_w(0.0)
+        .flex_wrap()
         .gap(8.0)
         .center_y()
-        .children(o.below)
+        .children(o.below.map(El::shrink))
         .children(context)
         .children(o.trailing)
         .child(el().grow(1.0))
-        .children(spent)
+        .children(spent);
+    let bar = row()
+        .min_h(24.0)
+        .gap(8.0)
+        // wrapped, the hint and the button stay on the last line, in the corner
+        .items_end()
+        .child(lead)
         // keyed: a trailing button coming or going would renumber it, and it would fade out and in
-        .child(text(hint).key("chat-field/hint").font(ty::META).color(th.muted))
+        .child(
+            row()
+                .h(24.0)
+                .center_y()
+                .child(text(hint).key("chat-field/hint").font(ty::META).color(th.muted)),
+        )
         .child(button);
     let border = if o.bare {
         rune::Color::TRANSPARENT

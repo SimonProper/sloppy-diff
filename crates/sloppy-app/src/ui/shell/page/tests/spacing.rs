@@ -216,3 +216,58 @@ fn the_composer_insets_its_text_and_pills_equally() {
     assert_eq!(card[1] + card[3] - send[1] - send[3], INSET, "send bottom");
     assert_eq!(send[1], pill[1], "one row");
 }
+
+/// The pickers of an agent and its token count, in a composer narrower than them (docked beside a diff).
+fn narrow_composer_view(s: &AppState, _: &mut rune::Cx<AppState>) -> rune::El {
+    use crate::ui::chat::composer::{Composer, composer};
+    use crate::ui::chat::editor::field::{ChatFieldOpts, chat_field};
+    let pill = |i: usize, w: f32| rune::el().key(format!("pill/{i}")).size(w, 24.0);
+    let pickers = rune::row()
+        .gap(6.0)
+        .flex_wrap()
+        .min_w(0.0)
+        .child(pill(0, 110.0))
+        .child(pill(1, 260.0))
+        .child(pill(2, 110.0));
+    let field = chat_field(
+        &s.agents.field,
+        |s: &mut AppState| &mut s.agents.field,
+        ChatFieldOpts {
+            key: "c".into(),
+            placeholder: "Reply".into(),
+            bare: true,
+            below: Some(pickers),
+            spent: Some("525k tokens · $50.45".into()),
+            ..ChatFieldOpts::default()
+        },
+    );
+    composer(Composer {
+        children: vec![field],
+        ..Composer::default()
+    })
+}
+
+/// User report: an agent docked beside a diff had its pickers and token count run past the composer's edge, the
+/// send button pushed out with them. They wrap now, inside it, and the button stays in the corner.
+#[test]
+fn a_narrow_composer_wraps_its_pickers_and_keeps_the_send_button() {
+    use crate::ui::chat::composer::INSET;
+    let mut h = crate::testing::Headless::new(AppState::default(), narrow_composer_view, (480.0, 400.0));
+    h.frame();
+    h.frame();
+    let els = h.rt.elements();
+    let card = rect(&els, "chat/composer/card");
+    let send = rect(&els, "chat-field/send");
+    assert_eq!(
+        card[0] + card[2] - send[0] - send[2],
+        INSET,
+        "send right: {send:?} in {card:?}"
+    );
+    assert_eq!(card[1] + card[3] - send[1] - send[3], INSET, "send bottom");
+    let inside = |r: [f32; 4]| r[0] >= card[0] + INSET - 0.5 && r[0] + r[2] <= send[0] + 0.5;
+    for key in ["pill/0", "pill/1", "pill/2", "chat-field/spent"] {
+        let r = rect(&els, key);
+        assert!(inside(r), "{key} {r:?} left of the button, in {card:?}");
+    }
+    assert!(rect(&els, "pill/2")[1] > rect(&els, "pill/0")[1], "the pickers wrapped");
+}

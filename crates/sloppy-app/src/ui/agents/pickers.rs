@@ -79,7 +79,8 @@ fn load_models(s: &mut AppState, repo: &str) {
 /// R104. The models come from `s.agents.models` (`get_models(repo)`).
 pub fn agent_pickers(s: &AppState, cx: &mut Cx<AppState>, props: PickersProps) -> El {
     let t = t();
-    let mut out = row().gap(6.0).items_center().min_w(0.0);
+    // wraps where the field is narrow, the model's and effort's pills under the mode's
+    let mut out = row().gap(6.0).items_center().flex_wrap().min_w(0.0);
     if let (Some(mode), Some(on_mode)) = (props.mode, props.on_mode) {
         let label = format!("Permission mode{}", if props.shortcut { ", ⇧⇥ to switch" } else { "" });
         out = out.child(pill_select(PillSelect {
@@ -116,13 +117,18 @@ pub fn agent_pickers(s: &AppState, cx: &mut Cx<AppState>, props: PickersProps) -
         .find(|m| m.value == props.model)
         .map(|m| m.efforts.as_slice())
         .unwrap_or_default();
-    let mut pickers = row().gap(6.0).items_center().child(pill_select(PillSelect {
-        options: model_options(listed, &props.model),
-        value: props.model.clone(),
-        on_change: props.on_model,
-        label: "Model".into(),
-        disabled: false,
-    }));
+    let mut pickers = row()
+        .gap(6.0)
+        .items_center()
+        .flex_wrap()
+        .shrink()
+        .child(pill_select(PillSelect {
+            options: model_options(listed, &props.model),
+            value: props.model.clone(),
+            on_change: props.on_model,
+            label: "Model".into(),
+            disabled: false,
+        }));
     if !levels.is_empty() {
         pickers = pickers.child(pill_select(PillSelect {
             options: effort_options(levels, props.effort),
