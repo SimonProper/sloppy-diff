@@ -12,10 +12,14 @@ publish = false
 # Build profiles, after Rune's own workspace (agent-speed): no debug info for dependencies (smaller
 # artifacts, faster links), an incremental release for looking at the app, `perf` for numbers only,
 # `rune-hot` for scripts/rune-hot.
+[profile.dev]
+# file and line in backtraces, no variable info: full debug info for our crates filled target/ at ~100 GB a week
+debug = "line-tables-only"
+
 [profile.dev.package."*"]
 debug = false
 # dependencies (Rune, wgpu, text shaping) optimised in dev: debug scroll frames ~2x cheaper (gaps/PERF-scroll.md);
-# our own crates stay opt-level 0, so they compile fast and debug fully
+# our own crates stay opt-level 0, so they compile fast
 opt-level = 2
 
 [profile.release]
