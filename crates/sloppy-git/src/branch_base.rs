@@ -109,6 +109,21 @@ pub async fn branch_base(root: &str, name: &str, default_base: Option<&str>) -> 
             merged: false,
         }));
     }
+    let common = js_trim(&git(root, &["rev-parse", "--path-format=absolute", "--git-common-dir"]).await?).to_string();
+    // a new branch nothing was committed on yet, a worktree's with only uncommitted work: what the branch it
+    // was taken off has is not its change. One that's on a remote too may have got its commits elsewhere
+    let unpushed = me.local && !refs.iter().any(|r| r.part == me.part && !std::ptr::eq(r, me));
+    let mut holders: Vec<&Ref> = refs.iter().filter(|r| r.part != me.part && r.behind == 0).collect();
+    holders.sort_by(order);
+    if let (true, Some(holder)) = (unpushed, holders.first())
+        && never_committed_on(&common, &me.refname).await
+    {
+        return Ok(Some(BranchBase {
+            name: holder.short.clone(),
+            merge_base: resolve_commit(root, name).await?,
+            merged: false,
+        }));
+    }
     if let Some(into) = refs.iter().find(|r| is_main(r) && r.behind == 0) {
         return merged_base(root, name, &into.short).await.map(Some);
     }
@@ -119,7 +134,6 @@ pub async fn branch_base(root: &str, name: &str, default_base: Option<&str>) -> 
     // a branch taken off this one shares as much history with it as its real base does, the reflog
     // tells them apart by where each was created. Checked out again from a remote, the local copy is
     // newer than the branch, its copies there say when it really started
-    let common = js_trim(&git(root, &["rev-parse", "--path-format=absolute", "--git-common-dir"]).await?).to_string();
     let copies = refs
         .iter()
         .filter(|r| r.part == me.part)
@@ -197,6 +211,24 @@ async fn created_at(common: &str, refname: &str) -> Option<Creation> {
         .map(|b| String::from_utf8_lossy(&b).into_owned())
         .unwrap_or_default();
     parse_creation(&log)
+}
+
+/// The branch's reflog still starts where it was made and shows it only ever moved along other branches:
+/// rebased, reset (`branch -f` too) or fast-forwarded, never committed on. No reflog, or one cut short, doesn't say.
+async fn never_committed_on(common: &str, refname: &str) -> bool {
+    let path = std::path::Path::new(common).join("logs").join(refname);
+    let log = tokio::fs::read(path)
+        .await
+        .map(|b| String::from_utf8_lossy(&b).into_owned())
+        .unwrap_or_default();
+    let moved_only = |line: &str| {
+        let message = line.split_once('\t').map_or("", |(_, m)| m);
+        ["branch:", "rebase (finish)", "reset:"]
+            .iter()
+            .any(|p| message.starts_with(p))
+            || message.contains("Fast-forward")
+    };
+    parse_creation(&log).is_some() && lines(&log).all(moved_only)
 }
 
 /// "<old sha> <new sha> <who> <when> <zone>\t<message>", old is zeros on creation.

@@ -201,15 +201,21 @@ async fn t8_new_commit_on_checked_out_branch() {
 #[tokio::test]
 async fn t9_branch_in_a_folder_moves() {
     let f = Fixture::create();
-    git(f.root(), &["branch", "team/topic", "change"]);
+    // a commit of its own on top of `change`, then moved back onto it
+    git(f.root(), &["checkout", "-q", "-b", "team/topic", "change"]);
+    f.write("topic.txt", "x\n");
+    f.commit("topic");
+    let short = |rev: &str| git(f.root(), &["rev-parse", "--short=7", rev]);
     let shas = |d: &DiffPayload| -> Vec<String> {
         let b = d.selection.as_ref().unwrap().branch.as_ref().unwrap();
         b.info.commits.iter().map(|c| c.sha.clone()).collect()
     };
-    assert_eq!(shas(run(f.root(), &[("branch", "team/topic")]).await.diff()).len(), 1);
-    git(f.root(), &["branch", "-f", "team/topic", "main"]);
+    let before = shas(run(f.root(), &[("branch", "team/topic")]).await.diff());
+    assert_eq!(before, [short("team/topic")]);
+    git(f.root(), &["checkout", "-q", "main"]);
+    git(f.root(), &["branch", "-f", "team/topic", "change"]);
     let after = shas(run(f.root(), &[("branch", "team/topic")]).await.diff());
-    assert_eq!(after, [git(f.root(), &["rev-parse", "--short=7", "main"])]);
+    assert_eq!(after, [short("change")]);
 }
 
 #[tokio::test]

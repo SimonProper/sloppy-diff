@@ -64,8 +64,24 @@ async fn t_git_5_nothing_of_its_own() {
     let r = TestRepo::graph();
     r.git(&["branch", "fresh", "main"]);
     r.git(&["branch", "old", "m2"]);
-    assert_eq!(base(&r, "fresh", "main").await, want(&r, "main", "main^", false).await);
-    assert_eq!(base(&r, "old", "main").await.unwrap().merge_base, r.sha("m1").await);
+    // made and never committed on: nothing, not the last commit of the branch they were taken off
+    assert_eq!(base(&r, "fresh", "main").await, want(&r, "main", "main", false).await);
+    assert_eq!(base(&r, "old", "main").await, want(&r, "main", "m2", false).await);
+    // still nothing once it's rebased onto a main that moved on, or taken off a branch that isn't the default
+    r.git(&["checkout", "-q", "old"]);
+    r.git(&["rebase", "-q", "main"]);
+    assert_eq!(base(&r, "old", "main").await, want(&r, "main", "main", false).await);
+    r.git(&["branch", "side", "feature"]);
+    assert_eq!(
+        base(&r, "side", "main").await,
+        want(&r, "feature", "feature", false).await
+    );
+    // fast-forwarded into main after work of its own, its last commit is still what it shows
+    r.git(&["checkout", "-q", "-b", "landed", "main"]);
+    r.commit("l1");
+    r.git(&["checkout", "-q", "main"]);
+    r.git(&["merge", "-q", "--ff-only", "landed"]);
+    assert_eq!(base(&r, "landed", "main").await, want(&r, "main", "main^", false).await);
 }
 
 #[tokio::test]
