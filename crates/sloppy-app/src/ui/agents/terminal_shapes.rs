@@ -37,7 +37,8 @@ fn arms(c: char) -> Option<[f32; 4]> {
 
 /// `c` drawn in `ink` for a cell `w` by `h`, in the cell's own points; `None` for a character that's text.
 pub fn shape(c: char, w: f32, h: f32, ink: Color) -> Option<Shape> {
-    let rect = |sh: Shape, [x0, y0, x1, y1]: [f32; 4], ink: Color| sh.fill(vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]], ink);
+    let rect =
+        |sh: Shape, [x0, y0, x1, y1]: [f32; 4], ink: Color| sh.fill(vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]], ink);
     let tri = |points: [[f32; 2]; 3]| Shape::new().fill(points.to_vec(), ink);
     let light = (h / 16.0).round().max(1.0);
     let (cx, cy, far, low) = (w / 2.0, h / 2.0, w + OVER, h + OVER);
@@ -91,12 +92,18 @@ pub fn shape(c: char, w: f32, h: f32, ink: Color) -> Option<Shape> {
         // a cubic whose controls are 4/3 of the way out bulges to the cell's far edge
         '\u{e0b4}' => {
             let bulge = w * 4.0 / 3.0;
-            let disc = Path::new().move_to([-OVER, 0.0]).cubic_to([bulge, 0.0], [bulge, h], [-OVER, h]).close();
+            let disc = Path::new()
+                .move_to([-OVER, 0.0])
+                .cubic_to([bulge, 0.0], [bulge, h], [-OVER, h])
+                .close();
             Shape::new().fill_path(&disc, ink)
         }
         '\u{e0b6}' => {
             let bulge = -w / 3.0;
-            let disc = Path::new().move_to([far, 0.0]).cubic_to([bulge, 0.0], [bulge, h], [far, h]).close();
+            let disc = Path::new()
+                .move_to([far, 0.0])
+                .cubic_to([bulge, 0.0], [bulge, h], [far, h])
+                .close();
             Shape::new().fill_path(&disc, ink)
         }
         '\u{e0b8}' => tri([[-OVER, 0.0], [w, h], [-OVER, h]]),
@@ -114,7 +121,9 @@ mod tests {
     #[test]
     fn lines_blocks_and_arrows_are_drawn_and_text_is_not() {
         let drawn = |c: char| shape(c, 7.0, 16.0, Color::WHITE).is_some_and(|sh| !sh.is_empty());
-        let all = ('\u{2500}'..='\u{254f}').chain('\u{256d}'..='\u{2570}').chain('\u{2574}'..='\u{259f}');
+        let all = ('\u{2500}'..='\u{254f}')
+            .chain('\u{256d}'..='\u{2570}')
+            .chain('\u{2574}'..='\u{259f}');
         for c in all.chain("\u{e0b0}\u{e0b1}\u{e0b2}\u{e0b3}\u{e0b4}\u{e0b6}\u{e0b8}\u{e0ba}\u{e0bc}\u{e0be}".chars()) {
             assert!(drawn(c), "U+{:04X}", c as u32);
         }
@@ -124,7 +133,11 @@ mod tests {
         // up, right, down, left
         assert_eq!(arms('\u{250c}'), Some([0.0, 1.0, 1.0, 0.0]), "a corner: right and down");
         assert_eq!(arms('\u{2525}'), Some([1.0, 0.0, 1.0, 2.0]), "a tee, heavy to the left");
-        assert_eq!(arms('\u{254b}'), Some([2.0; 4]), "the heavy cross, the table's last but four");
+        assert_eq!(
+            arms('\u{254b}'),
+            Some([2.0; 4]),
+            "the heavy cross, the table's last but four"
+        );
         assert_eq!(LINES.len(), 80 * 5);
     }
 }

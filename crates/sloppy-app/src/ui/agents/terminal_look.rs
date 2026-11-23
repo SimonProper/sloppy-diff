@@ -18,10 +18,16 @@ pub fn fonts() -> &'static [&'static [u8]] {
     if let Some(family) = ghostty(true).font.map(squash) {
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
         let dirs = [home.join("Library/Fonts"), "/Library/Fonts".into()];
-        let files = dirs.iter().filter_map(|d| std::fs::read_dir(d).ok()).flatten().flatten();
+        let files = dirs
+            .iter()
+            .filter_map(|d| std::fs::read_dir(d).ok())
+            .flatten()
+            .flatten();
         let named = files.map(|f| f.path()).filter(|p| {
             let font = matches!(p.extension().and_then(|e| e.to_str()), Some("ttf" | "otf" | "ttc"));
-            font && p.file_stem().is_some_and(|n| squash(&n.to_string_lossy()).starts_with(&family))
+            font && p
+                .file_stem()
+                .is_some_and(|n| squash(&n.to_string_lossy()).starts_with(&family))
         });
         // every weight and style of it, within reason
         fonts.extend(named.take(40).filter_map(|p: PathBuf| read_font(&p)));
@@ -61,8 +67,10 @@ pub fn ghostty(dark: bool) -> &'static Look {
             .collect::<Vec<_>>()
             .join("\n");
         read(&config, dark, |name| {
-            let bundled = std::env::var_os("GHOSTTY_RESOURCES_DIR")
-                .map_or("/Applications/Ghostty.app/Contents/Resources/ghostty".into(), PathBuf::from);
+            let bundled = std::env::var_os("GHOSTTY_RESOURCES_DIR").map_or(
+                "/Applications/Ghostty.app/Contents/Resources/ghostty".into(),
+                PathBuf::from,
+            );
             let themes = dirs.iter().chain([&bundled]).map(|d| d.join("themes").join(name));
             // an absolute path joins as itself
             themes.into_iter().find_map(|p| std::fs::read_to_string(p).ok())
@@ -72,7 +80,9 @@ pub fn ghostty(dark: bool) -> &'static Look {
 
 /// Where Ghostty reads its config on macOS, the later over the earlier.
 fn dirs() -> Vec<PathBuf> {
-    let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else { return vec![] };
+    let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
+        return vec![];
+    };
     let xdg = std::env::var_os("XDG_CONFIG_HOME").map_or(home.join(".config"), PathBuf::from);
     vec![
         xdg.join("ghostty"),
@@ -86,7 +96,10 @@ fn read(config: &str, dark: bool, theme: impl Fn(&str) -> Option<String>) -> Loo
     let named = pairs(config).filter(|(k, _)| *k == "theme").last().map(|(_, v)| {
         // "light:A,dark:B", or one name for both
         let pick = if dark { "dark:" } else { "light:" };
-        v.split(',').find_map(|part| part.trim().strip_prefix(pick)).unwrap_or(v).trim()
+        v.split(',')
+            .find_map(|part| part.trim().strip_prefix(pick))
+            .unwrap_or(v)
+            .trim()
     });
     if let Some(text) = named.filter(|n| !n.contains(':')).and_then(theme) {
         apply(&text, &mut look);
@@ -114,7 +127,9 @@ fn apply(text: &str, look: &mut Look) {
             "background" => look.bg = hex(v).or(look.bg),
             "cursor-color" => look.cursor = hex(v).or(look.cursor),
             "palette" => {
-                let entry = v.split_once('=').and_then(|(i, c)| Some((i.trim().parse().ok()?, hex(c)?)));
+                let entry = v
+                    .split_once('=')
+                    .and_then(|(i, c)| Some((i.trim().parse().ok()?, hex(c)?)));
                 look.palette.extend(entry);
             }
             _ => {}
@@ -146,7 +161,11 @@ mod tests {
         };
         let look = read(config, true, theme);
         assert_eq!((look.font, look.size), (Some("Berkeley Mono"), Some(14.0)));
-        assert_eq!(look.bg, Some(Rgb { r: 16, g: 16, b: 16 }), "the config's over the theme's");
+        assert_eq!(
+            look.bg,
+            Some(Rgb { r: 16, g: 16, b: 16 }),
+            "the config's over the theme's"
+        );
         assert_eq!(look.fg, None, "a named colour isn't read");
         assert_eq!(
             look.palette.last(),
@@ -154,7 +173,11 @@ mod tests {
             "the config's entry lands last"
         );
         assert_eq!(look.palette.len(), 3);
-        assert_eq!(read(config, false, theme).palette.len(), 1, "no Day theme: the config alone");
+        assert_eq!(
+            read(config, false, theme).palette.len(),
+            1,
+            "no Day theme: the config alone"
+        );
         assert_eq!(read("", true, theme), Look::default());
     }
 }

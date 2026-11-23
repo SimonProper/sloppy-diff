@@ -642,7 +642,10 @@ mod tests {
         assert!(h.find_text("as the agent left it").is_some(), "the new text is shown");
         assert!(h.find_text("as it was").is_none());
         assert_eq!(row(&h), Some(at), "the same row, mounted where it was");
-        assert!(h.find_key("browse-panel/viewport/0").is_some(), "the viewport wasn't remounted");
+        assert!(
+            h.find_key("browse-panel/viewport/0").is_some(),
+            "the viewport wasn't remounted"
+        );
         // read again and found as it was: nothing shown anew
         let version = h.state().page.browse.version;
         h.rt.update(|s, tx| landed(s, tx, 0, false, whole("as the agent left it")));

@@ -120,7 +120,11 @@ fn run_el(run: &Run, c: Cells) -> El {
         fg = fg.alpha(0.6);
     }
     let mut cell = el().w(w).h(c.h);
-    let drawn = run.text.chars().next().and_then(|ch| super::terminal_shapes::shape(ch, w, c.h, fg));
+    let drawn = run
+        .text
+        .chars()
+        .next()
+        .and_then(|ch| super::terminal_shapes::shape(ch, w, c.h, fg));
     cell = if let Some(shape) = drawn {
         // lines, blocks and powerline shapes fill their cell, where a font's would leave seams
         cell.child(rune::canvas(shape).size(w, c.h).absolute(0.0, 0.0))
@@ -172,7 +176,11 @@ fn fit(s: &mut AppState, id: &str, on_exit: &Handler, c: Cells, cols: u16, rows:
     // on the app's own background red and green are the theme's, which are made to read on it
     let (del, add) = (rgb(t.del), rgb(t.add));
     let own = [(1, del), (9, del), (2, add), (10, add)];
-    let palette = if look.bg.is_none() && look.palette.is_empty() { &own[..] } else { &look.palette[..] };
+    let palette = if look.bg.is_none() && look.palette.is_empty() {
+        &own[..]
+    } else {
+        &look.palette[..]
+    };
     let b = bridge(s);
     let v = &mut s.agents.terminal_view;
     if v.id != id || v.term.is_none() {
