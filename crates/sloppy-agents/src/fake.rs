@@ -8,8 +8,8 @@ use futures::{Stream, StreamExt};
 use sloppy_core::Result;
 use sloppy_core::types::{
     AgentSettings, AgentsPage, Decision, Effort, FetchState, Item, Mode, ModelOption, PullOutcome, RebaseOutcome,
-    Scripts, SendResult, Session, SessionStatus, SessionSummary, Started, Sync, TerminalEvent, TerminalInfo, Worktree,
-    WorktreeSnapshot, WorktreeStatus,
+    Scripts, SendResult, Session, SessionStatus, SessionSummary, SlashCommand, Started, Sync, TerminalEvent,
+    TerminalInfo, Worktree, WorktreeSnapshot, WorktreeStatus,
 };
 
 use crate::api::StartSession;
@@ -288,6 +288,44 @@ pub async fn get_models(repo: &str) -> Result<Vec<ModelOption>> {
             efforts: vec![Effort::Low, Effort::Medium, Effort::High, Effort::Xhigh, Effort::Max],
         },
     ])
+}
+
+pub async fn get_commands(repo: &str) -> Result<Vec<SlashCommand>> {
+    // as long as the real ones: a description is a sentence or three, and is what's cut
+    const LONG: &str = "Use it whenever reviewing code, judging a request or choosing between approaches.";
+    // more than the menu holds, so it scrolls; Claude Code's own, then the user's and a plugin's skills
+    let all = [
+        ("compact", "Free up context by summarizing the conversation. ", true),
+        ("context", "Show what's using the context window", false),
+        ("code-review", "Review the current diff for bugs. ", true),
+        (
+            "init",
+            "Initialize a new CLAUDE.md file with codebase documentation",
+            false,
+        ),
+        ("loop", "Run a prompt or slash command on a recurring interval. ", true),
+        (
+            "security-review",
+            "Complete a security review of the pending changes on the current branch",
+            false,
+        ),
+        (
+            "simplify",
+            "Review the changed code for reuse and simplification, then apply the fixes. ",
+            true,
+        ),
+        ("usage", "Show plan usage limits", false),
+        ("verify", "Run the app to confirm a change works. ", true),
+        ("design-manual", "The team's Software Design Manual. ", true),
+        ("cowork-plugin-management:cowork-plugin-customizer", "", true),
+    ];
+    let c = |(i, (name, description, long)): (usize, (&str, &str, bool))| SlashCommand {
+        name: name.into(),
+        description: format!("{description}{}", if long { LONG } else { "" }),
+        argument_hint: String::new(),
+        builtin: i < 9,
+    };
+    Ok(all.into_iter().enumerate().map(c).collect())
 }
 
 pub async fn get_agent_settings() -> AgentSettings {

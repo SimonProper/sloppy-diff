@@ -112,18 +112,37 @@ pub(crate) async fn decide(main: &str, id: &str, approval: &str, decision: Decis
 // ---- models (R30)
 
 /// R30: asked of Claude Code once per app run; a failure isn't kept.
-pub(crate) async fn list_models(main: &str) -> Result<Vec<ModelOption>> {
-    let asking = lock(&MODELS)
+// ponytail: one probe for the whole run, in the first repo asked about: another repo's own commands, and a
+// skill added while the app runs, aren't listed. Per repo, and a session's `commands_changed`, if that bites.
+async fn probed(main: &str) -> Result<InitResponse> {
+    let asking = lock(&PROBED)
         .get_or_insert_with(|| probe(main.to_string()).boxed().shared())
         .clone();
-    let models = asking.await;
-    if models.is_err() {
-        *lock(&MODELS) = None;
+    let init = asking.await;
+    if init.is_err() {
+        *lock(&PROBED) = None;
     }
-    models
+    init
 }
 
-pub(super) async fn probe(main: String) -> Result<Vec<ModelOption>> {
+pub(crate) async fn list_models(main: &str) -> Result<Vec<ModelOption>> {
+    Ok(model_options(probed(main).await?))
+}
+
+pub(crate) async fn list_commands(main: &str) -> Result<Vec<SlashCommand>> {
+    Ok(offered(probed(main).await?.commands))
+}
+
+/// The commands a session here can use: not the ones that only drive Claude Code's own terminal UI, nor the
+/// ones the pickers are for. `clear` would empty the agent's memory under a transcript that still shows it.
+// ponytail: a list by name, from one CLI version's `initialize`; nothing in the response says which work headless
+pub(super) fn offered(commands: Vec<SlashCommand>) -> Vec<SlashCommand> {
+    const NOT_HERE: &str = "agents clear color config effort fast focus heapdump mcp model output-style rename";
+    let here = |c: &SlashCommand| !c.name.starts_with("__") && !NOT_HERE.split(' ').any(|n| n == c.name);
+    commands.into_iter().filter(here).collect()
+}
+
+async fn probe(main: String) -> Result<InitResponse> {
     let settings = load_settings().await;
     let (p, _events) = ClaudeProcess::spawn(Spawn {
         settings: &settings,
@@ -133,7 +152,7 @@ pub(super) async fn probe(main: String) -> Result<Vec<ModelOption>> {
     });
     let init = p.initialize().await;
     p.close();
-    Ok(model_options(init?))
+    init
 }
 
 /// R30

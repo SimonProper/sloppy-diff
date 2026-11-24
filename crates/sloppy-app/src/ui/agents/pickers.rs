@@ -71,8 +71,13 @@ fn load_models(s: &mut AppState, repo: &str) {
     }
     let b = s.shell.bridge().clone();
     let repo = repo.to_string();
+    let asked = repo.clone();
     b.query(s, |s| &mut s.agents.models, async move {
-        sloppy_agents::get_models(&repo).await
+        sloppy_agents::get_models(&asked).await
+    });
+    // the same probe's other half
+    b.query(s, |s| &mut s.agents.commands, async move {
+        sloppy_agents::get_commands(&repo).await
     });
 }
 

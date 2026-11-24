@@ -196,6 +196,7 @@ pub fn new_session(s: &AppState, cx: &mut Cx<AppState>, p: &Page) -> El {
             busy: a.starting,
             action: Some("Start".into()),
             autofocus: true,
+            commands: true,
             bare: true,
             on_send: Some(Rc::new(move |s: &mut AppState, _: &mut Tx, text: String| {
                 start(s, repo.clone(), tgt.clone(), base.clone(), text)

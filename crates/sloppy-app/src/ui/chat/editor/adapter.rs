@@ -17,6 +17,7 @@ use std::rc::Rc;
 
 use rune::{Key, KeyEvent, MarkRange, Span, TextEdit};
 use sloppy_chat::{Mention, Mentionable, mentions_for};
+use sloppy_core::types::SlashCommand;
 use sloppy_core::types::highlight::LineToken;
 
 use super::doc::{Atom, Block, Doc, Frame, Inl, Kind, Line, Mark, Sel, mention_text};
@@ -679,10 +680,21 @@ impl EditorState {
         mentions::mention_at(&d)
     }
 
-    /// The `@` before the caret and what it offers: files, people too with `people`.
-    pub fn mention_items(&self, all: &Mentionable, people: bool) -> Option<(MentionAt, Vec<Mention>)> {
+    /// The `@` before the caret and what it offers: files, people too with `people`. Or the field's `/` and
+    /// the `commands` it offers (none where the field isn't an agent's).
+    pub fn mention_items(
+        &self,
+        all: &Mentionable,
+        people: bool,
+        commands: &[SlashCommand],
+    ) -> Option<(MentionAt, Vec<Mention>)> {
         let at = self.mention_at_caret()?;
-        let items = if people {
+        let items = if at.slash {
+            // all of them, the menu scrolls: a bare `/` is how the list is browsed. Past the message's start,
+            // only what the model can load from there: the user's, a project's and the plugins' skills
+            let here: Vec<SlashCommand> = commands.iter().filter(|c| at.first || !c.builtin).cloned().collect();
+            mentions::commands_for(&at.query, &here, usize::MAX)
+        } else if people {
             mentions_for(&at.query, all, 8)
         } else {
             let files = Mentionable {
@@ -695,8 +707,8 @@ impl EditorState {
     }
 
     /// The menu follows the caret's `@`: its query, picked item and items (D5-R119/R120).
-    pub fn refresh_mention(&mut self, all: &Mentionable, people: bool) {
-        match self.mention_items(all, people) {
+    pub fn refresh_mention(&mut self, all: &Mentionable, people: bool, commands: &[SlashCommand]) {
+        match self.mention_items(all, people, commands) {
             Some((at, items)) => {
                 self.mention.sync(Some(&at));
                 self.mention.items = items;

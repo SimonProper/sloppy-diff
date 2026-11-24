@@ -184,6 +184,7 @@ pub(super) fn field(
             busy: sv.sending,
             action: Some("Send".into()),
             autofocus: true,
+            commands: true,
             bare: true,
             on_send: Some(Rc::new(move |s: &mut AppState, _: &mut Tx, text: String| {
                 let text = match &attach {

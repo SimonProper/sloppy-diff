@@ -5,7 +5,7 @@
 use futures::{FutureExt, Stream, StreamExt};
 use sloppy_core::js::js_trim;
 use sloppy_core::types::{
-    AgentSettings, Decision, Effort, Item, Mode, ModelOption, SendResult, Session, Started, check_model,
+    AgentSettings, Decision, Effort, Item, Mode, ModelOption, SendResult, Session, SlashCommand, Started, check_model,
 };
 use sloppy_core::{Error, Result};
 
@@ -229,6 +229,11 @@ pub async fn open_claude_code_session(repo: &str, cwd: &str, claude: String) -> 
 /// R30: cached for the process lifetime, dropped on failure.
 pub async fn get_models(repo: &str) -> Result<Vec<ModelOption>> {
     bad(async { sessions::list_models(&main_checkout(repo).await?).await }).await
+}
+
+/// The `/` commands and skills a session can use, from the same probe as `get_models`.
+pub async fn get_commands(repo: &str) -> Result<Vec<SlashCommand>> {
+    bad(async { sessions::list_commands(&main_checkout(repo).await?).await }).await
 }
 
 /// Field-by-field defaults; never fails.

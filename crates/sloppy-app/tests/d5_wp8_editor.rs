@@ -327,6 +327,8 @@ fn mention_menu_wraps_and_keeps_a_dismissal_until_the_query_is_left() {
     let mut at = MentionAt {
         from: 1,
         query: "c".into(),
+        slash: false,
+        first: false,
     };
     assert!(menu.sync(Some(&at)));
     menu.step(2, false);

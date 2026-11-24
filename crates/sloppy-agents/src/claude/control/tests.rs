@@ -146,8 +146,11 @@ fn init_response_is_lenient() {
         {"value": "default", "displayName": "Default", "description": "Opus · Best", "supportsEffort": true,
          "supportedEffortLevels": ["low", "high"]},
         {"value": "haiku"}
-    ], "commands": []}))
+    ], "commands": [{"name": "compact", "description": "Summarise", "argumentHint": "<how>", "builtin": true}, {"name": "x"}]}))
     .unwrap();
+    assert_eq!(r.commands[0].argument_hint, "<how>");
+    assert_eq!(r.commands[1].description, "");
+    assert!(r.commands[0].builtin && !r.commands[1].builtin);
     assert_eq!(
         r.models[0].supported_effort_levels.as_deref(),
         Some(&["low".into(), "high".into()][..])

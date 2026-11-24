@@ -1,0 +1,5 @@
+[{"t": 0.3, "type": "type", "text": "/"},
+ {"t": 0.5, "type": "key", "name": "Down"}, {"t": 0.55, "type": "key", "name": "Down"}, {"t": 0.6, "type": "key", "name": "Down"},
+ {"t": 0.65, "type": "key", "name": "Down"}, {"t": 0.7, "type": "key", "name": "Down"}, {"t": 0.75, "type": "key", "name": "Down"},
+ {"t": 0.8, "type": "key", "name": "Down"}, {"t": 0.85, "type": "key", "name": "Down"}, {"t": 0.9, "type": "key", "name": "Down"},
+ {"t": 0.95, "type": "key", "name": "Down"}]

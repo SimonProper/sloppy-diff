@@ -18,6 +18,7 @@ struct Conf {
     ask: bool,
     language: Option<String>,
     people: bool,
+    commands: bool,
     autofocus: bool,
     busy: bool,
     stop: bool,
@@ -83,6 +84,7 @@ fn view(_: &AppState, _: &mut Cx<AppState>) -> El {
                 language: c.language.clone(),
                 busy: c.busy,
                 people: c.people,
+                commands: c.commands,
                 autofocus: c.autofocus,
                 on_send: Some(send),
                 on_tab: tab.clone(),
@@ -105,6 +107,7 @@ fn view(_: &AppState, _: &mut Cx<AppState>) -> El {
                 rows: 1,
                 language: c.language.clone(),
                 people: c.people,
+                commands: c.commands,
                 autofocus: c.autofocus,
                 on_send: Some(send),
                 on_tab: tab,
@@ -595,6 +598,159 @@ fn escape_dismisses_the_menu_before_on_escape() {
     assert!(logged().iter().all(|l| l != "escape"), "the menu took the Esc");
     h.key("escape");
     assert!(logged().iter().any(|l| l == "escape"));
+}
+
+// ---------------------------------------------------------------- `/` commands
+
+fn command_field(commands: bool) -> Headless<AppState> {
+    let mut h = focused(
+        "",
+        Conf {
+            commands,
+            ..Conf::default()
+        },
+    );
+    let c = |name: &str, description: &str| sloppy_core::types::SlashCommand {
+        name: name.into(),
+        description: description.into(),
+        argument_hint: String::new(),
+        builtin: name.starts_with("co"),
+    };
+    let long = "Reviews the whole change for what could be deleted, simplified or replaced, at great length";
+    h.state_mut().agents.commands.current = Some(vec![
+        c("context", "Show what's using the context"),
+        c("compact", "Summarise the conversation so far"),
+        c("my_skill", ""),
+        c("some-plugin-with-a-long-name:and-a-skill-with-a-longer-one", long),
+        c("plugin:compare", long),
+    ]);
+    h
+}
+
+#[test]
+fn a_slash_starting_the_field_offers_commands_and_return_types_the_name() {
+    let mut h = command_field(true);
+    h.type_text("/co");
+    assert_eq!(
+        items(&mut h),
+        ["/context", "/compact", "/plugin:compare"],
+        "names starting with it, then names holding it"
+    );
+    h.key("down");
+    h.key("enter");
+    assert_eq!(st().value(), "/compact ", "as text, a space after it");
+    assert_eq!(st().edit.pills().count(), 0);
+    assert!(items(&mut h).is_empty(), "the menu closed");
+    h.type_text("keep the plan");
+    assert_eq!(st().value(), "/compact keep the plan");
+    // a name the agent reads back as typed: markdown doesn't escape it
+    let mut h = command_field(true);
+    h.type_text("/my");
+    h.key("tab");
+    assert_eq!(st().value(), "/my_skill ");
+}
+
+#[test]
+fn a_slash_further_in_offers_skills_only_and_a_path_offers_none() {
+    let mut h = command_field(true);
+    h.type_text("see /co");
+    assert_eq!(
+        items(&mut h),
+        ["/plugin:compare"],
+        "not Claude Code's own: only a skill runs from here"
+    );
+    h.key("enter");
+    assert_eq!(st().value(), "see /plugin:compare ");
+    let mut h = command_field(true);
+    h.type_text("first line");
+    h.key("enter");
+    h.type_text("/my");
+    assert_eq!(items(&mut h), ["/my_skill"], "a line's start");
+    for path in ["/co/", "src/co", "see a/co"] {
+        let mut h = command_field(true);
+        h.type_text(path);
+        assert!(items(&mut h).is_empty(), "a path: {path}");
+    }
+    let mut h = command_field(false);
+    h.type_text("/co");
+    assert!(items(&mut h).is_empty(), "not an agent's field");
+    let mut h = command_field(true);
+    h.type_text("/co");
+    h.key("escape");
+    assert!(items(&mut h).is_empty(), "dismissed");
+    assert_eq!(st().value(), "/co");
+}
+
+#[test]
+fn a_long_command_and_description_stay_inside_the_menu() {
+    let mut h = command_field(true);
+    // the same name once more, with nothing beside it
+    let listed = h.state_mut().agents.commands.current.as_mut().unwrap();
+    let mut alone = listed[4].clone();
+    alone.description.clear();
+    listed.insert(4, alone);
+    h.type_text("/plugin");
+    assert_eq!(items(&mut h).len(), 3);
+    let rect = |h: &Headless<AppState>, key: &str| {
+        let e = h.find_key(key).unwrap_or_else(|| panic!("no {key}"));
+        [0, 1, 2, 3].map(|i| e["rect"][i].as_f64().unwrap() as f32)
+    };
+    let menu = rect(&h, "editor/mention");
+    let rows = [0, 1, 2].map(|i| rect(&h, &format!("mention/{i}")));
+    for [x, _, w, height] in rows {
+        assert!(x >= menu[0] && x + w <= menu[0] + menu[2], "a row fits the menu");
+        assert!(height < 30.0, "one line: {height}");
+    }
+    assert!(menu[0] >= 0.0 && menu[0] + menu[2] <= 800.0, "in the window: {menu:?}");
+    // the names are what's read: a long description takes none of a name's width, a long name is cut at 260
+    let [alone, short, long] = [0, 1, 2].map(|i| rect(&h, &format!("mention/{i}/name"))[2]);
+    assert!(short > 60.0 && short == alone, "the name whole: {short}, alone {alone}");
+    assert!((250.0..=260.0).contains(&long), "the long name, cut: {long} wide");
+}
+
+#[test]
+fn all_the_commands_are_listed_and_the_picked_one_is_scrolled_to() {
+    let mut h = command_field(true);
+    let many: Vec<_> = (0..30)
+        .map(|i| sloppy_core::types::SlashCommand {
+            name: format!("skill-{i:02}"),
+            description: "A sentence about what it does".into(),
+            ..Default::default()
+        })
+        .collect();
+    h.state_mut().agents.commands.current = Some(many);
+    h.type_text("/");
+    items(&mut h);
+    assert!(h.find_key("mention/29").is_some(), "past the old 8");
+    let rect = |h: &Headless<AppState>, key: &str| {
+        let e = h.find_key(key).unwrap_or_else(|| panic!("no {key}"));
+        [0, 1, 2, 3].map(|i| e["rect"][i].as_f64().unwrap() as f32)
+    };
+    let list = rect(&h, "mention/list");
+    let field = rect(&h, "editor#field");
+    assert!(list[3] < 300.0, "the menu is capped: {list:?}");
+    assert!(
+        list[1] + list[3] <= field[1] + field[3] || list[1] >= field[1] + field[3],
+        "off the text: {list:?}"
+    );
+    let inside = |h: &Headless<AppState>, key: &str| {
+        let (r, list) = (rect(h, key), rect(h, "mention/list"));
+        r[1] >= list[1] - 0.5 && r[1] + r[3] <= list[1] + list[3] + 0.5
+    };
+    assert!(!inside(&h, "mention/20"), "below the fold at first");
+    for _ in 0..20 {
+        h.key("down");
+    }
+    items(&mut h);
+    assert!(
+        inside(&h, "mention/20"),
+        "scrolled to the picked row: {:?} in {:?}",
+        rect(&h, "mention/20"),
+        rect(&h, "mention/list")
+    );
+    assert!(!inside(&h, "mention/0"), "the top scrolled away");
+    h.key("enter");
+    assert_eq!(st().value(), "/skill-20 ");
 }
 
 // ---------------------------------------------------------------- D5-R108 IME, vim hook point

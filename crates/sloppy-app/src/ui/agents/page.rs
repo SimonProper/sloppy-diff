@@ -10,8 +10,8 @@ use std::rc::Rc;
 use rune::{Cx, El, TextEdit, Tx, col, el, row, text};
 use sloppy_core::prefs::{keys, prefs};
 use sloppy_core::types::{
-    AgentSettings, AgentsPage, Effort, Layout, Mode, ModelOption, Scripts, SessionStatus, SessionSummary, Tab,
-    WorktreeSnapshot, WorktreeStatus, modes, repo_name,
+    AgentSettings, AgentsPage, Effort, Layout, Mode, ModelOption, Scripts, SessionStatus, SessionSummary, SlashCommand,
+    Tab, WorktreeSnapshot, WorktreeStatus, modes, repo_name,
 };
 
 use super::session_view::{SessionViewProps, SessionViewState, session_view};
@@ -63,6 +63,8 @@ pub struct AgentsUi {
     pub settings: Query<AgentSettings>,
     pub scripts: Query<Scripts>,
     pub models: Query<Vec<ModelOption>>,
+    /// the `/` commands and skills an agent's field offers; asked for with the models
+    pub commands: Query<Vec<SlashCommand>>,
     /// the repo's branches, local and the remotes', for the composer's branch picker
     pub branches: Query<Vec<sloppy_core::types::Branch>>,
     /// unsent text per session id, memory only (80 §3.5); SessionView reads and writes it, docked too

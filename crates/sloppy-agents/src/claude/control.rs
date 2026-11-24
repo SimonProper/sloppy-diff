@@ -4,15 +4,18 @@
 use rand::Rng;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use sloppy_core::types::Decision;
+use sloppy_core::types::{Decision, SlashCommand};
 
 use super::argv::Kind;
 
-/// R5: the `initialize` response; only `models` is used (R30).
+/// R5: the `initialize` response; `models` (R30) and `commands` are used.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 pub(crate) struct InitResponse {
     #[serde(default)]
     pub models: Vec<InitModel>,
+    /// commands and skills in one list
+    #[serde(default)]
+    pub commands: Vec<SlashCommand>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]

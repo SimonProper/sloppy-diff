@@ -6,7 +6,9 @@
 
 use std::rc::Rc;
 
-use rune::{Align, El, Key, KeyEvent, RichStyle, Side, TextEdit, TextStyle, Tx, col, el, row, text, text_input};
+use rune::{
+    Align, El, Key, KeyEvent, RichStyle, ScrollSpec, Side, TextEdit, TextStyle, Tx, col, el, row, text, text_input,
+};
 use sloppy_chat::{Mention, MentionKind};
 
 use super::adapter::{KeyOut, LineMap};
@@ -79,6 +81,8 @@ pub struct EditorOpts {
     pub language: Option<String>,
     /// `@` offers people too, not only files (D5-R119)
     pub people: bool,
+    /// a `/` starting the field offers the agent's commands and skills (`s.agents.commands`)
+    pub commands: bool,
     pub autofocus: bool,
     /// ⌘↵, with `value()`
     pub on_send: Option<Rc<dyn Fn(&mut AppState, &mut Tx, String)>>,
@@ -117,6 +121,7 @@ struct Keys {
     lens: Lens,
     language: Option<String>,
     people: bool,
+    commands: bool,
     on_send: Notify,
     on_tab: Option<Rc<dyn Fn(&mut AppState, &mut Tx) -> bool>>,
     on_shift_tab: Option<Rc<dyn Fn(&mut AppState, &mut Tx) -> bool>>,
@@ -139,6 +144,8 @@ impl Keys {
             match ev.key {
                 Key::Up | Key::Down if bare => {
                     st.mention.step(n, ev.key == Key::Down);
+                    // the commands' list is longer than the menu: keep the picked row in it
+                    tx.scroll_into_view(format!("mention/{}", st.mention.picked));
                     return true;
                 }
                 Key::Escape => {
@@ -165,7 +172,11 @@ impl Keys {
     /// The menu's items for the caret's `@`, from the page's candidates.
     fn refresh(&self, s: &mut AppState) {
         let all = s.threads.mentionable.clone();
-        (self.lens)(s).refresh_mention(&all, self.people);
+        let commands = match self.commands {
+            true => s.agents.commands.current.clone().unwrap_or_default(),
+            false => vec![],
+        };
+        (self.lens)(s).refresh_mention(&all, self.people, &commands);
     }
 
     /// A mention picked by key or click: its pill in, the field focused.
@@ -255,6 +266,7 @@ pub fn editor(
         lens: lens.clone(),
         language: o.language,
         people,
+        commands: o.commands,
         on_send: o.on_send,
         on_tab: o.on_tab,
         on_shift_tab: o.on_shift_tab,
@@ -310,22 +322,36 @@ pub fn editor(
 }
 
 /// The `@` popup (50 §7.6). Rune can't give the `@`'s rect, so it hangs under the field, flipping above it
-/// when there's no room.
+/// when there's no room. The `/` popup is the same one, over the field.
 fn mention_menu(field: &str, picked: usize, from: usize, items: Vec<Mention>, keys: Rc<Keys>) -> El {
     let th = t();
+    // commands come with a sentence, not a folder
+    let wide = items.iter().any(|m| m.kind == MentionKind::Command);
     let rows = items.into_iter().enumerate().map(|(i, m)| {
         let on = i == picked;
         let label = text(m.label.clone())
-            .font(if m.kind == MentionKind::File {
-                TextStyle::new(12.5, 400.0).mono()
-            } else {
+            .key(format!("mention/{i}/name"))
+            .font(if m.kind == MentionKind::Person {
                 ty::ROW
+            } else {
+                TextStyle::new(12.5, 400.0).mono()
             })
             .color(if on { th.fg } else { th.muted });
+        // A command's name can be a plugin's and long: cut at 260, so its description keeps some room. The
+        // cut is the box's, which doesn't shrink: a truncated text does, and next to a long description it
+        // gave up its whole width.
+        let label = match m.kind {
+            MentionKind::Command => row().max_w(260.0).child(label.truncate()),
+            _ => label,
+        };
         let detail = m
             .detail
             .clone()
-            .map(|d| text(d).font(ty::META.mono()).color(th.faint).truncate().shrink());
+            .map(|d| match m.kind {
+                MentionKind::Command => text(d).font(ty::META),
+                _ => text(d).font(ty::META.mono()),
+            })
+            .map(|d| d.color(th.faint).truncate().shrink());
         let (hover, press) = (keys.lens.clone(), keys.clone());
         let insert = m.clone();
         row()
@@ -345,13 +371,28 @@ fn mention_menu(field: &str, picked: usize, from: usize, items: Vec<Mention>, ke
     shadows(
         col()
             .key(format!("{}/mention", field.trim_end_matches("#field")))
-            .w(288.0)
+            .w(if wide { 480.0 } else { 288.0 })
             .radius(8.0)
             .border(1.0, th.line)
             .fill(th.surface)
             .padding(4.0)
-            .children(rows)
-            .anchored_fit(field.to_string(), Side::Bottom, Align::Start, 4.0),
+            // about 9 rows, then it scrolls; shorter where the window has less room above or below the field
+            .child(
+                col()
+                    .key("mention/list")
+                    .max_h(240.0)
+                    .shrink()
+                    .min_h(0.0)
+                    .scroll(ScrollSpec { stick_bottom: false })
+                    .children(rows),
+            )
+            // an agent's field has its pickers under the text, and sits at the window's bottom
+            .anchored_fit(
+                field.to_string(),
+                if wide { Side::Top } else { Side::Bottom },
+                Align::Start,
+                4.0,
+            ),
         th.shadow(Depth::Float),
     )
 }
@@ -371,6 +412,8 @@ pub struct ChatFieldOpts {
     /// the send button's name; None = `Ask`
     pub action: Option<String>,
     pub people: bool,
+    /// as `EditorOpts::commands`
+    pub commands: bool,
     pub autofocus: bool,
     /// no frame (transparent border)
     pub bare: bool,
@@ -421,6 +464,7 @@ pub fn chat_field(
             rows: if o.bare { composer::ROWS } else { 1 },
             language: o.language,
             people: o.people,
+            commands: o.commands,
             autofocus: o.autofocus,
             on_send: send.clone(),
             on_tab: o.on_tab,

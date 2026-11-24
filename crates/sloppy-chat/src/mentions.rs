@@ -13,6 +13,8 @@ pub struct Mentionable {
 pub enum MentionKind {
     File,
     Person,
+    /// a `/` command of the agent's: `text` is `/name`, put in as typed text and not as a pill
+    Command,
 }
 
 #[derive(Debug, Clone, PartialEq)]

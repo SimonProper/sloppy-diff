@@ -16,8 +16,8 @@ use sloppy_core::js::slice_utf16;
 use sloppy_core::json::{now_iso, now_ms, to_json_compact};
 use sloppy_core::paths::repo_dir;
 use sloppy_core::types::{
-    AgentSettings, Decision, Effort, Item, Mode, ModelOption, SendResult, Session, SessionStatus, SessionSummary, Task,
-    check_effort,
+    AgentSettings, Decision, Effort, Item, Mode, ModelOption, SendResult, Session, SessionStatus, SessionSummary,
+    SlashCommand, Task, check_effort,
 };
 use sloppy_core::{Error, Result};
 use tokio::sync::{mpsc, oneshot, watch};
@@ -90,7 +90,7 @@ type Loading<T> = Shared<BoxFuture<'static, Result<T>>>;
 static SESSIONS: LazyLock<Mutex<HashMap<String, Arc<Entry>>>> = LazyLock::new(Mutex::default);
 static LOADING: LazyLock<Mutex<HashMap<String, Loading<Arc<Entry>>>>> = LazyLock::new(Mutex::default);
 static OPENINGS: LazyLock<Mutex<HashMap<String, Loading<String>>>> = LazyLock::new(Mutex::default);
-static MODELS: LazyLock<Mutex<Option<Loading<Vec<ModelOption>>>>> = LazyLock::new(Mutex::default);
+static PROBED: LazyLock<Mutex<Option<Loading<InitResponse>>>> = LazyLock::new(Mutex::default);
 
 /// One `make` in flight per key: callers at once share it, and it's forgotten once done.
 async fn once<T: Clone + Send + Sync + 'static>(

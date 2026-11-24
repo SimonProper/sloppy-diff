@@ -502,6 +502,16 @@ async fn sessions_list_newest_first_from_memory_over_disk() {
     let _ = std::fs::remove_dir_all(sessions_dir(&main));
 }
 
+#[test]
+fn commands_of_the_terminal_ui_and_of_the_pickers_are_not_offered() {
+    let c = |name: &str| SlashCommand {
+        name: name.into(),
+        ..SlashCommand::default()
+    };
+    let all = ["compact", "model", "__remote-workflow", "my:skill", "clear", "config"].map(c);
+    assert_eq!(offered(all.to_vec()), [c("compact"), c("my:skill")]);
+}
+
 // R30, D8-WP1 GAP-2
 #[test]
 fn models_name_the_default_and_keep_the_efforts_this_build_knows() {

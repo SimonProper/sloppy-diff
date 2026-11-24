@@ -403,6 +403,21 @@ pub struct ModelOption {
     pub efforts: Vec<Effort>,
 }
 
+/// A `/` command or skill of Claude Code's, as its `initialize` response lists them.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SlashCommand {
+    /// without the `/`
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub argument_hint: String,
+    /// Claude Code's own (commands and its bundled skills), not the user's, a project's or a plugin's
+    #[serde(default)]
+    pub builtin: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TerminalInfo {

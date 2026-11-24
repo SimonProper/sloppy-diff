@@ -48,6 +48,12 @@ still pr-diff-find --scene pr-diff --script scripts/snap/find.json "$@"
 still pr-diff-rail-open --scene pr-diff --size 900x700 --script scripts/snap/rail-open.json "$@"
 # the session's branch picker, open
 still agents-switch --scene agents-session --script scripts/snap/switch-branch.json "$@"
+# the agent's commands and skills, from a `/` starting the reply
+still agents-slash --scene agents-session --script scripts/snap/slash-commands.json "$@"
+# all of them, scrolled to the tenth by ↓
+still agents-slash-scrolled --scene agents-session --script scripts/snap/slash-scrolled.json "$@"
+# further into a message: only the skills, which the model loads from there
+still agents-slash-skills --scene agents-session --script scripts/snap/slash-skills.json "$@"
 # the worktree's terminal in the right-hand panel (⌘J), beside a session and beside a diff
 still agents-terminal --scene agents-session --script scripts/snap/terminal.json "$@"
 still pr-diff-terminal --scene pr-diff --script scripts/snap/terminal.json "$@"

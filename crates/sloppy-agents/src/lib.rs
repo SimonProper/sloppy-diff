@@ -26,7 +26,7 @@ use futures::Stream;
 use sloppy_core::Result;
 use sloppy_core::types::{
     AgentSettings, AgentsPage, Decision, Effort, Item, Mode, ModelOption, PullOutcome, RebaseOutcome, Scripts,
-    SendResult, Session, Started, TerminalEvent, TerminalInfo, WorktreeSnapshot,
+    SendResult, Session, SlashCommand, Started, TerminalEvent, TerminalInfo, WorktreeSnapshot,
 };
 
 pub use crate::api::StartSession;
@@ -46,6 +46,7 @@ sloppy_core::io_fns! { api, fake;
         -> impl Stream<Item = Result<Option<Vec<Item>>>> + Send + 'static;
     pub async fn fork_and_send_message(repo: &str, id: &str, text: &str) -> Result<String>;
     pub async fn get_agent_settings() -> AgentSettings;
+    pub async fn get_commands(repo: &str) -> Result<Vec<SlashCommand>>;
     pub async fn get_models(repo: &str) -> Result<Vec<ModelOption>>;
     pub async fn open_claude_code_session(repo: &str, cwd: &str, claude: String) -> Result<String>;
     pub async fn see_session(repo: &str, id: &str) -> Result<()>;

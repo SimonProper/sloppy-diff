@@ -41,6 +41,20 @@ every upstream commit. Feature specs live in `specs/`.
 - One flow at a time is all it's meant for: nothing queues or limits them, and nothing takes requests from issues.
 - Removing a flow that's running stops it without asking.
 
+## The agent's `/` commands (a first version)
+- The list is asked of Claude Code once per app run, in the first repo an agent's field is shown for: a command
+  or skill added while the app runs, and another repo's own, aren't offered until a restart.
+- Which commands to leave out (the ones for Claude Code's own terminal UI, and `/clear`) is a list of names in
+  `sessions/controls.rs`, from one CLI version. Others that do nothing in a session may still be offered.
+- A command isn't checked before it's sent, and a sent one shows as a message like any other. What a command
+  prints itself (`/context`) isn't shown; `/compact` shows as "Compacted the conversation" once it's done, with
+  nothing while it runs.
+- The argument hint isn't shown, and a command's aliases (`/review` for `/code-review`) aren't searched.
+- Further into a message, a `/` offers only what Claude Code doesn't mark `builtin`: the user's, a project's and
+  the plugins' skills. Its bundled skills (`/simplify`, `/code-review`) are marked like its commands, so they're
+  offered only at the message's start, though the model could load them from anywhere.
+- Not sent to Claude Code for real yet: seen in a still on fixtures only.
+
 ## Rune limitations worked around
 - Hover ignores what covers the pointer; layers mark what's under them inert while the pointer is on them.
 - A `.scroll()` element's own bottom padding isn't scrollable extent; padding goes on a column inside it.
