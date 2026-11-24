@@ -734,3 +734,59 @@ fn generate_opens_the_dialog_on_screen() {
     assert_eq!(h.state().page.dialog, Some(GuideDialogMode::OnScreen));
     assert!(h.find_key("stub/GuideDialog").is_some() || h.find_key("guide-dialog").is_some());
 }
+
+/// Find sits in the view toolbar's row, before View: a round search button that widens into the field. Below the
+/// toolbar it hung over the body, where a guide's stuck step title (raised) covered it beside the agent panel.
+#[test]
+fn find_widens_in_the_toolbar_before_view() {
+    for (view, w) in [("", 1400.0), ("&view=guide", 1400.0), ("&view=guide", 900.0)] {
+        let mut s = page(DiffMode::Range, &format!("/?repo=r{view}"));
+        s.page.diff.payload.selection = Some(selection(Some(("a", "b"))));
+        s.page.diff.payload.scope = Some(sloppy_core::types::Scope::worktree());
+        s.page.diff.payload.files = files();
+        s.page.diff.payload.guide = Some(guide());
+        s.threads.panel = true;
+        let mut h = connected_at(s, (w, 800.0));
+        let rect = |h: &Headless<AppState>, k: &str| {
+            h.rt.elements()
+                .into_iter()
+                .find(|e| e.key.as_deref() == Some(k) && !e.exiting)
+                .unwrap_or_else(|| panic!("{view} at {w}: {k}"))
+                .rect
+        };
+        let case = format!("{view} at {w}");
+        let (bar, closed, menu) = (
+            rect(&h, "view-toolbar"),
+            rect(&h, "find"),
+            rect(&h, "changes-toolbar/trigger"),
+        );
+        assert_eq!((closed[2], closed[3]), (32.0, 32.0), "{case}: a round button");
+        // every button in the row is the segmented control's 32 tall track
+        for k in ["changes-toolbar/trigger", "page-agent"] {
+            assert_eq!(rect(&h, k)[3], 32.0, "{case}: {k}");
+        }
+        assert!(h.find_key("find-bar").is_none(), "{case}");
+        run(&mut h, |s, tx| crate::ui::diff::find_bar::open(&mut s.diff, tx));
+        for _ in 0..30 {
+            h.frame();
+        }
+        let (open, field) = (rect(&h, "find"), rect(&h, "find#field"));
+        assert!(open[2] > 200.0, "{case}: widened, {open:?}");
+        let close = rect(&h, "find/close");
+        assert_eq!(
+            (close[3], open[0] + open[2] - close[0] - close[2], close[1] - open[1]),
+            (24.0, 4.0, 4.0),
+            "{case}: the close button a UNIT inside the border, {close:?} {open:?}"
+        );
+        assert!(field[2] >= 96.0, "{case}: room to type, {field:?}");
+        assert!(
+            open[1] >= bar[1] && open[1] + open[3] <= bar[1] + bar[3],
+            "{case}: in the toolbar's row, {open:?} {bar:?}"
+        );
+        assert!(
+            open[0] + open[2] <= menu[0] - 8.0,
+            "{case}: before View, {open:?} {menu:?}"
+        );
+        assert_eq!(open[0] + open[2], closed[0] + closed[2], "{case}: it widens leftwards");
+    }
+}

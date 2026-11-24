@@ -8,7 +8,7 @@ use sloppy_core::types::{DiffFile, ReviewThread};
 
 use super::jump::jump_to_thread;
 use crate::AppState;
-use crate::ui::visual::{Look, PopoverAlign, PopoverProps, Radius, button, popover, popover_panel, t, ty};
+use crate::ui::visual::{Look, PopoverAlign, PopoverProps, Radius, Size, button, popover, popover_panel, t, ty};
 
 #[derive(Default)]
 pub struct NavUi {
@@ -31,8 +31,10 @@ pub fn review_nav(s: &AppState, _cx: &mut Cx<AppState>, threads: &[ReviewThread]
     p.align = PopoverAlign::End;
     let win_h = layout_size("root").map_or(900.0, |s| s[1]);
     p.panel = popover_panel().w(416.0).padding(4.0);
+    // the view toolbar's height (Lg): its segmented control's track
     let look = Look {
         pressed: open,
+        size: Size::Lg,
         ..Default::default()
     };
     let total = threads.len();

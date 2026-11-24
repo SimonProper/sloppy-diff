@@ -10,7 +10,8 @@ use sloppy_core::types::{ChangeMode, ChangeSummary, Layout, Width};
 use super::view_state::Lens;
 use crate::AppState;
 use crate::ui::visual::{
-    Icon, Look, Opt, PopoverAlign, PopoverProps, Segmented, button, icon, popover, popover_panel, segmented, t, ty,
+    Icon, Look, Opt, PopoverAlign, PopoverProps, Segmented, Size, button, icon, popover, popover_panel, segmented, t,
+    ty,
 };
 
 fn opt<T>(value: T, label: &str, title: impl Into<String>) -> Opt<T> {
@@ -51,8 +52,10 @@ pub fn changes_toolbar(
     let wrap = s.diff.wrap;
 
     let trigger = |_| {
+        // the view toolbar's height (Lg): its segmented control's track
         let look = Look {
             pressed: is_open,
+            size: Size::Lg,
             ..Look::default()
         };
         button(look)

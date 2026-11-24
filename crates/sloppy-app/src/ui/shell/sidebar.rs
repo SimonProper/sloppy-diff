@@ -466,7 +466,7 @@ pub fn sidebar_layout(s: &AppState, p: SidebarProps) -> El {
     let band = p.sticky_top - p.panel_top;
     let toolbar = p.toolbar.is_some();
     if let Some(bar) = p.toolbar {
-        // raised: the find bar hangs under the bar, over the body that is drawn after it
+        // raised: over the body that is drawn after it
         let bar = col().key(format!("{root}/toolbar")).w_full().h(band).child(bar);
         // not over the terminals where they reach over the column
         middle = middle.child(if wide { bar } else { bar.raise() });

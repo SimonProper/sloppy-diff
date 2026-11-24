@@ -33,10 +33,10 @@ pub(super) fn view_toolbar(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, col
         inner = inner.child(row().shrink().clip_rounded(0.0).child(segmented(seg)));
     }
     let diffs = d.view == View::Files || (d.view == View::Guide && guide);
+    inner = inner.child(el().grow(1.0));
     if diffs {
         inner = inner.child(find_bar(s, (|s: &AppState| &s.diff, |s: &mut AppState| &mut s.diff)));
     }
-    inner = inner.child(el().grow(1.0));
     match d.pr {
         Some(pr) if d.view == View::Overview => {
             let url = pr.url.clone();
@@ -91,8 +91,10 @@ pub(super) fn view_toolbar(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, col
 pub(super) fn agent_button(s: &AppState) -> El {
     let t = t();
     let th = &s.threads;
+    // the view toolbar's height (Lg): its segmented control's track
     let look = Look {
         pressed: th.panel,
+        size: Size::Lg,
         ..Look::default()
     };
     let b = button(look)

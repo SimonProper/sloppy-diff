@@ -244,6 +244,10 @@ fn close_button_closes() {
     let mut h = headless();
     h.key("cmd+f");
     h.type_text("foo");
+    // the pill widens to show it (clipped until then)
+    for _ in 0..30 {
+        h.frame();
+    }
     h.click("find/close");
     assert!(h.find_key("find-bar").is_none());
     assert_eq!(h.state().diff.find.query, "foo");

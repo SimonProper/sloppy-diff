@@ -37,8 +37,10 @@ still guide-dialog --scene pr --script scripts/snap/guide-dialog.json "$@"
 still pr-diff-card --scene pr-diff --script scripts/snap/open-card.json "$@"
 # a new comment being written on a line of the diff (the fixture viewer's avatar is no real image: a blank disc)
 still pr-diff-composer --scene pr-diff --script scripts/snap/comment-composer.json "$@"
-# ⌘F: the find bar under the view toolbar, over the diff, and its matches marked
+# ⌘F: the search button in the view toolbar widened into the find field, and its matches marked
 still pr-diff-find --scene pr-diff --script scripts/snap/find.json "$@"
+# ⌘F in the guide beside the chats panel, scrolled: the field in the toolbar, clear of the stuck step title
+still pr-guide-find --scene pr-guide --script scripts/snap/guide-find.json "$@"
 # View ▸ Unified, Long lines ▸ Wrap, in a window narrow enough that the fixture's lines wrap (the script's keys
 # are the switches' `auto_id`s, a hash of their labels: they change when a label does). Later than the rest, once
 # the menu has closed

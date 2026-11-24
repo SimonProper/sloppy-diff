@@ -15,6 +15,7 @@ pub const SCENES: &[Scene] = &[
     ("factory", factory),
     ("factory-states", factory_states),
     ("pr-diff", pr_diff),
+    ("pr-guide", pr_guide),
     ("pr-list", pr_list),
 ];
 
@@ -59,6 +60,12 @@ fn factory_states(s: &mut AppState) {
 /// The fixture pull request's diff, with the review marks of its threads in the gutter.
 fn pr_diff(s: &mut AppState) {
     s.shell.location.set("view", "files");
+    start_at(s, "pr", "1");
+}
+
+/// The fixture pull request's guide.
+fn pr_guide(s: &mut AppState) {
+    s.shell.location.set("view", "guide");
     start_at(s, "pr", "1");
 }
 

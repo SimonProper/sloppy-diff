@@ -1,0 +1,1 @@
+[{"t": 0.3, "type": "key", "name": "q"},{"t": 0.5, "type": "key", "name": "f", "cmd": true},{"t": 0.7, "type": "type", "text": "items"},{"t": 1.0, "type": "wheel", "x": 400, "y": 600, "dx": 0, "dy": -400}]
