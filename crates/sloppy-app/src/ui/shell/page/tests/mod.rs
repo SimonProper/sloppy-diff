@@ -166,6 +166,27 @@ fn body_table() {
     assert_eq!(body(&s), Body::PrPicker);
 }
 
+/// Branch → Agents → Uncommitted: until the worktree's diff lands, the branch's isn't shown under Uncommitted.
+#[test]
+fn held_diff_of_another_tab_isnt_shown() {
+    let mut s = page(DiffMode::Worktree, "/");
+    s.page.diff.mode = DiffMode::Branch;
+    s.page.diff.payload.files = files();
+    s.page.pending = true;
+    assert_eq!(body(&s), Body::Nothing);
+    s.page.diff.mode = DiffMode::Worktree;
+    s.page.diff.payload.files = Arc::new(Vec::new());
+    s.page.pending = false;
+    assert_eq!(body(&s), Body::NoChanges, "then the worktree's own diff");
+
+    // a commit picked in a branch's sidebar keeps the branch's diff while it loads
+    let mut s = page(DiffMode::Commit, "/");
+    s.page.diff.mode = DiffMode::Branch;
+    s.page.diff.payload.files = files();
+    s.page.pending = true;
+    assert_eq!(body(&s), Body::Layout);
+}
+
 #[test]
 fn skeleton_once_slow() {
     let mut s = page(DiffMode::Worktree, "/");

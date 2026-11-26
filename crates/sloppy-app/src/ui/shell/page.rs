@@ -557,7 +557,8 @@ impl<'a> Derived<'a> {
             Body::PrSkeleton
         } else if page.loading.current() && (!page.ready || !self.keep_pr_list) {
             Body::Skeleton
-        } else if !page.ready {
+        } else if !page.ready || (page.pending && tab_of(self.diff_mode) != tab_of(self.mode)) {
+            // a diff held from another tab (Branch → Agents → Uncommitted) isn't shown under the new one
             Body::Nothing
         } else if !no_error {
             Body::Error
