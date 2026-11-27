@@ -15,13 +15,51 @@ pub mod step_chip;
 pub mod tip;
 pub mod tool_text;
 
-use rune::{Color, El, col, el, row};
+use std::cell::RefCell;
+use std::collections::HashSet;
+
+use rune::{Color, El, ScrollSpec, Tx, col, el, row};
 
 use crate::AppState;
 
 use super::current::t;
 use super::icons::{Icon, icon};
 use super::theme::{Depth, Radius, Shadow, alpha};
+
+thread_local! {
+    // ponytail: never pruned; a key per multi-line field ever taller than its cap
+    static OVERFLOWING: RefCell<HashSet<String>> = RefCell::default();
+}
+
+/// `rune::auto_grow` in points: a multi-line `field` keyed `key`, `min_h` tall at least and growing to `max_h`, then
+/// scrolling inside. It's a scroll viewport only while the field is taller than `max_h`: Rune gives the wheel to the
+/// innermost viewport under the pointer even when it has nothing to scroll, so over a short field the page around
+/// it didn't scroll. The height is read off a column around the field, which may have an `on_layout` of its own.
+pub fn auto_grow(key: &str, field: El, min_h: f32, max_h: f32) -> El {
+    let over = OVERFLOWING.with(|o| o.borrow().contains(key));
+    let k = key.to_owned();
+    let measured = col()
+        .key("grow")
+        .w_full()
+        .child(field.animate_edit_layout())
+        .on_layout_tx(move |_: &mut AppState, r: [f32; 4], tx: &mut Tx| {
+            let now = r[3] > max_h + 0.5;
+            let flipped = OVERFLOWING.with(|o| {
+                let mut o = o.borrow_mut();
+                if now { o.insert(k.clone()) } else { o.remove(&k) }
+            });
+            if !flipped {
+                tx.live_only();
+            }
+        });
+    let out = col().key("scroll").w_full().shrink().min_h(min_h).max_h(max_h);
+    if over {
+        out.scroll(ScrollSpec { stick_bottom: false })
+    } else {
+        out
+    }
+    .child(measured)
+}
 
 /// The app's search field (the Files panel's, the PR list's): a round 32 px box, a search icon, then `input` (a
 /// single-line `text_input` without a height of its own, so the row centres its line).

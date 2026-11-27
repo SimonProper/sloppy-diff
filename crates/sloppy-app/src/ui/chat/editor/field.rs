@@ -18,7 +18,7 @@ use super::mentions::MentionMenu;
 use super::vim::{Mode, Vim};
 use crate::AppState;
 use crate::ui::chat::composer;
-use crate::ui::visual::primitives::shadows;
+use crate::ui::visual::primitives::{auto_grow, shadows};
 use crate::ui::visual::{Depth, Icon, Radius, Spinner, alpha, icon, mix_oklab, spinner, t, ty};
 
 /// One rich field: the `Doc` (source of truth), its `TextEdit` projection and what TextEdit can't hold.
@@ -310,7 +310,7 @@ pub fn editor(
     let mut out = col()
         .w_full()
         .min_w(0.0)
-        .child(rune::auto_grow(input, o.rows.max(1), 22).max_h(480.0));
+        .child(auto_grow(&key, input, o.rows.max(1) as f32 * 22.0, 480.0));
     if st.edit.focused
         && let Some(at) = st.open_mention()
     {

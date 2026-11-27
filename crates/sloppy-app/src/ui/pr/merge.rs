@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use rune::{Cx, El, Key, KeyEvent, TextEdit, TextStyle, Tx, auto_grow, col, row, text, text_input};
+use rune::{Cx, El, Key, KeyEvent, TextEdit, TextStyle, Tx, col, row, text, text_input};
 use sloppy_core::types::{MergeMethod, MergeOptions, MergeState, PullRequest};
 
 use super::skeleton::card;
@@ -10,6 +10,7 @@ use super::state::{repo, write};
 use crate::AppState;
 use crate::ui::visual::current::t;
 use crate::ui::visual::icons::{Icon, icon};
+use crate::ui::visual::primitives::auto_grow;
 use crate::ui::visual::primitives::button::{Look, Size, Variant, button, disabled};
 use crate::ui::visual::primitives::segmented::{Opt, Segmented, segmented};
 use crate::ui::visual::theme::Radius;
@@ -240,8 +241,18 @@ pub fn merge_panel(s: &AppState, _cx: &mut Cx<AppState>, pr: &PullRequest) -> El
             .w_full()
             .on_edit(|s: &mut AppState| &mut s.pr.merge.form.as_mut().expect("the panel is open").body);
         panel = panel
-            .child(col().mt(16.0).child(auto_grow(headline, 1, 6)))
-            .child(col().mt(8.0).child(auto_grow(body, 1, 20)));
+            .child(col().mt(16.0).child(auto_grow(
+                "pr-merge-headline#field",
+                headline,
+                15.0 * 1.375,
+                6.0 * 15.0 * 1.375,
+            )))
+            .child(col().mt(8.0).child(auto_grow(
+                "pr-merge-body#field",
+                body,
+                13.0 * 1.625,
+                20.0 * 13.0 * 1.625,
+            )));
     }
 
     let mut foot = row().mt(16.0).min_h(24.0).flex_wrap().gaps(8.0, 12.0).center_y();

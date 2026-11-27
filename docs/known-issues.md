@@ -61,6 +61,9 @@ every upstream commit. Feature specs live in `specs/`.
 - Inline SVG diagrams render as one raster per state (no live SVG): no hover glide or part tooltips, and parts open
   by pointer only.
 - Markdown list items and quotes grow from no width, so in a box as wide as its content they wrap a word a line; a
+- The wheel goes to the innermost viewport under the pointer even when it has nothing to scroll, so over
+  `rune::auto_grow`'s field the page around it didn't scroll. `primitives::auto_grow` is a viewport only while its
+  field is taller than its cap.
   user message with one fills its 85% instead of fitting its text (`ui/chat/user_message.rs`).
 - A picture that's `w_full().max_w(..)` in a column (kit Markdown's images) has its height counted from the
   unclamped width, leaving a blank under the column; `ui/chat/markdown.rs` puts each image in a row.

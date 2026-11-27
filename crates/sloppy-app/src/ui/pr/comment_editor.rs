@@ -6,6 +6,7 @@ use rune::{El, Key, KeyEvent, TextEdit, TextStyle, Tx, el, row, text, text_input
 
 use crate::AppState;
 use crate::ui::chat::{EditorOpts, EditorState, editor, lossless};
+use crate::ui::visual::primitives::auto_grow;
 use crate::ui::visual::primitives::button::disabled;
 use crate::ui::visual::{Look, Radius, Size, Variant, button, t, ty};
 
@@ -141,7 +142,12 @@ pub fn comment_editor(st: &Text, lens: TextLens, p: EditorProps) -> El {
                 .fill(th.surface)
                 .px(8.0)
                 .py(6.0)
-                .child(rune::auto_grow(input, 2, 64).max_h(200.0))
+                .child(auto_grow(
+                    &format!("{}#field", p.key),
+                    input,
+                    2.0 * FONT.line_px(),
+                    200.0,
+                ))
         }
     };
     let action = p.action.clone();
