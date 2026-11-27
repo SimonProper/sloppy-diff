@@ -477,6 +477,58 @@ pub fn jump(s: &mut AppState, tx: &mut Tx, id: &str) {
     tx.scroll_into_view_in(VIEWPORT, key.clone());
     tx.scroll_key_to(key, JUMP - VIEWPORT_TOP);
     s.page.jumped = Some(id.to_owned());
+    // at the content's end the scroll may not move, and no header reports: the spy reads the jump now
+    recompute(s);
+}
+
+/// The Files view's vim keys: `j` / `k` the next and previous hunk, and `gg`, `G`, `⌃d`, `⌃u` its viewport.
+pub fn view_actions(s: &AppState) -> Vec<crate::actions::Action> {
+    use crate::actions::{Action, go};
+    let on_page = |s: &AppState| s.shell.pane == super::sidebar::Pane::Main;
+    let h = &s.page.files;
+    let mut out = vec![
+        Action::new("diff.next-hunk", "Next hunk", |s, tx| step_hunk(s, tx, true))
+            .keys(&["j"])
+            .when(on_page),
+        Action::new("diff.previous-hunk", "Previous hunk", |s, tx| step_hunk(s, tx, false))
+            .keys(&["k"])
+            .when(on_page),
+    ];
+    out.extend(go::scroll(VIEWPORT, Some((h.viewport.clone(), h.extent.clone()))));
+    out
+}
+
+/// The next (or previous) hunk's top to where a jump puts a file's: the first below that line, or the last
+/// above it. Past the last one nothing moves, as in vim.
+fn step_hunk(s: &mut AppState, tx: &mut Tx, down: bool) {
+    adopt(s);
+    let h = &s.page.files;
+    let b = h.built.clone();
+    let rects = h.rects.borrow();
+    let top = |i: usize| {
+        let drawn = || rects.get(&b.keys[i]).map_or(f32::NAN, |(_, r)| r.get()[1]);
+        virtual_top(i, h.visible.clone(), drawn)
+    };
+    let hunks: Vec<usize> = (0..b.rows.len())
+        .filter(|&i| {
+            matches!(
+                b.rows[i],
+                HostRow::File {
+                    item: RowItem::HunkTop { .. },
+                    ..
+                }
+            )
+        })
+        .collect();
+    let to = match down {
+        true => hunks.iter().find(|&&i| top(i) > JUMP + 2.0),
+        false => hunks.iter().rfind(|&&i| top(i) < JUMP - 2.0),
+    };
+    if let Some(&i) = to {
+        let key = b.keys[i].clone();
+        tx.scroll_into_view_in(VIEWPORT, key.clone());
+        tx.scroll_key_to(key, JUMP - VIEWPORT_TOP);
+    }
 }
 
 /// `jump` for callers without a `Tx` (FileList's `on_pick`): it runs on the next commit.

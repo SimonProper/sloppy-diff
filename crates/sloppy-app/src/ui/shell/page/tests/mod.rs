@@ -415,4 +415,5 @@ fn sync_configures_threads() {
 }
 
 mod guide_layout;
+mod keys;
 mod spacing;

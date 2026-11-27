@@ -65,6 +65,73 @@ impl<T, S> Segmented<T, S> {
     }
 }
 
+impl<T: Clone + PartialEq + 'static> Segmented<T, crate::AppState> {
+    /// The keys of a tab's place switch (the Agents and comparisons row, or a pull request's views):
+    /// ⌃⌘L / ⌃⌘H the next and previous option, wrapping, ⌃⌘1–9 the n-th.
+    pub fn place_actions(&self) -> Vec<crate::actions::Action> {
+        use crate::actions::{Action, go};
+        let at = self.options.iter().position(|o| o.value == self.value);
+        let to = |i: usize| -> crate::actions::Run {
+            let (on, v) = (self.on_change.clone(), self.options[i].value.clone());
+            Rc::new(move |s, tx| on(s, tx, v.clone()))
+        };
+        let mut out = Vec::from(go::pair(
+            (go::PLACE_NEXT, go::PLACE_PREVIOUS),
+            "place",
+            self.options.len(),
+            at,
+            to,
+        ));
+        out.extend(self.options.iter().take(9).enumerate().map(|(i, o)| {
+            let run = to(i);
+            Action::new(
+                format!("place.{}", i + 1),
+                format!("Go to {}", o.label),
+                move |s, tx| {
+                    s.shell.pane = crate::ui::shell::sidebar::Pane::Main;
+                    run(s, tx)
+                },
+            )
+            .keys(&[&format!("mod+ctrl+{}", i + 1)])
+            .when(move |_| at != Some(i))
+        }));
+        out
+    }
+
+    /// Vim-style go-to keys, outside a field: `g` and the first letter of an option's label (`g a` Agents, `g b`
+    /// Branch, `g d` Diff); Guide's is `g s`, as `gg` is the top, and To review's `g r`, as `gt` is the next tab.
+    pub fn goto_actions(&self) -> Vec<crate::actions::Action> {
+        use crate::actions::Action;
+        let at = self.options.iter().position(|o| o.value == self.value);
+        let letter = |label: &str| match label {
+            "Guide" => Some('s'),
+            "To review" => Some('r'),
+            _ => label
+                .chars()
+                .next()
+                .filter(char::is_ascii_alphabetic)
+                .map(|c| c.to_ascii_lowercase()),
+        };
+        self.options
+            .iter()
+            .enumerate()
+            .filter_map(|(i, o)| {
+                let k = letter(&o.label)?;
+                let (on, v) = (self.on_change.clone(), o.value.clone());
+                let run = move |s: &mut crate::AppState, tx: &mut Tx| {
+                    s.shell.pane = crate::ui::shell::sidebar::Pane::Main;
+                    on(s, tx, v.clone())
+                };
+                Some(
+                    Action::new(format!("goto.{k}"), format!("Go to {}", o.label), run)
+                        .keys(&[&format!("g {k}")])
+                        .when(move |_| at != Some(i)),
+                )
+            })
+            .collect()
+    }
+}
+
 thread_local! {
     /// upstream 14b7c33: where each labelled control's pill last sat, `[window x, width]`
     static LAST_PILL: RefCell<HashMap<String, [f32; 2]>> = RefCell::default();

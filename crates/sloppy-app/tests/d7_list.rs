@@ -59,7 +59,6 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 l
             }),
             compact,
-            sticky_top: 0.0,
             current: Some(30),
             worktree: Rc::new(|n| (n == 12).then(|| TREE.with_borrow(Clone::clone))),
         };

@@ -229,7 +229,11 @@ fn group(s: &AppState, p: &Page, tr: &WorktreeStatus, now: f64) -> El {
     let (repo, p_) = (p.repo.clone(), path.clone());
     top = top.child(
         round(keyed("new", &path), 20.0)
-            .help(format!("New session in {name}  ⌘N"))
+            .help(if path == p.cwd {
+                format!("New session in {name}  ⌘N")
+            } else {
+                format!("New session in {name}")
+            })
             .label(format!("New session in {name}"))
             .hover(t.canvas)
             .hover_group()
@@ -412,7 +416,7 @@ fn session_row(s: &AppState, p: &Page, x: &SessionSummary, now: f64) -> El {
     let pick = move |s: &mut AppState, tx: &mut Tx| show(s, tx, &repo, &y);
     let (repo, y) = (p.repo.clone(), x.clone());
     let shut = round(format!("agents-page/row/{}/close", x.id), 20.0)
-        .help("Close, ⌘K finds it again")
+        .help("Close, ⌘O finds it again")
         .label(format!("Close {}", x.title))
         .hover(t.canvas)
         .child(icon(Icon::Close, 12.0, t.muted))
@@ -486,7 +490,7 @@ fn footer(p: &Page, now: f64) -> El {
     );
     let find = footer_row("agents-page/find")
         .child(text("Find a session").font(ty::SMALL).color(t.muted).group_color(t.fg))
-        .child(text("⌘K").font(ty::SMALL).color(t.faint))
+        .child(text("⌘O").font(ty::SMALL).color(t.faint))
         .on_press(|s: &mut AppState| {
             s.agents.finding = true;
             s.agents.query = rune::TextEdit::default();

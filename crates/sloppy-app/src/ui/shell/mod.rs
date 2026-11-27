@@ -6,6 +6,7 @@ pub mod files_host;
 pub mod list_nav;
 pub mod menu;
 pub mod page;
+pub mod palette;
 pub mod pickers;
 pub mod places;
 pub mod resize;

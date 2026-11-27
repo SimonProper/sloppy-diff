@@ -1,4 +1,4 @@
-//! owner: D8-WP9 — 80 §7.5 R105: ⌘K CommandPalette
+//! owner: D8-WP9 — 80 §7.5 R105: the session finder (⌘O; it was ⌘K, now the window's command palette)
 
 use std::rc::Rc;
 

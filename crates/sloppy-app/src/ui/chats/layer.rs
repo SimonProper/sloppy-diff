@@ -50,14 +50,15 @@ pub fn chats_layer(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>) ->
             },
         ));
     }
-    s.actions.attach(layer_actions(b));
+    s.actions
+        .attach(layer_actions(b, crate::ui::shell::page::shows_diffs(s)));
     layer
 }
 
 /// §7.1's page keys (upstream ChatsLayer's actions): a / ⇧A / c (on a pull request) ask about the selected lines or
 /// start picking them, q shows or hides the questions, Escape puts away one thing at a time; while picking, the
 /// arrows move and stretch the pick, ↵ / ⇧↵ ask, Escape stops. Each runs `layer_key` with the key it stands for.
-fn layer_actions(b: &Bridge<AppState>) -> Vec<crate::actions::Action> {
+fn layer_actions(b: &Bridge<AppState>, diffs: bool) -> Vec<crate::actions::Action> {
     use crate::actions::Action;
     let action = |id: &str, label: &str, keys: &[&str], key: Key, shift: bool, picking: bool| {
         let (b, ev) = (
@@ -81,7 +82,9 @@ fn layer_actions(b: &Bridge<AppState>) -> Vec<crate::actions::Action> {
         &s.threads
     }
     vec![
-        action("chats.ask", "Ask about these lines", &["a"], text("a"), false, false),
+        // asking and commenting pick lines of a diff: not where none is shown (a pull request's Overview)
+        action("chats.ask", "Ask about these lines", &["a"], text("a"), false, false)
+            .when(move |s| diffs && th(s).cursor.is_none()),
         action(
             "chats.chat-new",
             "Ask about these lines in a new chat",
@@ -89,7 +92,8 @@ fn layer_actions(b: &Bridge<AppState>) -> Vec<crate::actions::Action> {
             text("A"),
             true,
             false,
-        ),
+        )
+        .when(move |s| diffs && th(s).cursor.is_none()),
         action(
             "chats.comment",
             "Comment on these lines",
@@ -98,7 +102,7 @@ fn layer_actions(b: &Bridge<AppState>) -> Vec<crate::actions::Action> {
             false,
             false,
         )
-        .when(move |s| th(s).cursor.is_none() && th(s).review().is_some()),
+        .when(move |s| diffs && th(s).cursor.is_none() && th(s).review().is_some()),
         action(
             "chats.toggle",
             "Show or hide the questions",

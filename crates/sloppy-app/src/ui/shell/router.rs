@@ -48,6 +48,10 @@ pub struct Shell {
     pub(crate) strip: StripState,
     /// SidebarLayout state per `size_key` (D1-R111)
     pub(crate) sidebars: HashMap<String, SidebarState>,
+    /// where the keyboard is: the page or its sidebar (⌃h / ⌃l)
+    pub(crate) pane: super::sidebar::Pane,
+    /// the command palette, while open (`:`, `?`)
+    pub(crate) palette: Option<super::palette::Palette>,
     pub(crate) pickers: PickersState,
     /// built in main.rs from `App::handle()` (gaps/D1-WP0.md 2)
     bridge: Option<Bridge<AppState>>,
@@ -503,6 +507,19 @@ pub fn poll(s: &mut AppState, now: f64, tx: &mut Tx) -> bool {
     changed |= crate::ui::chat::turn_meta::poll();
     // gaps/D8-WP10.md: the session view's 1 s clock and optimistic-echo timeout
     changed |= crate::ui::agents::session_view::poll(s);
+    // a sequence's first keys that waited too long go, and their hint with them
+    changed |= s.actions.expire();
+    // the keyboard was in a sidebar the page no longer has, or a terminal now hidden: back to the page
+    let pane = s.shell.pane;
+    let gone = match pane {
+        super::sidebar::Pane::Sidebar => !super::sidebar::drawn(),
+        super::sidebar::Pane::Terminal => !s.agents.terminal,
+        super::sidebar::Pane::Main => false,
+    };
+    if gone {
+        s.shell.pane = super::sidebar::Pane::Main;
+        changed = true;
+    }
     // 70 §3.4: an image handed out finished decoding (or failed)
     changed |= s.pr.images.as_mut().is_some_and(crate::ui::pr::Images::poll);
     // an agent's edit, a commit: what's shown of a working tree follows it (the reload shows itself landing)
@@ -510,17 +527,34 @@ pub fn poll(s: &mut AppState, now: f64, tx: &mut Tx) -> bool {
     changed | fresh::poll(s, tx, &b)
 }
 
-/// Window-level keys: Escape closes the top popover first (D2-R37, 10 §7.1).
+/// Window-level keys: Escape closes the top popover first (D2-R37, 10 §7.1). An Escape nothing took leaves the
+/// field it was typed in, as in vim, so the page's plain keys (j, k, s…) work again.
 pub fn window_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    use super::sidebar::Pane;
     (ev.key == Key::Escape && PopoverStack::escape(s, tx))
+        // the keyboard in the terminal (⌘J, ⌃J): what has no ⌘ is the shell's, Escape too
+        || (s.shell.pane == Pane::Terminal && !ev.mods.cmd && crate::ui::agents::terminal_view::type_key(s, ev, tx))
+        // in the sidebar Escape gives the keyboard back first, before what the page's Escape closes
+        || (ev.key == Key::Escape && s.shell.pane == Pane::Sidebar && crate::actions::run_id(s, tx, "pane.main"))
         // the actions bound to the key in the top layer (upstream $lib/actions)
         || crate::actions::dispatch(s, ev, tx)
+        || (ev.key == Key::Escape && leave_field(tx))
+}
+
+fn leave_field(tx: &mut Tx) -> bool {
+    let typing = tx.focused().is_some_and(crate::actions::keys::is_input);
+    if typing {
+        tx.blur();
+    }
+    typing
 }
 
 // GAP(D1-WP4-7): Rune only dispatches Down to the hit target, not its ancestors. This covers
 // blank window space; a non-consuming window-wide observer needs an upstream Rune hook.
 fn window_pointer(s: &mut AppState, drag: &mut Drag, tx: &mut Tx) {
     if drag.phase == Phase::Down {
+        // a press on the page gives it the keyboard back from the sidebar or the terminal
+        s.shell.pane = super::sidebar::Pane::Main;
         let [x, y] = drag.window_point();
         tip::hide();
         PopoverStack::pointer_down(s, tx, x, y);
@@ -535,6 +569,7 @@ fn window_pointer(s: &mut AppState, drag: &mut Drag, tx: &mut Tx) {
 /// not have `on_drag`: in Rune a press whose target drags never selects text, so `window_pointer` sits on a
 /// backdrop below the page instead. No point here: a press on text is outside every popover, so all close.
 fn window_press(s: &mut AppState, tx: &mut Tx) {
+    s.shell.pane = super::sidebar::Pane::Main;
     PopoverStack::pointer_down(s, tx, f32::NAN, f32::NAN);
     s.diff.press_beside();
     crate::ui::guide::view::close_description(s);
@@ -551,6 +586,7 @@ pub fn root(s: &AppState, cx: &mut Cx<AppState>) -> El {
     begin_frame(&s.theme, cx);
     // what this pass shows attaches its actions afresh
     s.actions.begin_frame();
+    super::sidebar::begin_frame();
     // D2-R21: the window's default text colour
     cx.foreground(t().fg);
     REDUCED_MOTION.set(cx.is_reduced_motion());
@@ -591,7 +627,27 @@ pub fn root(s: &AppState, cx: &mut Cx<AppState>) -> El {
         Route::Theme => None,
     };
     BUILT.set((route != Route::Agents || crate::ui::agents::page_of(s).is_some()).then_some(route));
+    // last: the palette lists what everything above attached
+    s.actions.attach(super::palette::actions());
     window_root(strip, page, swapping)
+        .children(pending_keys(s.actions.pending()))
+        .children(super::palette::palette(s).into_iter().flatten())
+}
+
+/// The first keys of a sequence while it waits for the next ("g" of "g t"), in the window's corner, as vim's
+/// `showcmd`.
+fn pending_keys(keys: Option<String>) -> Option<El> {
+    let t = t();
+    keys.map(|k| {
+        el().key("pending-keys")
+            .pin(None, None, Some(16.0), Some(16.0))
+            .radius(t.radius(crate::ui::visual::theme::Radius::Md))
+            .fill(t.canvas)
+            .border(1.0, t.line)
+            .px(8.0)
+            .py(4.0)
+            .child(rune::text(k).font(crate::ui::visual::type_::META.mono()).color(t.fg))
+    })
 }
 
 /// Shared chrome for every route; popover bodies must follow even the route's modals.

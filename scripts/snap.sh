@@ -46,6 +46,10 @@ still pr-guide-find --scene pr-guide --script scripts/snap/guide-find.json "$@"
 # the menu has closed
 "$bin" --fixture --scene pr-diff --size 760x700 --script scripts/snap/wrap.json "$@" \
   --snap "$out/pr-diff-wrap.png" --at 2.5 >/dev/null 2>&1
+# `:`, the command palette over the diff's actions, narrowed by "hunk" (Shift-; is `:`; a script names the key)
+still pr-diff-palette --scene pr-diff --script scripts/snap/palette.json "$@"
+# ⌃h: the keyboard in the sidebar, ringed, and `j` there on to the next file
+still pr-diff-sidebar-pane --scene pr-diff --script scripts/snap/sidebar-pane.json "$@"
 # a narrow window's rail, opened: its header over the view toolbar
 still pr-diff-rail-open --scene pr-diff --size 900x700 --script scripts/snap/rail-open.json "$@"
 # the session's branch picker, open

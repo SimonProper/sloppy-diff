@@ -197,12 +197,11 @@ pub(super) fn body_el(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, body: Bo
                 prs,
                 href: d.pr_href(),
                 compact: false,
-                sticky_top: 0.0,
                 current: None,
                 worktree: d.worktree_name(),
             };
-            // the list is as long as the repo has open pull requests: it scrolls, its filter held at the top
-            viewport(BODY).child(pr_list(s, cx, ListSel::Main, props))
+            // the list scrolls itself, under its filter: the page doesn't
+            bounded(BODY).child(pr_list(s, cx, ListSel::Main, props))
         }
         Body::PrSkeleton => {
             let summary = d.seen_prs().and_then(|l| l.iter().find(|p| Some(p.number) == d.headed));
@@ -221,13 +220,18 @@ pub(super) fn body_el(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, body: Bo
                 prs: Some(d.diff.prs.as_deref()),
                 href: d.pr_href(),
                 compact: false,
-                // under the body's 44 px band
-                sticky_top: 44.0,
                 current: None,
                 worktree: d.worktree_name(),
             };
-            let list = pr_list(s, cx, ListSel::Main, props);
-            banded(s, cx, d, window_w, list)
+            // the band, then the list, which scrolls itself under its filter: the page doesn't
+            let band = col().key("page-band").w_full().h(44.0).child(view_toolbar(
+                s,
+                cx,
+                d,
+                band_column(s, window_w),
+                window_w,
+            ));
+            bounded(BODY).child(band).child(pr_list(s, cx, ListSel::Main, props))
         }
         Body::Guide => {
             let Some(guide) = d.diff.guide.as_ref() else {
@@ -359,7 +363,6 @@ pub(super) fn files_layout(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, win
             prs: prs(s),
             href: d.pr_href(),
             compact: true,
-            sticky_top: 0.0,
             current: d.headed.or(d.pr.map(|p| p.number)),
             worktree: d.worktree_name(),
         };
@@ -376,7 +379,21 @@ pub(super) fn files_layout(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, win
 pub(super) fn jump_to_file(s: &mut AppState, id: &str) {
     s.page.browse.close();
     files_host::jump_later(s, id);
-    close_sidebar(s, SIDEBAR_KEY);
+    // stepping through the files from the sidebar (⌃h, j): it stays open on them
+    if s.shell.pane != crate::ui::shell::sidebar::Pane::Sidebar {
+        close_sidebar(s, SIDEBAR_KEY);
+    }
+}
+
+/// ⌃⌘J / ⌃⌘K: the file below or above the one being read, wrapping, as a press on the sidebar's row.
+pub(super) fn file_steps(reading: &ScrollSpy) -> [actions::Action; 2] {
+    use crate::actions::go;
+    let ids = reading.ids().to_vec();
+    let at = reading.current().and_then(|c| ids.iter().position(|id| id == c));
+    go::pair((go::ITEM_NEXT, go::ITEM_PREVIOUS), "file", ids.len(), at, |i| {
+        let id = ids[i].clone();
+        Rc::new(move |s, _| jump_to_file(s, &id))
+    })
 }
 
 pub(super) fn file_sidebar(s: &AppState, d: &Derived) -> El {

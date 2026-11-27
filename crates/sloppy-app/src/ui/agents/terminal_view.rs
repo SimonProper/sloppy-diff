@@ -236,6 +236,12 @@ fn land(s: &mut AppState, tx: &mut Tx, events: Vec<Result<TerminalEvent>>) {
 }
 
 /// Every key but a ⌘ chord is the shell's, Tab and Escape included.
+/// A key typed while the keyboard is in the terminal pane (⌘J, ⌃J) though nothing has the focus: the shell's, as if
+/// the terminal had it. Rune can focus only a text field from code, not the terminal.
+pub fn type_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    key(s, ev, tx)
+}
+
 fn key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
     let v = &mut s.agents.terminal_view;
     let Some(term) = v.term.as_mut() else { return false };

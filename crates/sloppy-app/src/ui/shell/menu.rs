@@ -36,12 +36,40 @@ pub fn menu_items() -> Vec<MenuItem<AppState>> {
             .key_equivalent(key("ctrl+cmd+f")),
         MenuItem::new("Zoom", |_, tx| tx.toggle_maximized()).menu("Window"),
     ]
+    .into_iter()
+    .chain(go_menu())
+    .collect()
+}
+
+/// Go ▸ the navigation every page shares: tabs, places, items. A menu's key equivalent reaches the app before
+/// a focused field, so ⌃⌘H moves to the previous place from the composer too. Each runs the action the page
+/// attached under that id, so it does nothing where there's none.
+fn go_menu() -> Vec<MenuItem<AppState>> {
+    use crate::actions::{go, run_id};
+    // a menu item takes a fn, not a closure: one per id, in `go::MENU`'s order
+    let runs: [fn(&mut AppState, &mut Tx); 6] = [
+        |s, tx| _ = run_id(s, tx, go::TAB_NEXT),
+        |s, tx| _ = run_id(s, tx, go::TAB_PREVIOUS),
+        |s, tx| _ = run_id(s, tx, go::PLACE_NEXT),
+        |s, tx| _ = run_id(s, tx, go::PLACE_PREVIOUS),
+        |s, tx| _ = run_id(s, tx, go::ITEM_NEXT),
+        |s, tx| _ = run_id(s, tx, go::ITEM_PREVIOUS),
+    ];
+    go::MENU
+        .iter()
+        .zip(runs)
+        .map(|(&(_, title, chord), run)| {
+            MenuItem::new(title, run)
+                .menu("Go")
+                .key_equivalent(chord.parse().expect("a valid key equivalent"))
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     #[test]
     fn key_equivalents_parse() {
-        assert_eq!(super::menu_items().len(), 5);
+        assert_eq!(super::menu_items().len(), 11);
     }
 }

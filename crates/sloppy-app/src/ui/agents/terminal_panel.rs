@@ -13,6 +13,7 @@ use super::terminal_view::terminal_view;
 use crate::AppState;
 use crate::actions::Action;
 use crate::ui::chat::header::icon_button;
+use crate::ui::shell::sidebar::Pane;
 use crate::ui::visual::{Icon, Radius, t, ty};
 
 /// around the cells
@@ -32,12 +33,39 @@ pub struct TerminalPanelState {
     size: (u16, u16),
 }
 
-/// ⌘J, from anywhere on a worktree's pages: the panel shows its terminals, or what it showed before.
+/// ⌘J, from anywhere on a worktree's pages: the panel shows its terminals (or what it showed before) with the
+/// keyboard in the terminal; with the keyboard there already, it hides and the keyboard goes back to the page.
 pub fn toggle() -> Action {
-    Action::new("terminal.toggle", "Terminal", flip)
-        .keys(&["mod+j"])
-        .allow_in_inputs(true)
+    Action::new("terminal.toggle", "Terminal", |s, tx| {
+        let inside = s.shell.pane == Pane::Terminal || tx.focused() == Some("terminal");
+        if s.agents.terminal && inside {
+            flip(s, tx);
+            s.shell.pane = Pane::Main;
+        } else {
+            go_in(s, tx);
+        }
+    })
+    .keys(&["mod+j"])
+    .allow_in_inputs(true)
+    .icon(Icon::Terminal)
+}
+
+/// ⌃J, as vim's window below, outside a field: the keyboard into the terminal, shown if it wasn't.
+pub fn enter() -> Action {
+    Action::new("terminal.enter", "Type in the terminal", go_in)
+        .keys(&["ctrl+j"])
+        // ⌃J is a line break in a field: Escape leaves it first
+        .allow_in_inputs(false)
         .icon(Icon::Terminal)
+}
+
+fn go_in(s: &mut AppState, tx: &mut Tx) {
+    if !s.agents.terminal {
+        flip(s, tx);
+    }
+    s.shell.pane = Pane::Terminal;
+    // a field would keep the keys
+    tx.blur();
 }
 
 /// What closes the panel from inside it: its ×, or its last terminal closing.
@@ -202,7 +230,15 @@ pub fn terminal_panel(s: &AppState, cx: &mut Cx<AppState>, repo: &str, cwd: &str
         let on_exit: Handler = Rc::new(move |s: &mut AppState, _: &mut Tx| load(s, &r, &c, false));
         body = body.child(terminal_view(s, cx, &a.id, on_exit));
     }
-    panel.child(body)
+    // the keyboard is in it (⌘J, ⌃J): a ring over its edge, unfilled and last, so nothing in it paints over it
+    let ring = (s.shell.pane == Pane::Terminal).then(|| {
+        el().key("terminal-panel/focus")
+            .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+            .radius(t.radius(Radius::Xxl))
+            .border(1.0, t.accent)
+            .inert()
+    });
+    panel.child(body).children(ring)
 }
 
 /// Asks for `cwd`'s terminals; one is opened when there are none and the panel was just shown for it (R106).

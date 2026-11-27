@@ -366,6 +366,7 @@ pub fn guide_view(s: &AppState, cx: &mut Cx<AppState>, p: GuideViewProps) -> El 
     props.on_panel_close = Some(p.on_panel_close);
     let out = sidebar_layout(s, props);
     s.actions.attach(super::view_rows::guide_actions());
+    s.actions.attach(super::view_rows::scroll_actions(s));
     out
 }
 

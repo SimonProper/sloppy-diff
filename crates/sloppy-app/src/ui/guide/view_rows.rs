@@ -30,6 +30,12 @@ use crate::ui::shell::sticky::Pins;
 mod nav;
 pub(crate) use nav::{go_to, go_to_file, guide_actions, read_into};
 
+/// `gg`, `G`, `⌃d`, `⌃u` on the guide's rows.
+pub(crate) fn scroll_actions(s: &AppState) -> [crate::actions::Action; 4] {
+    let r = &s.guide.rows;
+    crate::actions::go::scroll(super::view::ROWS, Some((r.offset.clone(), r.extent.clone())))
+}
+
 const LIST: &str = "guide-list";
 /// The list's side padding (the main column's `pad`).
 const PAD: f32 = crate::ui::visual::space::EDGE;

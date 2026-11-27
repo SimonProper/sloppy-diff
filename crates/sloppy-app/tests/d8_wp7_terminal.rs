@@ -70,4 +70,13 @@ fn the_shell_draws_and_every_key_but_a_cmd_chord_is_its() {
     assert_eq!(sent(&mut h, "backspace"), b"\x7f");
     assert_eq!(sent(&mut h, "cmd+k"), b"", "the app's");
     assert_eq!(sent(&mut h, "x"), b"x", "and it still has the keyboard");
+    // ⌃J's way in, which can't focus the terminal (Rune focuses only fields from code): nothing has the focus, and
+    // the window hands the shell every key without ⌘, Escape too
+    h.rt.on_key = Some(sloppy_app::ui::shell::router::window_key);
+    h.rt.update(|s, tx| {
+        sloppy_app::ui::agents::terminal_panel::enter().run(s, tx);
+    });
+    h.frame();
+    assert_eq!(sent(&mut h, "z"), b"z");
+    assert_eq!(sent(&mut h, "escape"), b"\x1b", "Escape is the shell's there");
 }

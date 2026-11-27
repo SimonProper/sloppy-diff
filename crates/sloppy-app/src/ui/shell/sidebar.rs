@@ -664,6 +664,18 @@ pub fn sidebar_layout(s: &AppState, p: SidebarProps) -> El {
                     .child(rail),
             );
         }
+        if in_sidebar(s) {
+            // the keyboard is in it (⌃h): a ring over its edge, unfilled and last, so nothing in it paints over it
+            aside_card = aside_card.child(
+                el().key(format!("{root}/focus"))
+                    .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+                    .radius(t.radius(Radius::Xxl))
+                    .border(1.0, t.accent)
+                    .inert(),
+            );
+        }
+        s.actions.attach(pane_actions(&key, g.rail));
+        ASIDE.set(true);
         // a rail opens over the middle, whose toolbar is raised: raised after it, it's over that too
         layout = layout.child(if g.rail { aside_card.raise() } else { aside_card });
 
@@ -728,6 +740,85 @@ pub fn sidebar_layout(s: &AppState, p: SidebarProps) -> El {
 
     s.actions.attach(rail_actions(&key, opening.1 && g.rail, g.open));
     layout
+}
+
+/// Which part of the page the keyboard is in, as vim's windows: the page's plain keys (`j`, `k`) act on it. In
+/// the terminal every key without ⌘ is the shell's (`router::window_key` hands them on).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Pane {
+    #[default]
+    Main,
+    Sidebar,
+    Terminal,
+}
+
+fn in_sidebar(s: &AppState) -> bool {
+    s.shell.pane == Pane::Sidebar
+}
+
+thread_local! {
+    /// the last view pass drew a sidebar: without one the keyboard goes back to the page (`router::poll`)
+    static ASIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// A view pass starts: no sidebar drawn yet.
+pub(crate) fn begin_frame() {
+    ASIDE.set(false);
+}
+
+/// Whether the last view pass drew a sidebar.
+pub(crate) fn drawn() -> bool {
+    ASIDE.get()
+}
+
+fn rail_opened(s: &AppState, size_key: &str) -> bool {
+    s.shell.sidebars.get(size_key).is_some_and(|st| st.opened)
+}
+
+/// Vim's window keys over the sidebar: `⌃h` into it (a folded one opens), `⌃l`, `l`, `↵` or Escape back to the
+/// page (closing it again). In it `j` / `k` and the arrows go to the item below or above (a session, a file),
+/// as ⌃⌘J / ⌃⌘K do from anywhere.
+fn pane_actions(size_key: &str, rail: bool) -> Vec<Action> {
+    use crate::actions::{go, run_id};
+    let k = size_key.to_owned();
+    let into = Action::new("pane.sidebar", "Go to the sidebar", move |s, tx| {
+        s.shell.pane = Pane::Sidebar;
+        if rail && !rail_opened(s, &k) {
+            tx.instant();
+            set_open(s, &k, false, true);
+        }
+    })
+    .keys(&["ctrl+h"])
+    // ⌃H deletes in a field (macOS's Emacs keys): Escape leaves the field first
+    .allow_in_inputs(false)
+    .when(|s| !in_sidebar(s));
+    let k = size_key.to_owned();
+    let back = Action::new("pane.main", "Back to the page", move |s, tx| {
+        s.shell.pane = Pane::Main;
+        if rail && rail_opened(s, &k) {
+            tx.instant();
+            set_open(s, &k, true, false);
+        }
+    })
+    .keys(&["ctrl+l", "l", "enter", "escape"])
+    .allow_in_inputs(false)
+    .when(in_sidebar);
+    let step = |id: &'static str, label: &str, keys: &[&str], to: &'static str| {
+        Action::new(id, label, move |s, tx| _ = run_id(s, tx, to))
+            .keys(keys)
+            .when(in_sidebar)
+    };
+    vec![
+        into,
+        back,
+        step("pane.next", "Next in the sidebar", &["j", "down"], go::ITEM_NEXT),
+        step(
+            "pane.previous",
+            "Previous in the sidebar",
+            &["k", "up"],
+            go::ITEM_PREVIOUS,
+        ),
+    ]
 }
 
 /// D1-R112: `s` opens and closes the rail, Escape closes it; keyboard changes don't animate.

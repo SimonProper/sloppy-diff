@@ -462,3 +462,94 @@ fn a_false_when_emits_one_skip_and_no_run() {
     let kinds: Vec<Kind> = seen.borrow().iter().map(|e| e.kind).collect();
     assert_eq!(kinds, [Kind::Lookup, Kind::Skip(SkipReason::WhenFalse)]);
 }
+
+// ---- sequences ("g t", as vim's)
+
+/// A key as `dispatch` takes it: a sequence's next first, else a key of its own.
+fn key_of(s: &mut AppState, ev: &KeyEvent, in_input: bool) -> bool {
+    let mut tx = Tx::default();
+    let escape = ev.key == Key::Escape;
+    if let Some(took) = sequence(s, &mut tx, |c, _| c.matches(ev), escape, in_input) {
+        return took;
+    }
+    dispatch_with(s, &mut tx, |c, _| c.matches(ev), in_input)
+}
+
+fn shifted(t: &str) -> KeyEvent {
+    KeyEvent {
+        key: Key::Text(t.into()),
+        mods: Mods {
+            shift: true,
+            ..Mods::default()
+        },
+    }
+}
+
+#[test]
+fn a_sequence_runs_on_its_last_key_and_shows_the_keys_before() {
+    let mut s = AppState::default();
+    let (next, n) = counted("tab.next", &["g t"]);
+    let (prev, p) = counted("tab.previous", &["g shift+t"]);
+    s.actions.attach([next, prev]);
+    assert!(key_of(&mut s, &text("g"), false), "the first key waits");
+    assert_eq!(s.actions.pending().as_deref(), Some("g"));
+    assert!(key_of(&mut s, &text("t"), false));
+    assert_eq!((n.get(), p.get()), (1, 0));
+    assert_eq!(s.actions.pending(), None);
+    key_of(&mut s, &text("g"), false);
+    assert!(key_of(&mut s, &shifted("T"), false));
+    assert_eq!((n.get(), p.get()), (1, 1));
+    // `t` alone is nothing
+    assert!(!key_of(&mut s, &text("t"), false));
+    assert_eq!(n.get(), 1);
+}
+
+#[test]
+fn a_broken_sequence_lets_its_key_go_on_and_escape_only_cancels() {
+    let mut s = AppState::default();
+    let (top, n) = counted("view.top", &["g g"]);
+    let (x, xs) = counted("x", &["x"]);
+    let (esc, e) = counted("close", &["escape"]);
+    s.actions.attach([top, x, esc]);
+    key_of(&mut s, &text("g"), false);
+    assert!(key_of(&mut s, &text("x"), false), "x is its own key");
+    assert_eq!((n.get(), xs.get(), s.actions.pending()), (0, 1, None));
+    key_of(&mut s, &text("g"), false);
+    assert!(key_of(&mut s, &key(Key::Escape), false));
+    assert_eq!(
+        (e.get(), s.actions.pending()),
+        (0, None),
+        "the first Escape drops the g"
+    );
+    assert!(key_of(&mut s, &key(Key::Escape), false));
+    assert_eq!(e.get(), 1);
+}
+
+#[test]
+fn a_key_bound_alone_never_waits_for_a_sequence() {
+    let mut s = AppState::default();
+    let (top, n) = counted("view.top", &["g g"]);
+    let (g, gs) = counted("g", &["g"]);
+    s.actions.attach([top, g]);
+    assert!(key_of(&mut s, &text("g"), false));
+    assert_eq!((gs.get(), n.get(), s.actions.pending()), (1, 0, None));
+}
+
+#[test]
+fn a_plain_sequence_does_not_start_in_a_field() {
+    let mut s = AppState::default();
+    let (top, n) = counted("view.top", &["g g"]);
+    s.actions.attach([top]);
+    assert!(!key_of(&mut s, &text("g"), true));
+    assert_eq!((n.get(), s.actions.pending()), (0, None));
+}
+
+#[test]
+fn letters_are_written_as_vim_writes_them() {
+    let a = Action::new("a", "A", |_, _| ()).keys(&["j", "shift+g", "g shift+t"]);
+    assert_eq!(a.hint().as_deref(), Some("j"));
+    assert_eq!(a.aria_keys().as_deref(), Some("j G g T"));
+    // what Shift types, as typed
+    let b = Action::new("b", "B", |_, _| ()).keys(&["shift+;", "shift+/"]);
+    assert_eq!(b.aria_keys().as_deref(), Some(": ?"));
+}

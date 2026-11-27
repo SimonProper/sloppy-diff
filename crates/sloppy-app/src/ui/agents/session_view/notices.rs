@@ -183,7 +183,8 @@ pub(super) fn field(
             ],
             busy: sv.sending,
             action: Some("Send".into()),
-            autofocus: true,
+            // not while j / k step through the sidebar (⌃h): a focused field would take the next j
+            autofocus: s.shell.pane == crate::ui::shell::sidebar::Pane::Main,
             commands: true,
             bare: true,
             on_send: Some(Rc::new(move |s: &mut AppState, _: &mut Tx, text: String| {

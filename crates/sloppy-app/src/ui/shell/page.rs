@@ -254,6 +254,11 @@ pub(crate) struct Derived<'a> {
 }
 
 /// None until the first `Page` has landed.
+/// The page shows diffs (the Diff view, or a guide): what finds in them and asks about their lines has a place.
+pub(crate) fn shows_diffs(s: &AppState) -> bool {
+    derive(s).is_some_and(|d| d.view == View::Files || (d.view == View::Guide && d.diff.guide.is_some()))
+}
+
 pub(crate) fn derive(s: &AppState) -> Option<Derived<'_>> {
     let data = s.shell.page_data()?;
     let page = &s.page;
@@ -736,11 +741,21 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .absolute(0.0, 0.0)
         .on_layout_tx(|s: &mut AppState, _, tx: &mut Tx| sync(s, tx));
     // D1-R90's page keys, past what its parts attached: find, then an open offer's, before ChatsLayer's
-    s.actions.attach(find_actions());
+    // where the find bar is drawn (the view toolbar's `diffs`): elsewhere `/` would open a bar that isn't there
+    if shows_diffs(s) {
+        s.actions.attach(find_actions());
+    }
     s.actions.attach(offer_actions());
+    if d.view == View::Files {
+        s.actions.attach(file_steps(&s.page.reading));
+        s.actions.attach(files_host::view_actions(s));
+    }
     let (find, close) = super::browse::actions(&d.data.repo, rev, d.diff.files.clone());
-    s.actions
-        .attach_global([find, crate::ui::agents::terminal_panel::toggle()]);
+    s.actions.attach_global([
+        find,
+        crate::ui::agents::terminal_panel::toggle(),
+        crate::ui::agents::terminal_panel::enter(),
+    ]);
     s.actions.attach([close]);
     if s.page.browse.finding() {
         let _layer = s.actions.push_layer();

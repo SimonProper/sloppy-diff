@@ -174,20 +174,20 @@ pub fn open(st: &mut DiffViewState, tx: &mut Tx) {
 }
 
 /// R58's window keys on the page: ⌘F or Ctrl+F opens (a second one in the field is the platform's, U6); ⌘G / ⇧⌘G
-/// (or Ctrl) step while the bar is open.
+/// (or Ctrl) step while the bar is open. Vim's `/`, `n` and `N` do the same outside a field.
 pub fn find_actions() -> [Action; 3] {
     let open_bar = |s: &AppState| s.diff.find.open;
     [
         Action::new("find.open", "Find in the diffs", |s, tx| open(&mut s.diff, tx))
-            .keys(&["mod+f", "ctrl+f"])
+            .keys(&["mod+f", "ctrl+f", "/"])
             .when(|s| !s.diff.find.edit.focused),
         Action::new("find.next", "Next match", |s, tx| find::step(&mut s.diff, 1, tx))
-            .keys(&["mod+g", "ctrl+g"])
+            .keys(&["mod+g", "ctrl+g", "n"])
             .when(open_bar),
         Action::new("find.previous", "Previous match", |s, tx| {
             find::step(&mut s.diff, -1, tx)
         })
-        .keys(&["mod+shift+g", "ctrl+shift+g"])
+        .keys(&["mod+shift+g", "ctrl+shift+g", "shift+n"])
         .when(open_bar),
     ]
 }

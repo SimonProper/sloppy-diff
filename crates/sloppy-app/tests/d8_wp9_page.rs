@@ -133,6 +133,53 @@ fn a_row_shows_its_session_and_closing_goes_back() {
     assert!(has(&h, "What should the agent do?"));
 }
 
+/// The navigation every page shares, from the composer: Escape leaves the field (vim's normal mode), ⌃⌘J
+/// opens the sidebar's session and ⌃⌘L the next place, run by id as the Go menu runs them (a key equivalent
+/// reaches the app before the focused field could take ⌃⌘L as a caret move).
+#[test]
+fn escape_leaves_the_composer_and_the_go_keys_move_on() {
+    use sloppy_app::actions::{go, run_id};
+    let _last = last_session_lock();
+    let mut h = boot("/wp9-go", &[("new", "")]);
+    h.key("cmd+n");
+    settle(&mut h);
+    let focused = |h: &mut Headless<AppState>| {
+        let tree = h.tree();
+        tree["elements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["focused"] == true)
+            .and_then(|e| e["key"].as_str().map(String::from))
+    };
+    let typing = focused(&mut h);
+    assert!(typing.as_deref().is_some_and(|k| k.ends_with("#field")), "{typing:?}");
+    h.key("escape");
+    assert_eq!(focused(&mut h), None);
+    // vim's i: back into the field
+    h.key("i");
+    h.frame();
+    assert_eq!(focused(&mut h), typing, "i focuses the composer again");
+    h.key("escape");
+    assert_eq!(param(&h, "session"), None);
+    run(&mut h, |s, tx| assert!(run_id(s, tx, go::ITEM_NEXT)));
+    settle(&mut h);
+    assert_eq!(param(&h, "session").as_deref(), Some(SESSION));
+    // one session: nowhere else to go
+    run(&mut h, |s, tx| assert!(!run_id(s, tx, go::ITEM_NEXT)));
+    run(&mut h, |s, tx| assert!(run_id(s, tx, go::PLACE_NEXT)));
+    let loc = h
+        .state()
+        .shell
+        .navigating_to()
+        .cloned()
+        .unwrap_or_else(|| h.state().shell.location().clone());
+    assert_eq!(
+        (loc.route, loc.get("repo"), loc.get("from")),
+        (Route::Diff, Some("/wp9-go"), None)
+    );
+}
+
 #[test]
 fn the_last_session_is_restored_on_arriving() {
     let _last = last_session_lock();
@@ -151,7 +198,7 @@ fn the_last_session_is_restored_on_arriving() {
 #[test]
 fn the_palette_finds_and_opens() {
     let mut h = boot("/wp9-palette", &[]);
-    h.key("cmd+k");
+    h.key("cmd+o");
     settle(&mut h);
     assert!(h.state().agents.finding);
     assert!(shown(&h, "agents-page/palette"));
@@ -180,10 +227,18 @@ fn the_palette_finds_and_opens() {
     settle(&mut h);
     assert!(!h.state().agents.finding);
     assert_eq!(param(&h, "session").as_deref(), Some(SESSION));
-    // ⌘K toggles
-    h.key("cmd+k");
-    h.key("cmd+k");
+    // ⌘O toggles
+    h.key("cmd+o");
+    h.key("cmd+o");
     assert!(!h.state().agents.finding);
+    // ⌘K is the window's command palette, which lists the finder with its key; ⌘K again closes it
+    h.key("cmd+k");
+    settle(&mut h);
+    assert!(shown(&h, "palette#field") && !h.state().agents.finding);
+    assert!(has(&h, "Find a session"), "{:?}", texts(&h));
+    h.key("cmd+k");
+    settle(&mut h);
+    assert!(!shown(&h, "palette#field"));
 }
 
 #[test]

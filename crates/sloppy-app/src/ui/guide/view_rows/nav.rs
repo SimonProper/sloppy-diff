@@ -94,9 +94,12 @@ impl DiffHost for GuideRows {
     }
 }
 
-/// j / k step through the sections; Escape closes an open description (in a field too).
-pub(crate) fn guide_actions() -> [crate::actions::Action; 3] {
-    use crate::actions::Action;
+/// j / k step through the sections, as ⌃⌘J / ⌃⌘K (the page's items) do from anywhere; Escape closes an open
+/// description (in a field too).
+pub(crate) fn guide_actions() -> [crate::actions::Action; 5] {
+    use crate::actions::{Action, go};
+    // the sidebar's while it has the keyboard (⌃h)
+    let on_page = |s: &AppState| s.shell.pane == crate::ui::shell::sidebar::Pane::Main;
     let step = |down: bool| {
         move |s: &mut AppState, tx: &mut Tx| {
             if let Some(id) = step_target(s, down) {
@@ -105,8 +108,14 @@ pub(crate) fn guide_actions() -> [crate::actions::Action; 3] {
         }
     };
     [
-        Action::new("guide.next", "Next section", step(true)).keys(&["j"]),
-        Action::new("guide.previous", "Previous section", step(false)).keys(&["k"]),
+        Action::new("guide.next", "Next section", step(true))
+            .keys(&["j"])
+            .when(on_page),
+        Action::new("guide.previous", "Previous section", step(false))
+            .keys(&["k"])
+            .when(on_page),
+        Action::new(go::ITEM_NEXT, "Next section", step(true)).keys(&[go::chord(go::ITEM_NEXT)]),
+        Action::new(go::ITEM_PREVIOUS, "Previous section", step(false)).keys(&[go::chord(go::ITEM_PREVIOUS)]),
         Action::new("guide.close-description", "Close the description", |s, _| {
             s.guide.view.described = None
         })

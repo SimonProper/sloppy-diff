@@ -30,6 +30,10 @@ pub(super) fn view_toolbar(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, col
         let mut seg = Segmented::new(options, d.url_view, on);
         seg.label = Some("View".into());
         seg.after = guide.then_some(guide_dot as fn(&Opt<View>) -> El);
+        if !has_modes(d) {
+            s.actions.attach(seg.place_actions());
+        }
+        s.actions.attach(seg.goto_actions());
         inner = inner.child(row().shrink().clip_rounded(0.0).child(segmented(seg)));
     }
     let diffs = d.view == View::Files || (d.view == View::Guide && guide);
@@ -157,6 +161,11 @@ pub(super) fn banded(s: &AppState, cx: &mut Cx<AppState>, d: &Derived, window_w:
         .child(toolbar)
         .child(fade);
     viewport(BODY).child(band).child(content)
+}
+
+/// The body's column, as tall as the page leaves it, not scrolling: what's in it scrolls a part of its own.
+pub(super) fn bounded(key: &str) -> El {
+    col().key(key).grow(1.0).min_h(0.0).w_full()
 }
 
 pub(super) fn viewport(key: &str) -> El {

@@ -149,6 +149,21 @@ impl<'a> Strip<'a> {
         self.trees?.iter().find(|t| t.tree.path == path)
     }
 
+    /// What a tab is called where its key is listed (the palette): the worktree's branch, or the PR's number and
+    /// title.
+    fn name_of(&self, key: &str) -> String {
+        match key.strip_prefix('#') {
+            Some(n) => {
+                let title = n
+                    .parse::<u64>()
+                    .ok()
+                    .and_then(|n| self.list().iter().find(|p| p.number == n));
+                title.map_or_else(|| format!("#{n}"), |p| format!("#{n} {}", p.title.trim()))
+            }
+            None => self.tree_at(key).map_or_else(|| key.to_string(), label),
+        }
+    }
+
     /// D1-R98.
     fn closable(&self, key: &str) -> bool {
         self.keys.iter().any(|k| k == key) && key != self.main
@@ -161,7 +176,7 @@ impl<'a> Strip<'a> {
             Some(i) if i < 8 => i + 1,
             _ => return String::new(),
         };
-        format!("  {}", go_to_tab(n, String::new(), None).hint().unwrap_or_default())
+        format!("  {}", go_to_tab(n, String::new(), "", None).hint().unwrap_or_default())
     }
 
     /// D1-R97: where you last were in the tab, else a worktree's agents or its changes.
@@ -353,20 +368,33 @@ pub fn close_here(s: &mut AppState, tx: &mut Tx) -> bool {
 }
 
 /// D1-R101: ⌘1–⌘8 go to that tab, ⌘9 to the last, as in a browser (`key`: the tab, None = no such tab).
-fn go_to_tab(n: usize, key: String, shown: Option<Rc<Shown>>) -> Action {
-    let label = if n == 9 {
-        "Go to the last tab".to_owned()
-    } else {
-        format!("Go to tab {n}")
+fn go_to_tab(n: usize, key: String, name: &str, shown: Option<Rc<Shown>>) -> Action {
+    let label = match (n, name) {
+        (_, name) if !name.is_empty() => format!("Go to {name}"),
+        (9, _) => "Go to the last tab".to_owned(),
+        _ => format!("Go to tab {n}"),
     };
     let some = shown.is_some() && !key.is_empty();
     Action::new(format!("worktree.tab-{n}"), label, move |s, tx| {
         if let Some(shown) = &shown {
+            s.shell.pane = crate::ui::shell::sidebar::Pane::Main;
             go(s, tx, shown, &key);
         }
     })
     .keys(&[&format!("mod+{n}")])
     .when(move |_| some)
+}
+
+/// ⌘⇧] and ⌘⇧[: the next and previous tab, wrapping, as in a browser (from the pull requests, the first and
+/// the last).
+fn tab_steps(keys: &[String], here: &str, shown: Rc<Shown>) -> [Action; 2] {
+    use crate::actions::go;
+    let at = keys.iter().position(|k| k == here);
+    let keys = keys.to_vec();
+    go::pair((go::TAB_NEXT, go::TAB_PREVIOUS), "tab", keys.len(), at, |i| {
+        let (key, shown) = (keys[i].clone(), shown.clone());
+        Rc::new(move |s, tx| self::go(s, tx, &shown, &key))
+    })
 }
 
 /// D1-R99, browser-tab style: the tab follows the pointer along its group, the others slide

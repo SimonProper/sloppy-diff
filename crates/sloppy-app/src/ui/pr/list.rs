@@ -68,8 +68,6 @@ pub struct PrListProps<'a> {
     pub href: Rc<dyn Fn(u64) -> Location>,
     /// in the sidebar beside a PR
     pub compact: bool,
-    /// the main list's toolbar sticks this far under its scroll viewport's top: what's held there above it
-    pub sticky_top: f32,
     pub current: Option<u64>,
     pub worktree: Rc<dyn Fn(u64) -> Option<String>>,
 }
@@ -151,11 +149,15 @@ pub fn pr_list(s: &AppState, _cx: &mut rune::Cx<AppState>, which: ListSel, props
     let root = if compact {
         col().key(key.clone()).grow(1.0).min_h(0.0)
     } else {
+        // as tall as its rows, up to what the page leaves it: then the rows scroll under the toolbar, which stays
+        // (every column down to the scrolling one may shrink, so the scroll viewport is bounded)
         col()
             .key(key.clone())
             .w_full()
             .max_w(1536.0)
             .self_center()
+            .shrink()
+            .min_h(0.0)
             .px(space::EDGE)
             .py(16.0)
     }
@@ -166,6 +168,8 @@ pub fn pr_list(s: &AppState, _cx: &mut rune::Cx<AppState>, which: ListSel, props
         } else {
             let r = t.radius(Radius::Xxl);
             col()
+                .shrink()
+                .min_h(0.0)
                 .radius(r)
                 .border(1.0, t.line)
                 .fill(t.surface)
@@ -247,7 +251,7 @@ pub fn pr_list(s: &AppState, _cx: &mut rune::Cx<AppState>, which: ListSel, props
                 );
                 if let Some(i) = moved {
                     l.active = i;
-                    tx.scroll_into_view_in(list_key.clone(), format!("{list_key}/{i}"));
+                    reveal(tx, &list_key, i);
                 }
                 if entered && let Some(&n) = numbers.get(l.active) {
                     go(s, tx, href(n));
@@ -299,6 +303,11 @@ pub fn pr_list(s: &AppState, _cx: &mut rune::Cx<AppState>, which: ListSel, props
     );
     seg.label = Some("Pull requests".into());
     seg.keep_focus = true;
+    if !compact {
+        // the PR list's page has no mode row: All, To review and Mine are its places (⌃⌘H/L, H/L, g a/r/m)
+        s.actions.attach(seg.place_actions());
+        s.actions.attach(seg.goto_actions());
+    }
     seg.after = Some(count_after);
     if compact {
         seg.size = Size::Sm;
@@ -312,8 +321,6 @@ pub fn pr_list(s: &AppState, _cx: &mut rune::Cx<AppState>, which: ListSel, props
         // room), its corners concentric with the card's
         let r = space::inner_radius(r, 1.0);
         row()
-            .sticky_top(props.sticky_top)
-            .raise()
             .center_y()
             .gap(8.0)
             .mt(1.0)
@@ -330,13 +337,13 @@ pub fn pr_list(s: &AppState, _cx: &mut rune::Cx<AppState>, which: ListSel, props
         .role("listbox")
         .label("Pull requests")
         .padding(4.0);
-    if compact {
-        list = list
-            .grow(1.0)
-            .min_h(0.0)
-            .pb(16.0)
-            .scroll(ScrollSpec { stick_bottom: false });
+    list = if compact {
+        list.grow(1.0).min_h(0.0).pb(16.0)
+    } else {
+        // a border's width off the card's bottom, whose border a highlighted row would otherwise paint over
+        list.shrink().min_h(0.0).mb(1.0)
     }
+    .scroll(ScrollSpec { stick_bottom: false });
     if rows.is_empty() {
         let empty = if ls.query.text.trim().is_empty() {
             label(ls.view).1
@@ -374,12 +381,80 @@ pub fn pr_list(s: &AppState, _cx: &mut rune::Cx<AppState>, which: ListSel, props
         list = list.child(r.on_press_tx(move |s: &mut AppState, tx: &mut Tx| go(s, tx, to.clone())));
     }
 
+    s.actions
+        .attach(list_keys(which, compact, &list_key, &numbers, ls.active, &props));
+
     let body = col()
         .child(toolbar)
         .child(crate::ui::shell::pickers::rule())
         .child(list);
-    let body = if compact { body.grow(1.0).min_h(0.0) } else { body };
+    let body = if compact {
+        body.grow(1.0).min_h(0.0)
+    } else {
+        body.shrink().min_h(0.0)
+    };
     root.child(card(body))
+}
+
+/// The list's keys. The page's own list: `j` / `k`, ↓ / ↑ and ⌃⌘J / ⌃⌘K move the highlighted row (wrapping), ↵
+/// opens it, as the filter's ↑ ↓ ↵ do while it's typed in. Beside a pull request: ⌃⌘J / ⌃⌘K (and `j` / `k` with
+/// the sidebar's keyboard, ⌃h) open the next or previous one, as sessions and files step.
+fn list_keys(
+    which: ListSel,
+    compact: bool,
+    list_key: &str,
+    numbers: &Rc<Vec<u64>>,
+    active: usize,
+    props: &PrListProps,
+) -> Vec<crate::actions::Action> {
+    use crate::actions::{Action, Run, go as keys};
+    let n = numbers.len();
+    if compact {
+        let at = props.current.and_then(|c| numbers.iter().position(|&x| x == c));
+        let (numbers, href) = (numbers.clone(), props.href.clone());
+        return Vec::from(keys::pair(
+            (keys::ITEM_NEXT, keys::ITEM_PREVIOUS),
+            "pull request",
+            n,
+            at,
+            |i| {
+                let to = href(numbers[i]);
+                let run: Run = Rc::new(move |s: &mut AppState, tx: &mut Tx| go(s, tx, to.clone()));
+                run
+            },
+        ));
+    }
+    if n == 0 {
+        return Vec::new();
+    }
+    let highlight = |i: usize| -> Run {
+        let lk = list_key.to_owned();
+        Rc::new(move |s: &mut AppState, tx: &mut Tx| {
+            st(s, which).active = i;
+            reveal(tx, &lk, i);
+        })
+    };
+    let [next, previous] = keys::pair(
+        (keys::ITEM_NEXT, keys::ITEM_PREVIOUS),
+        "pull request",
+        n,
+        Some(active.min(n - 1)),
+        highlight,
+    );
+    let (numbers, href) = (numbers.clone(), props.href.clone());
+    let open = Action::new("prs.open", "Open the pull request", move |s, tx| {
+        let i = st(s, which).active;
+        if let Some(&n) = numbers.get(i) {
+            go(s, tx, href(n));
+        }
+    })
+    .keys(&["enter"]);
+    vec![next.keys(&["j", "down"]), previous.keys(&["k", "up"]), open]
+}
+
+/// The highlighted row into view in the list, which scrolls under its toolbar.
+fn reveal(tx: &mut Tx, list_key: &str, i: usize) {
+    tx.scroll_into_view(format!("{list_key}/{i}"));
 }
 
 fn pr_row(p: &PrSummary, compact: bool, worktree: Option<String>) -> El {

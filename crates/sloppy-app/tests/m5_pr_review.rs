@@ -161,7 +161,6 @@ fixture_only! {
             prs: Some(Some(Box::leak(prs.into_boxed_slice()))),
             href: std::rc::Rc::new(|_| Location::new(Route::Diff)),
             compact: false,
-            sticky_top: 0.0,
             current: None,
             worktree: std::rc::Rc::new(|_| None),
         };
@@ -189,20 +188,99 @@ fixture_only! {
         let y = |h: &Headless<AppState>, e: Option<Value>| e.unwrap_or_else(|| panic!("{}", h.tree()))["rect"][1].as_f64().unwrap();
         let body = y(&h, h.find_key("page-body"));
         // the rows as one, whichever view another test left in the pref `prs`
-        let (row, field) = (y(&h, h.find_key("pr-list/0/rows")), y(&h, h.find_key("pr-list/0/filter#field")));
-        h.scroll("page-body", -400.0);
+        let (row, field) = (y(&h, h.find_key("pr-list/0/rows/0")), y(&h, h.find_key("pr-list/0/filter#field")));
+        // the rows scroll, not the page
+        h.scroll("pr-list/0/rows", -400.0);
         h.settle();
         for _ in 0..3 {
             h.frame();
         }
-        let (row2, field2) = (y(&h, h.find_key("pr-list/0/rows")), y(&h, h.find_key("pr-list/0/filter#field")));
+        let (row2, field2) = (y(&h, h.find_key("pr-list/0/rows/0")), y(&h, h.find_key("pr-list/0/filter#field")));
         assert!(row2 < row - 5.0, "the rows scrolled: {row} -> {row2}");
         assert!(field2 >= body && field2 <= field, "the filter held at the top: {field} -> {field2}, body at {body}");
+        assert_eq!(field2, field, "the filter doesn't move at all: the page doesn't scroll");
+        let rows = y(&h, h.find_key("pr-list/0/rows"));
+        let first = y(&h, h.find_key("pr-list/0/rows/0"));
+        assert!(first < rows, "the first row went up under the filter, inside the list: {first} < {rows}");
     }
+
+    /// `j` / `k` on a list taller than the window scroll it: the highlighted row is shown whole, below the filter
+    /// held at the top, going down and back up.
+    #[test]
+    fn the_keys_scroll_the_highlighted_row_into_view() {
+        let _turn = PRS_PREF.lock().unwrap_or_else(|e| e.into_inner());
+        sloppy_core::init_for_tests();
+        sloppy_core::fixtures::enable();
+        sloppy_core::prefs().remove("prs");
+        let mut h = connect(Headless::new(AppState::default(), app_view, (1440.0, 240.0)));
+        h.rt.on_key = Some(window_key);
+        let mut to = Location::new(Route::Diff);
+        to.set("repo", "/fake");
+        to.set("pr", "");
+        h.rt.update(|s, tx| {
+            let b = s.shell.bridge().clone();
+            s.shell.navigate(to, Nav::default(), &b, tx);
+        });
+        h.settle();
+        for _ in 0..3 {
+            h.frame();
+        }
+        let rect = |h: &Headless<AppState>, k: &str| -> [f64; 4] {
+            let e = h.find_key(k).unwrap_or_else(|| panic!("no {k}"));
+            [0, 1, 2, 3].map(|i| e["rect"][i].as_f64().unwrap())
+        };
+        let shown = |h: &mut Headless<AppState>, i: usize| {
+            for _ in 0..20 {
+                h.frame();
+            }
+            let row = rect(h, &format!("pr-list/0/rows/{i}"));
+            let field = rect(h, "pr-list/0/filter#field");
+            let bottom = 240.0;
+            assert!(row[1] >= field[1] + field[3] && row[1] + row[3] <= bottom, "row {i} at {row:?}, filter {field:?}");
+        };
+        h.key("escape");
+        h.key("j");
+        h.key("j");
+        assert_eq!(h.state().pr.list.lists[0].active, 2);
+        shown(&mut h, 2);
+        h.key("k");
+        h.key("k");
+        shown(&mut h, 0);
+    }
+
+    /// Rows that fit: the card is as tall as they are, not the window, and nothing scrolls.
+    #[test]
+    fn a_short_list_is_as_tall_as_its_rows() {
+        sloppy_core::init_for_tests();
+        sloppy_core::fixtures::enable();
+        let mut h = connect(Headless::new(AppState::default(), app_view, (1440.0, 900.0)));
+        let mut to = Location::new(Route::Diff);
+        to.set("repo", "/fake");
+        to.set("pr", "");
+        h.rt.update(|s, tx| {
+            let b = s.shell.bridge().clone();
+            s.shell.navigate(to, Nav::default(), &b, tx);
+        });
+        h.settle();
+        for _ in 0..3 {
+            h.frame();
+        }
+        let rect = |k: &str| -> [f64; 4] {
+            let e = h.find_key(k).unwrap_or_else(|| panic!("no {k}"));
+            [0, 1, 2, 3].map(|i| e["rect"][i].as_f64().unwrap())
+        };
+        let (list, root) = (rect("pr-list/0/rows"), rect("pr-list/0"));
+        assert!(list[1] + list[3] < 600.0, "the rows' card ends under its rows, well above the window's end: {list:?}");
+        assert!(root[1] + root[3] < 900.0, "{root:?}");
+    }
+
+    /// The tests that write pref `prs` (one process-wide pref) run one at a time.
+    static PRS_PREF: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     /// PrList: the view pick persists in pref `prs`, and a fresh window starts on it.
     #[test]
     fn list_filter_persists_in_pref_prs() {
+        let _turn = PRS_PREF.lock().unwrap_or_else(|e| e.into_inner());
         sloppy_core::init_for_tests();
         sloppy_core::fixtures::enable();
         sloppy_core::prefs().remove("prs");
@@ -226,6 +304,51 @@ fixture_only! {
             h.frame();
         }
         assert_eq!(h.state().pr.list.lists[0].view, PrView::Review, "read back from the pref");
+    }
+
+    /// The PR list's keys, once Escape has left its filter: All, To review and Mine are the page's places (⌃⌘L, `g m`),
+    /// `j` / `k` move the highlighted row and ↵ opens it.
+    #[test]
+    fn the_list_moves_by_key() {
+        let _turn = PRS_PREF.lock().unwrap_or_else(|e| e.into_inner());
+        sloppy_core::init_for_tests();
+        sloppy_core::fixtures::enable();
+        sloppy_core::prefs().remove("prs");
+        let mut h = connect(Headless::new(AppState::default(), app_view, (1440.0, 900.0)));
+        h.rt.on_key = Some(window_key);
+        let mut to = Location::new(Route::Diff);
+        to.set("repo", "/fake");
+        to.set("pr", "");
+        h.rt.update(|s, tx| {
+            let b = s.shell.bridge().clone();
+            s.shell.navigate(to, Nav::default(), &b, tx);
+        });
+        h.settle();
+        for _ in 0..3 {
+            h.frame();
+        }
+        let list = |h: &Headless<AppState>| (h.state().pr.list.lists[0].view, h.state().pr.list.lists[0].active);
+        h.key("escape");
+        assert_eq!(list(&h), (PrView::All, 0));
+        h.key("j");
+        h.key("down");
+        assert_eq!(list(&h).1, 2);
+        h.key("k");
+        assert_eq!(list(&h).1, 1);
+        h.key("cmd+ctrl+l");
+        assert_eq!(list(&h).0, PrView::Review);
+        h.key("g");
+        h.key("m");
+        assert_eq!(list(&h).0, PrView::Mine);
+        h.key("g");
+        h.key("a");
+        h.key("j");
+        let picked = h.state().pr.list.lists[0].active;
+        assert_eq!(picked, 1);
+        h.key("enter");
+        let at = h.state().shell.navigating_to().cloned().unwrap_or_else(|| h.state().shell.location().clone());
+        assert!(!at.param("pr").is_empty(), "↵ opens the highlighted one: {}", at.to_href());
+        sloppy_core::prefs().remove("prs");
     }
 }
 

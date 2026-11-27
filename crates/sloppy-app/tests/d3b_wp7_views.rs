@@ -157,13 +157,13 @@ fn trigger_opens_the_menu_with_four_rows() {
     assert_eq!(trigger.expanded, Some(true));
     assert!(h.find_key("changes-toolbar/body").is_some());
     for s in [
-        "Layout", "Width", "Changes", "Keys", "Unified", "Split", "Max", "Full", "Lines", "Tokens", "Off", "Vim",
+        "Layout", "Width", "Changes", "Unified", "Split", "Max", "Full", "Lines", "Tokens",
     ] {
         assert!(by_text(&h, s).is_some(), "missing {s:?}");
     }
     // the labels sit in one column, left of their controls
     let x = |s| by_text(&h, s).unwrap().rect[0];
-    assert_eq!(x("Layout"), x("Keys"));
+    assert_eq!(x("Layout"), x("Changes"));
     assert!(x("Unified") > x("Layout"));
 }
 
@@ -197,11 +197,6 @@ fn tooltips_are_verbatim() {
         (
             "Tokens",
             "Highlight the changed tokens inside lines, and find reformatted code",
-        ),
-        ("Off", "Text fields type as usual"),
-        (
-            "Vim",
-            "Vim's normal mode in text fields, Esc to it. j and k move by the line on screen",
         ),
     ];
     for (label, tip) in tips {
@@ -296,17 +291,13 @@ fn long_lines_choice_sets_wrap_and_the_pref() {
     assert_eq!(prefs().get::<serde_json::Value>(keys::WRAP), None);
 }
 
+/// Vim's mode in text fields isn't built (the editor's hook is a stub), so the menu doesn't offer it.
 #[test]
-fn keys_choice_sets_vim_keys_and_the_pref() {
-    let _turn = prefs_turn();
-    let mut h = opened(Tb::default());
-    click_text(&mut h, "Vim");
-    assert!(h.state().vim_keys);
-    assert_eq!(prefs().get::<bool>(keys::VIM), Some(true));
-    click_text(&mut h, "Off");
-    assert!(!h.state().vim_keys);
-    // off removes the key (02 §8.3)
-    assert_eq!(prefs().get::<serde_json::Value>(keys::VIM), None);
+fn no_keys_choice_until_vim_fields_exist() {
+    let h = opened(Tb::default());
+    for s in ["Keys", "Vim"] {
+        assert!(by_text(&h, s).is_none(), "{s:?} is offered");
+    }
 }
 
 // ---------------------------------------------------------------- LayoutToggle

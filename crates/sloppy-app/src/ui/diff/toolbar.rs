@@ -48,7 +48,6 @@ pub fn changes_toolbar(
         0 => "Highlight the changed tokens inside lines, and find reformatted code".to_owned(),
         n => format!("Highlight the changed tokens inside lines, and find reformatted code. {n} formatting only"),
     };
-    let vim = s.vim_keys;
     let wrap = s.diff.wrap;
 
     let trigger = |_| {
@@ -99,21 +98,6 @@ pub fn changes_toolbar(
                 Rc::new(|s: &mut AppState, tx: &mut Tx, on| choose_wrap(s, tx, on)),
             )
         };
-        let vims = Segmented {
-            label: Some("Keys".into()),
-            ..Segmented::new(
-                vec![
-                    opt(false, "Off", "Text fields type as usual"),
-                    opt(
-                        true,
-                        "Vim",
-                        "Vim's normal mode in text fields, Esc to it. j and k move by the line on screen",
-                    ),
-                ],
-                vim,
-                Rc::new(|s: &mut AppState, _: &mut Tx, on| choose_vim(s, on)),
-            )
-        };
         let muted = t().muted;
         // 42.png: labels in a column on the left, the switches flush with the panel's right inset
         let entry = |label: &str, control: El| {
@@ -130,7 +114,6 @@ pub fn changes_toolbar(
             .child(entry("Width", segmented(widths)))
             .child(entry("Long lines", segmented(wraps)))
             .child(entry("Changes", segmented(modes)))
-            .child(entry("Keys", segmented(vims)))
     };
     popover(p, trigger, body)
 }
@@ -145,16 +128,6 @@ fn choose_wrap(s: &mut AppState, tx: &mut Tx, on: bool) {
         prefs().set(keys::WRAP, &true);
     } else {
         prefs().remove(keys::WRAP);
-    }
-}
-
-/// Old `chooseVim`: app-state `vim_keys`, and the `vim` pref `true` or absent (02 §4.4, §8.3).
-fn choose_vim(s: &mut AppState, on: bool) {
-    s.vim_keys = on;
-    if on {
-        prefs().set(keys::VIM, &true);
-    } else {
-        prefs().remove(keys::VIM);
     }
 }
 

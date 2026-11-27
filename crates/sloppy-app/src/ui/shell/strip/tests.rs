@@ -287,15 +287,46 @@ fn keyboard_cmd_digits_go_to_tabs() {
     // ⌘1 is the tab on screen: consumed, no navigation
     assert!(run(&mut h, |s, tx| crate::actions::dispatch(s, &ev('1', cmd), tx)));
     assert_eq!(going_to(&h), None);
-    assert!(!run(&mut h, |s, tx| crate::actions::dispatch(s, &ev('0', cmd), tx)));
     assert!(!run(&mut h, |s, tx| crate::actions::dispatch(s, &ev('3', cmd), tx)));
     let alt = Mods { alt: true, ..cmd };
     assert!(!run(&mut h, |s, tx| crate::actions::dispatch(s, &ev('9', alt), tx)));
+    // ⌘0 is the pull requests, left of tab 1
+    assert!(run(&mut h, |s, tx| crate::actions::dispatch(s, &ev('0', cmd), tx)));
+    assert!(going_to(&h).is_some_and(|to| to.contains("pr=")), "{:?}", going_to(&h));
+    h.rt.update(|s, _| s.shell.navigating_to = None);
     // ⌘9 is the last: `a`, which has an open session → its agents
     assert!(run(&mut h, |s, tx| crate::actions::dispatch(s, &ev('9', cmd), tx)));
     assert_eq!(
         going_to(&h).as_deref(),
         Some("/agents?repo=%2Ft%2Fstrip%2Fkeys&cwd=%2Ft%2Fstrip%2Fkeys-a")
+    );
+}
+
+/// ⌘⇧] and ⌘⇧[ step to the next and previous tab, wrapping; the Go menu runs the same actions by id.
+#[test]
+fn cmd_shift_brackets_step_through_the_tabs() {
+    use crate::actions::{go, run_id};
+    let main = "/t/strip/step";
+    let mut trees = three(main);
+    trees.push(tree(&format!("{main}-b"), false, vec![session("b")]));
+    let mut h = boot(main, Place::Tree { path: main.into() }, Some(trees), Some(vec![]));
+    h.rt.on_key = Some(crate::ui::shell::router::window_key);
+    let tabs = keys_shown(&h);
+    assert_eq!(tabs.len(), 3, "{tabs:?}");
+    h.key("cmd+shift+]");
+    let to = going_to(&h).unwrap_or_default();
+    assert!(to.ends_with(&tabs[1].replace('/', "%2F")), "next: {to}");
+    // vim's gt, the same
+    h.rt.update(|s, _| s.shell.navigating_to = None);
+    h.key("g");
+    h.key("t");
+    let to = going_to(&h).unwrap_or_default();
+    assert!(to.ends_with(&tabs[1].replace('/', "%2F")), "gt: {to}");
+    run(&mut h, |s, tx| run_id(s, tx, go::TAB_PREVIOUS));
+    let to = going_to(&h).unwrap_or_default();
+    assert!(
+        to.ends_with(&tabs[2].replace('/', "%2F")),
+        "the first wraps to the last: {to}"
     );
 }
 

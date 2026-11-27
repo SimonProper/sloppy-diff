@@ -109,8 +109,19 @@ pub fn worktree_strip(
 
     let prs_on = v.here == "prs";
     let count = v.prs.flatten().map_or(0, <[PrSummary]>::len);
+    // ⌘0: the pill left of tab 1, as tab 0
+    let to_prs = Action::new("strip.prs", "Pull requests", {
+        let shown = shown.clone();
+        move |s, tx| {
+            s.shell.pane = crate::ui::shell::sidebar::Pane::Main;
+            go(s, tx, &shown, "prs")
+        }
+    })
+    .keys(&["mod+0"])
+    .when(move |_| !prs_on);
     let prs_button = pill(prs_on, false)
         .key("strip-prs")
+        .help(to_prs.tooltip(s))
         .on_press_tx({
             let shown = shown.clone();
             move |s: &mut AppState, tx: &mut Tx| go(s, tx, &shown, "prs")
@@ -160,8 +171,11 @@ pub fn worktree_strip(
         .child(el().pin(Some(0.0), None, Some(0.0), Some(0.0)).h(1.0).fill(th.line));
     s.actions.attach((1..=9).map(|n| {
         let key = if n == 9 { v.keys.last() } else { v.keys.get(n - 1) };
-        go_to_tab(n, key.cloned().unwrap_or_default(), key.map(|_| shown.clone()))
+        let name = key.map(|k| v.name_of(k)).unwrap_or_default();
+        go_to_tab(n, key.cloned().unwrap_or_default(), &name, key.map(|_| shown.clone()))
     }));
+    s.actions.attach(tab_steps(&v.keys, &v.here, shown.clone()));
+    s.actions.attach([to_prs]);
     depth(drag_region(bar), Depth::Strip)
 }
 
@@ -348,7 +362,11 @@ pub(super) fn closer(shown: &Rc<Shown>, on: bool, name: &str, key: &str) -> El {
         .hover_group()
         .hover(th.subtle)
         .label(format!("Close the tab of {name}"))
-        .help("Close the tab, the worktree stays  ⌘W")
+        .help(if on {
+            "Close the tab, the worktree stays  ⌘W"
+        } else {
+            "Close the tab, the worktree stays"
+        })
         .on_press_tx(move |s: &mut AppState, tx: &mut Tx| close(s, tx, &shown, &k))
         .child(icon(Icon::Close, 10.0, th.faint).group_color(th.fg));
     // ponytail: no keyboard-focus reveal on the others (`focus-visible`); Rune's group opacity is hover-only

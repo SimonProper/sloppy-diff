@@ -37,6 +37,11 @@ pub(super) fn dot(c: Color) -> El {
     el().size(6.0, 6.0).radius(3.0).fill(c)
 }
 
+/// Whether the mode bar shows the Agents and comparisons row: the tab's place switch, else its views are.
+pub(super) fn has_modes(d: &Derived) -> bool {
+    !d.data.branches.is_empty() && !d.read_only() && d.place() != Place::Prs
+}
+
 pub(super) fn mode_bar(s: &AppState, d: &Derived, width: f32) -> El {
     let t = t();
     let wide = width >= 1351.0;
@@ -48,7 +53,7 @@ pub(super) fn mode_bar(s: &AppState, d: &Derived, width: f32) -> El {
         .px(space::EDGE)
         .gap(if wide { 8.0 } else { 6.0 });
     if !d.data.branches.is_empty() {
-        if !d.read_only() && d.place() != Place::Prs {
+        if has_modes(d) {
             let options = modes(d.own_pr())
                 .into_iter()
                 .map(|(value, label)| Opt {
@@ -59,6 +64,8 @@ pub(super) fn mode_bar(s: &AppState, d: &Derived, width: f32) -> El {
                 .collect();
             let mut seg = Segmented::new(options, tab_of(d.mode), Rc::new(set_mode));
             seg.label = Some("Agents and comparisons".into());
+            s.actions.attach(seg.place_actions());
+            s.actions.attach(seg.goto_actions());
             bar = bar.child(segmented(seg));
         }
         bar = bar.child(

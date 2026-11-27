@@ -424,6 +424,8 @@ pub fn session_view(s: &AppState, cx: &mut Cx<AppState>, mut props: SessionViewP
         .attach([crate::actions::Action::new("session.stop", "Stop", |s, _| stop(s))
             .keys(&["super+period"])
             .when(is_running)]);
+    // the transcript keeps no offset of its own: ⌃d / ⌃u go a page there
+    s.actions.attach(crate::actions::go::scroll(&prefix, None));
     // what scrolls ends above the field, by the field's height
     let scroller = transcript(Transcript {
         key: prefix.clone(),

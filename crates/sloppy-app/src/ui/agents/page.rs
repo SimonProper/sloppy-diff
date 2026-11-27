@@ -35,7 +35,7 @@ pub struct AgentsUi {
     /// `follow_worktrees(repo, fetch = true)` while the page is shown; unused, the strip's is shared (module doc)
     pub live: LiveQuery<WorktreeSnapshot>,
     pub failure: String,
-    /// the ⌘K palette is open
+    /// the ⌘O session finder is open
     pub finding: bool,
     /// pref `agents-terminal == "open"`
     pub terminal: bool,
@@ -348,7 +348,7 @@ pub fn set_task(s: &mut AppState, text: &str) {
 
 // ---- keys (R92)
 
-/// R92: ⌘K finds a session (global, so it closes the finder it opened), ⌘N starts one where you are. ⌘J is the
+/// R92: ⌘O finds a session, to open it (global, so it closes the finder it opened; ⌘K is the window's palette), ⌘N starts one where you are. ⌘J is the
 /// terminal panel's (`terminal_panel::toggle`); ⌘. is the SessionView's.
 fn page_actions() -> [Action; 2] {
     let find = Action::new("agents.find", "Find a session", |s, _| {
@@ -357,7 +357,7 @@ fn page_actions() -> [Action; 2] {
         s.agents.query.focused = s.agents.finding;
         s.agents.picked = 0;
     })
-    .keys(&["mod+k"]);
+    .keys(&["mod+o"]);
     let new = Action::new("agents.new", "New session here", |s, tx| {
         let Some(p) = page_of(s) else { return };
         let (repo, cwd) = (p.repo, p.cwd);
@@ -366,6 +366,18 @@ fn page_actions() -> [Action; 2] {
     .keys(&["mod+n"])
     .when(|s| page_of(s).is_some());
     [find, new]
+}
+
+/// `i`, as vim's insert: back into the reply field, or the composer's.
+fn type_here(session: bool) -> Action {
+    Action::new("field.focus", "Type here", move |s, _| {
+        s.shell.pane = crate::ui::shell::sidebar::Pane::Main;
+        match session {
+            true => s.agents.session_view.field.focus(),
+            false => s.agents.field.focus(),
+        }
+    })
+    .keys(&["i"])
 }
 
 // ---- view (R84)
@@ -516,9 +528,32 @@ pub fn agents_page(s: &AppState, cx: &mut Cx<AppState>) -> El {
     }
     let [find, new] = page_actions();
     let (find_file, close_file) = browse::actions(&p.cwd, "", Default::default());
-    s.actions.attach_global([find, find_file, terminal_panel::toggle()]);
+    s.actions
+        .attach_global([find, find_file, terminal_panel::toggle(), terminal_panel::enter()]);
     s.actions.attach([new, close_file]);
+    s.actions.attach(session_steps(&p));
+    s.actions.attach([type_here(p.session.is_some())]);
     root
+}
+
+/// ⌃⌘J / ⌃⌘K: the session below or above in the sidebar, every worktree's in its order, wrapping.
+fn session_steps(p: &Page) -> [Action; 2] {
+    use crate::actions::go;
+    let list: Vec<SessionSummary> = p
+        .trees
+        .iter()
+        .flat_map(|t| t.tree.sessions.iter().filter(|x| x.open))
+        .cloned()
+        .collect();
+    let at = p.session.as_ref().and_then(|id| list.iter().position(|x| &x.id == id));
+    go::pair((go::ITEM_NEXT, go::ITEM_PREVIOUS), "session", list.len(), at, |i| {
+        let (repo, x) = (p.repo.clone(), list[i].clone());
+        Rc::new(move |s, tx| {
+            // its row in view, in a sidebar longer than the window
+            tx.scroll_into_view(format!("agents-page/row/{}", x.id));
+            show(s, tx, &repo, &x)
+        })
+    })
 }
 
 /// The settings form and the composer scroll in the middle column; SessionView scrolls itself.
@@ -581,6 +616,8 @@ fn bar(s: &AppState, p: &Page, width: f32) -> El {
         }),
     );
     seg.label = Some("Agents and comparisons".into());
+    s.actions.attach(seg.place_actions());
+    s.actions.attach(seg.goto_actions());
     let look = Look {
         size: Size::Lg,
         pressed: s.agents.editing.is_some(),
