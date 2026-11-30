@@ -60,6 +60,7 @@ impl Case {
             resume: None,
             schema: None,
             thinking: false,
+            user_settings: false,
             cancel: CancellationToken::new(),
             on_spawn_error: Box::new(move |_| {
                 calls.fetch_add(1, Ordering::SeqCst);
@@ -114,6 +115,7 @@ fn l1_restrictions_partial_messages_content_and_usage() {
             model: Some("claude-model".into()),
             resume: Some("previous-session".into()),
             thinking: true,
+            user_settings: false,
             schema: Some(SCHEMA),
             ..case.options()
         })
@@ -201,6 +203,7 @@ fn argv_is_exact_and_ordered() {
             dirs: vec![root.clone(), "/b".into(), "/a".into(), "/b".into()],
             system: Some("Sys".into()),
             thinking: true,
+            user_settings: false,
             model: Some("opus".into()),
             effort: Some("high".into()),
             resume: Some("s1".into()),

@@ -54,16 +54,21 @@ every upstream commit. Feature specs live in `specs/`.
   the plugins' skills. Its bundled skills (`/simplify`, `/code-review`) are marked like its commands, so they're
   offered only at the message's start, though the model could load them from anywhere.
 - Not sent to Claude Code for real yet: seen in a still on fixtures only.
+- A chat offers only the skills, even at a message's start: its first message goes after the diff's context, where
+  a command never runs. It runs in its own folder, so a repo's own skills may be offered and missing there. For the
+  user's skills and plugins, chats load the user's settings, their hooks and CLAUDE.md with them.
 
 ## Rune limitations worked around
 - Hover ignores what covers the pointer; layers mark what's under them inert while the pointer is on them.
+  A field's `@` and `/` menu doesn't: inert drops the focus inside it, and the field must keep it. What's under
+  that menu can light on hover through it.
 - A `.scroll()` element's own bottom padding isn't scrollable extent; padding goes on a column inside it.
-- Inline SVG diagrams render as one raster per state (no live SVG): no hover glide or part tooltips, and parts open
-  by pointer only.
-- Markdown list items and quotes grow from no width, so in a box as wide as its content they wrap a word a line; a
 - The wheel goes to the innermost viewport under the pointer even when it has nothing to scroll, so over
   `rune::auto_grow`'s field the page around it didn't scroll. `primitives::auto_grow` is a viewport only while its
   field is taller than its cap.
+- Inline SVG diagrams render as one raster per state (no live SVG): no hover glide or part tooltips, and parts open
+  by pointer only.
+- Markdown list items and quotes grow from no width, so in a box as wide as its content they wrap a word a line; a
   user message with one fills its 85% instead of fitting its text (`ui/chat/user_message.rs`).
 - A picture that's `w_full().max_w(..)` in a column (kit Markdown's images) has its height counted from the
   unclamped width, leaving a blank under the column; `ui/chat/markdown.rs` puts each image in a row.

@@ -24,6 +24,7 @@ fn opts(d: &std::path::Path, cancel: CancellationToken) -> AgentOptions {
         resume: None,
         schema: None,
         thinking: false,
+        user_settings: false,
         cancel,
         on_spawn_error: Box::new(|_| {}),
     }

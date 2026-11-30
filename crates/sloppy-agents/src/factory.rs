@@ -231,6 +231,7 @@ async fn ask(
         resume: None,
         schema,
         thinking: false,
+        user_settings: false,
         cancel: stop.clone(),
         on_spawn_error: Box::new(|_| {}),
     })

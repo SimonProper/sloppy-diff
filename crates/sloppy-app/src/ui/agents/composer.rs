@@ -12,7 +12,7 @@ use super::page::{Page, act, label, open};
 use super::pickers::{PickersProps, agent_pickers};
 use crate::AppState;
 use crate::ui::chat::composer;
-use crate::ui::chat::editor::field::{ChatFieldOpts, chat_field};
+use crate::ui::chat::editor::field::{ChatFieldOpts, Commands, Frame, chat_field};
 use crate::ui::shell::{RefPickerProps, RefTab, ref_pill_picker};
 use crate::ui::visual::primitives::depth;
 use crate::ui::visual::{Depth, Opt, PillSelect, Spinner, pill_select, spinner, t, ty};
@@ -197,7 +197,11 @@ pub fn new_session(s: &AppState, cx: &mut Cx<AppState>, p: &Page) -> El {
             action: Some("Start".into()),
             // not while j / k step through the sidebar (⌃h): a focused field would take the next j
             autofocus: s.shell.pane == crate::ui::shell::sidebar::Pane::Main,
-            commands: true,
+            commands: Commands::All,
+            frame: Some(Frame {
+                key: "agents-page/composer".into(),
+                radius: composer::RADIUS,
+            }),
             bare: true,
             on_send: Some(Rc::new(move |s: &mut AppState, _: &mut Tx, text: String| {
                 start(s, repo.clone(), tgt.clone(), base.clone(), text)

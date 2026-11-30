@@ -81,6 +81,8 @@ pub struct AgentOptions {
     pub schema: Option<&'static str>,
     /// Claude only
     pub thinking: bool,
+    /// Claude only: the user's settings too (their skills, plugins and hooks), not only the project's
+    pub user_settings: bool,
     /// the old AbortSignal
     pub cancel: CancellationToken,
     pub on_spawn_error: Box<dyn FnOnce(std::io::Error) + Send>,

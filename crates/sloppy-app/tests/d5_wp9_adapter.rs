@@ -8,9 +8,12 @@ use rune::{Block, Cx, El, Ime, Mark};
 use sloppy_app::AppState;
 use sloppy_app::testing::Headless;
 use sloppy_app::ui::chat::editor::doc::{Doc, Kind};
+use sloppy_app::ui::chat::composer::frame as composer_frame;
+use sloppy_app::ui::visual::primitives::popover::{PopoverStack, pointer_over};
+use sloppy_app::ui::chat::editor::field::Commands;
 use sloppy_app::ui::chat::editor::markdown::{parse, serialize};
 use sloppy_app::ui::chat::editor::vim::{Mode, Vim};
-use sloppy_app::ui::chat::{ChatFieldOpts, EditorOpts, EditorState, chat_field, editor};
+use sloppy_app::ui::chat::{ChatFieldOpts, Composer, EditorOpts, EditorState, chat_field, composer, editor};
 
 /// What the view builds, per test.
 #[derive(Clone, Default)]
@@ -18,13 +21,17 @@ struct Conf {
     ask: bool,
     language: Option<String>,
     people: bool,
-    commands: bool,
+    commands: Commands,
     autofocus: bool,
     busy: bool,
     stop: bool,
     escape: bool,
     tab: bool,
     key: String,
+    /// in a composer at the bottom of a 360 pt column at the window's right edge, as the chats panel's
+    docked: bool,
+    /// a pressable row after the field, under where its menu hangs
+    after: bool,
 }
 
 thread_local! {
@@ -94,6 +101,8 @@ fn view(_: &AppState, _: &mut Cx<AppState>) -> El {
                     .stop
                     .then(|| -> Rc<dyn Fn(&mut AppState, &mut rune::Tx)> { Rc::new(|_, _| log("stop".into())) }),
                 on_change: Some(change),
+                bare: c.docked,
+                frame: c.docked.then(|| composer_frame("dock")),
                 ..Default::default()
             },
         )
@@ -108,6 +117,7 @@ fn view(_: &AppState, _: &mut Cx<AppState>) -> El {
                 language: c.language.clone(),
                 people: c.people,
                 commands: c.commands,
+                frame: None,
                 autofocus: c.autofocus,
                 on_send: Some(send),
                 on_tab: tab,
@@ -117,7 +127,39 @@ fn view(_: &AppState, _: &mut Cx<AppState>) -> El {
             },
         )
     };
-    rune::col().w(600.0).child(field)
+    // the popovers' overlay layer, last at the root, as the window's (`ui::shell::router`)
+    let body = match c.docked {
+        true => {
+            rune::row()
+                .w(800.0)
+                .justify_end()
+                .child(
+                    rune::col()
+                        .key("dock")
+                        .w(360.0)
+                        .h(600.0)
+                        .justify_end()
+                        .child(composer(Composer {
+                            key: "dock".into(),
+                            children: vec![field],
+                            ..Default::default()
+                        })),
+                )
+        }
+        false => rune::col().w(600.0).child(field).children(c.after.then(|| {
+            rune::el()
+                .key("after")
+                .w_full()
+                .h(200.0)
+                .on_press(|_: &mut AppState| log("after".into()))
+        })),
+    };
+    // the page goes inert while the pointer's on a popover, as the window's (`ui::shell::router`)
+    let body = match pointer_over(|k| k.ends_with("/body")) {
+        true => body.inert(),
+        false => body,
+    };
+    rune::col().child(body).children(PopoverStack::layer())
 }
 
 fn mount(md: &str, conf: Conf) -> Headless<AppState> {
@@ -602,10 +644,13 @@ fn escape_dismisses_the_menu_before_on_escape() {
 
 // ---------------------------------------------------------------- `/` commands
 
-fn command_field(commands: bool) -> Headless<AppState> {
+fn command_field(commands: Commands) -> Headless<AppState> {
+    // a field that offers commands is always in a composer
     let mut h = focused(
         "",
         Conf {
+            ask: true,
+            docked: true,
             commands,
             ..Conf::default()
         },
@@ -629,7 +674,7 @@ fn command_field(commands: bool) -> Headless<AppState> {
 
 #[test]
 fn a_slash_starting_the_field_offers_commands_and_return_types_the_name() {
-    let mut h = command_field(true);
+    let mut h = command_field(Commands::All);
     h.type_text("/co");
     assert_eq!(
         items(&mut h),
@@ -644,7 +689,7 @@ fn a_slash_starting_the_field_offers_commands_and_return_types_the_name() {
     h.type_text("keep the plan");
     assert_eq!(st().value(), "/compact keep the plan");
     // a name the agent reads back as typed: markdown doesn't escape it
-    let mut h = command_field(true);
+    let mut h = command_field(Commands::All);
     h.type_text("/my");
     h.key("tab");
     assert_eq!(st().value(), "/my_skill ");
@@ -652,7 +697,7 @@ fn a_slash_starting_the_field_offers_commands_and_return_types_the_name() {
 
 #[test]
 fn a_slash_further_in_offers_skills_only_and_a_path_offers_none() {
-    let mut h = command_field(true);
+    let mut h = command_field(Commands::All);
     h.type_text("see /co");
     assert_eq!(
         items(&mut h),
@@ -661,20 +706,20 @@ fn a_slash_further_in_offers_skills_only_and_a_path_offers_none() {
     );
     h.key("enter");
     assert_eq!(st().value(), "see /plugin:compare ");
-    let mut h = command_field(true);
+    let mut h = command_field(Commands::All);
     h.type_text("first line");
     h.key("enter");
     h.type_text("/my");
     assert_eq!(items(&mut h), ["/my_skill"], "a line's start");
     for path in ["/co/", "src/co", "see a/co"] {
-        let mut h = command_field(true);
+        let mut h = command_field(Commands::All);
         h.type_text(path);
         assert!(items(&mut h).is_empty(), "a path: {path}");
     }
-    let mut h = command_field(false);
+    let mut h = command_field(Commands::None);
     h.type_text("/co");
     assert!(items(&mut h).is_empty(), "not an agent's field");
-    let mut h = command_field(true);
+    let mut h = command_field(Commands::All);
     h.type_text("/co");
     h.key("escape");
     assert!(items(&mut h).is_empty(), "dismissed");
@@ -682,8 +727,61 @@ fn a_slash_further_in_offers_skills_only_and_a_path_offers_none() {
 }
 
 #[test]
+fn a_chat_offers_skills_only_even_at_the_start() {
+    // its first message goes after the diff's context, where Claude Code's own commands never run
+    let mut h = command_field(Commands::Skills);
+    h.type_text("/");
+    assert_eq!(
+        items(&mut h),
+        [
+            "/my_skill",
+            "/some-plugin-with-a-long-name:and-a-skill-with-a-longer-one",
+            "/plugin:compare"
+        ]
+    );
+}
+
+#[test]
+fn a_docked_field_s_commands_menu_is_the_card_s_width_over_it() {
+    // the chats panel clips what runs past its edge: the menu is as wide as the composer's card, no wider
+    let mut h = focused(
+        "",
+        Conf {
+            ask: true,
+            commands: Commands::Skills,
+            docked: true,
+            ..Conf::default()
+        },
+    );
+    h.state_mut().agents.commands.current = Some(vec![sloppy_core::types::SlashCommand {
+        name: "design-manual".into(),
+        description: "The team's Software Design Manual, principles for what to build and how to build it".into(),
+        ..Default::default()
+    }]);
+    h.type_text("/");
+    assert_eq!(items(&mut h), ["/design-manual"]);
+    h.frame();
+    let rect = |key: &str| {
+        let e = h.find_key(key).unwrap_or_else(|| panic!("no {key}"));
+        [0, 1, 2, 3].map(|i| e["rect"][i].as_f64().unwrap() as f32)
+    };
+    let (card, menu) = (rect("dock/composer/card"), rect("editor/mention/body"));
+    assert_eq!(
+        [menu[0], menu[2]],
+        [card[0], card[2]],
+        "the card's width: menu {menu:?}, card {card:?}"
+    );
+    let gap = card[1] - (menu[1] + menu[3]);
+    assert!((8.0..=16.0).contains(&gap), "a gap over the card: {gap}");
+    // shaped as the card: its inset, rows as pills concentric with its corners (24 radius, 12 in)
+    let row = rect("mention/0");
+    assert_eq!(row[0] - menu[0], 12.0, "the card's inset");
+    assert!(row[3] >= 24.0, "a row tall enough for its 12 radius: {}", row[3]);
+}
+
+#[test]
 fn a_long_command_and_description_stay_inside_the_menu() {
-    let mut h = command_field(true);
+    let mut h = command_field(Commands::All);
     // the same name once more, with nothing beside it
     let listed = h.state_mut().agents.commands.current.as_mut().unwrap();
     let mut alone = listed[4].clone();
@@ -695,7 +793,7 @@ fn a_long_command_and_description_stay_inside_the_menu() {
         let e = h.find_key(key).unwrap_or_else(|| panic!("no {key}"));
         [0, 1, 2, 3].map(|i| e["rect"][i].as_f64().unwrap() as f32)
     };
-    let menu = rect(&h, "editor/mention");
+    let menu = rect(&h, "editor/mention/body");
     let rows = [0, 1, 2].map(|i| rect(&h, &format!("mention/{i}")));
     for [x, _, w, height] in rows {
         assert!(x >= menu[0] && x + w <= menu[0] + menu[2], "a row fits the menu");
@@ -710,7 +808,7 @@ fn a_long_command_and_description_stay_inside_the_menu() {
 
 #[test]
 fn all_the_commands_are_listed_and_the_picked_one_is_scrolled_to() {
-    let mut h = command_field(true);
+    let mut h = command_field(Commands::All);
     let many: Vec<_> = (0..30)
         .map(|i| sloppy_core::types::SlashCommand {
             name: format!("skill-{i:02}"),
@@ -804,6 +902,46 @@ fn the_field_key_ends_with_field_and_focus_applies_next_frame() {
 }
 
 #[test]
+fn the_menu_is_over_what_follows_the_field() {
+    // in the window's overlay layer: a row after the field, as a comment's chips, neither covers it nor takes
+    // its press
+    let mut h = focused(
+        "",
+        Conf {
+            after: true,
+            ..Conf::default()
+        },
+    );
+    h.state_mut().threads.mentionable.files = vec!["src/a.ts".into(), "src/b.ts".into()];
+    h.type_text("@");
+    assert_eq!(items(&mut h).len(), 2);
+    let (row, after) = (h.find_key("mention/1").unwrap(), h.find_key("after").unwrap());
+    let (r, a) = (&row["rect"], &after["rect"]);
+    assert!(r[1].as_f64() > a[1].as_f64(), "the row is over the one after the field");
+    h.click("mention/1");
+    assert!(!logged().iter().any(|l| l == "after"), "{:?}", logged());
+    assert_eq!(st().edit.pills().count(), 1, "the file went in");
+}
+
+#[test]
+fn the_pointer_on_the_menu_leaves_the_field_focused() {
+    // after dragging lines, the pointer rests where the comment's menu opens: the page under a popover goes inert,
+    // and inert drops focus, so the menu doesn't cover the page
+    let mut h = command_field(Commands::Skills);
+    h.type_text("/");
+    assert!(!items(&mut h).is_empty());
+    let (x, y) = h.rt.find("mention/0").unwrap();
+    h.rt.pointer_move(x, y);
+    for _ in 0..3 {
+        h.frame();
+    }
+    assert!(st().edit.focused, "the field kept the focus");
+    h.type_text("my");
+    assert_eq!(st().value(), "/my");
+    assert_eq!(items(&mut h), ["/my_skill"]);
+}
+
+#[test]
 fn the_key_prop_keys_the_field_and_its_menu() {
     let mut h = focused(
         "",
@@ -815,7 +953,7 @@ fn the_key_prop_keys_the_field_and_its_menu() {
     assert!(h.find_key("chat-dock/t1#field").is_some_and(|e| e["focused"] == true));
     h.state_mut().threads.mentionable.files = vec!["src/a.ts".into()];
     h.type_text("@a");
-    assert!(h.find_key("chat-dock/t1/mention").is_some());
+    assert!(h.find_key("chat-dock/t1/mention/body").is_some());
     assert_eq!(st().mention.items.len(), 1, "the adapter fills the menu's items");
 }
 

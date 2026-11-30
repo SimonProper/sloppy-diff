@@ -84,6 +84,16 @@ fn popover_placement() {
         place(b(200.0, 232.0, 780.0, 812.0), (160.0, 200.0), win, side, align, 6.0),
         (34.0, 592.0)
     );
+    // over the trigger (a field's menu), under it when there's no room above
+    let side = PopoverSide::Top;
+    assert_eq!(
+        place(b(100.0, 500.0, 600.0, 700.0), (400.0, 120.0), win, side, align, 8.0),
+        (100.0, 472.0)
+    );
+    assert_eq!(
+        place(b(100.0, 500.0, 40.0, 140.0), (400.0, 120.0), win, side, align, 8.0),
+        (100.0, 148.0)
+    );
 }
 
 // ---------------------------------------------------------------- 9.6 Popover dismiss

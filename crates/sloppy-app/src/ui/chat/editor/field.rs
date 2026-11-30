@@ -6,9 +6,7 @@
 
 use std::rc::Rc;
 
-use rune::{
-    Align, El, Key, KeyEvent, RichStyle, ScrollSpec, Side, TextEdit, TextStyle, Tx, col, el, row, text, text_input,
-};
+use rune::{El, Key, KeyEvent, RichStyle, ScrollSpec, TextEdit, TextStyle, Tx, col, el, row, text, text_input};
 use sloppy_chat::{Mention, MentionKind};
 
 use super::adapter::{KeyOut, LineMap};
@@ -18,7 +16,8 @@ use super::mentions::MentionMenu;
 use super::vim::{Mode, Vim};
 use crate::AppState;
 use crate::ui::chat::composer;
-use crate::ui::visual::primitives::{auto_grow, shadows};
+use crate::ui::visual::primitives::popover::{PopoverProps, PopoverSide, popover};
+use crate::ui::visual::primitives::{auto_grow, depth};
 use crate::ui::visual::{Depth, Icon, Radius, Spinner, alpha, icon, mix_oklab, spinner, t, ty};
 
 /// One rich field: the `Doc` (source of truth), its `TextEdit` projection and what TextEdit can't hold.
@@ -81,8 +80,10 @@ pub struct EditorOpts {
     pub language: Option<String>,
     /// `@` offers people too, not only files (D5-R119)
     pub people: bool,
-    /// a `/` starting the field offers the agent's commands and skills (`s.agents.commands`)
-    pub commands: bool,
+    /// what a `/` offers of `s.agents.commands`
+    pub commands: Commands,
+    /// the box the field sits in, which its `@` and `/` menu opens over; none, it hangs under the field
+    pub frame: Option<Frame>,
     pub autofocus: bool,
     /// ⌘↵, with `value()`
     pub on_send: Option<Rc<dyn Fn(&mut AppState, &mut Tx, String)>>,
@@ -94,6 +95,26 @@ pub struct EditorOpts {
     pub on_escape: Option<Rc<dyn Fn(&mut AppState, &mut Tx)>>,
     /// after each typed change, with `value()` (D5-R121: the old bound `value`); never for `set_value`
     pub on_change: Option<Rc<dyn Fn(&mut AppState, &mut Tx, String)>>,
+}
+
+/// The box around a field (a composer's card, a comment's box): its `@` and `/` menu opens over it, as wide and as
+/// round.
+#[derive(Clone, Debug)]
+pub struct Frame {
+    /// the box's, an ancestor of the field
+    pub key: String,
+    pub radius: f32,
+}
+
+/// What a field's `/` offers.
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+pub enum Commands {
+    #[default]
+    None,
+    /// an agent's: Claude Code's own commands at a message's start, skills anywhere
+    All,
+    /// a chat's: its first message goes after the diff's context, where a command never runs
+    Skills,
 }
 
 type Lens = Rc<dyn for<'a> Fn(&'a mut AppState) -> &'a mut EditorState>;
@@ -121,7 +142,7 @@ struct Keys {
     lens: Lens,
     language: Option<String>,
     people: bool,
-    commands: bool,
+    commands: Commands,
     on_send: Notify,
     on_tab: Option<Rc<dyn Fn(&mut AppState, &mut Tx) -> bool>>,
     on_shift_tab: Option<Rc<dyn Fn(&mut AppState, &mut Tx) -> bool>>,
@@ -172,10 +193,13 @@ impl Keys {
     /// The menu's items for the caret's `@`, from the page's candidates.
     fn refresh(&self, s: &mut AppState) {
         let all = s.threads.mentionable.clone();
-        let commands = match self.commands {
-            true => s.agents.commands.current.clone().unwrap_or_default(),
-            false => vec![],
+        let mut commands = match self.commands {
+            Commands::None => vec![],
+            _ => s.agents.commands.current.clone().unwrap_or_default(),
         };
+        if self.commands == Commands::Skills {
+            commands.retain(|c| !c.builtin);
+        }
         (self.lens)(s).refresh_mention(&all, self.people, &commands);
     }
 
@@ -261,6 +285,7 @@ pub fn editor(
     let th = t();
     let key = field_key(&o.key);
     let people = o.people;
+    let frame = o.frame;
     let spans = st.decorations(o.language.as_deref());
     let keys = Rc::new(Keys {
         lens: lens.clone(),
@@ -307,26 +332,39 @@ pub fn editor(
     }
     // `rows` lines of 22 tall, growing to 480 (the old min(50vh, 480): Rune has no viewport units here), then
     // scrolling
-    let mut out = col()
+    let out = col()
         .w_full()
         .min_w(0.0)
         .child(auto_grow(&key, input, o.rows.max(1) as f32 * 22.0, 480.0));
-    if st.edit.focused
-        && let Some(at) = st.open_mention()
-    {
+    // built closed too: a popover forgets itself when it's built closed, and would stay in the overlay layer
+    let open = st.open_mention().filter(|_| st.edit.focused).map(|at| {
         let items = st.mention.items.clone();
-        let picked = st.mention.picked.min(items.len() - 1);
-        out = out.child(mention_menu(&key, picked, at.from, items, keys));
-    }
-    out
+        (st.mention.picked.min(items.len() - 1), at.from, items)
+    });
+    out.child(mention_menu(&key, frame, open, keys))
 }
 
-/// The `@` popup (50 §7.6). Rune can't give the `@`'s rect, so it hangs under the field, flipping above it
-/// when there's no room. The `/` popup is the same one, over the field.
-fn mention_menu(field: &str, picked: usize, from: usize, items: Vec<Mention>, keys: Rc<Keys>) -> El {
+/// The `@` and `/` popup (50 §7.6), a `popover`: in the window's overlay layer, so nothing after the field draws
+/// over it and no panel around it clips it. Rune can't give the `@`'s rect: it opens over the field's `frame`, as
+/// wide and as round, flipping under it when there's no room; without one it hangs under the field.
+fn mention_menu(
+    field: &str,
+    frame: Option<Frame>,
+    open: Option<(usize, usize, Vec<Mention>)>,
+    keys: Rc<Keys>,
+) -> El {
     let th = t();
-    // commands come with a sentence, not a folder
-    let wide = items.iter().any(|m| m.kind == MentionKind::Command);
+    let is_open = open.is_some();
+    let (picked, from, items) = open.unwrap_or_default();
+    // Shaped as the box it opens over: its radius, and rows as pills concentric with its corners (24 pt ones
+    // `INSET` in, as a composer card's pickers)
+    let (radius, inset, row_radius, row_px) = match &frame {
+        Some(f) => {
+            let inset = (f.radius - 12.0).max(4.0);
+            (f.radius, inset, f.radius - inset, 10.0)
+        }
+        None => (8.0, 4.0, 6.0, 8.0),
+    };
     let rows = items.into_iter().enumerate().map(|(i, m)| {
         let on = i == picked;
         let label = text(m.label.clone())
@@ -359,8 +397,8 @@ fn mention_menu(field: &str, picked: usize, from: usize, items: Vec<Mention>, ke
             .label(m.text.clone())
             .gap(6.0)
             .center_y()
-            .radius(6.0)
-            .px(8.0)
+            .radius(row_radius)
+            .px(row_px)
             .py(4.0)
             .fill(if on { th.subtle } else { rune::Color::TRANSPARENT })
             .child(label)
@@ -368,33 +406,44 @@ fn mention_menu(field: &str, picked: usize, from: usize, items: Vec<Mention>, ke
             .on_hover(move |s: &mut AppState| hover(s).mention.picked = i)
             .on_press_tx(move |s: &mut AppState, tx: &mut Tx| press.pick(s, tx, from, &insert))
     });
-    shadows(
+    let lens = keys.lens.clone();
+    // a press outside it, or Esc through the popover stack: as Esc in the field
+    let set_open = Rc::new(move |s: &mut AppState, _: &mut Tx, open: bool| {
+        let st = lens(s);
+        if !open && let Some(at) = st.open_mention() {
+            st.mention.dismiss(&at);
+        }
+    });
+    let mut p = PopoverProps::new(format!("{}/mention", field.trim_end_matches("#field")), is_open, set_open);
+    // typed into: the field keeps the focus with the pointer on the menu
+    p.keeps_focus = true;
+    p.panel = depth(
+        el().radius(radius).border(1.0, th.line).fill(th.surface).padding(inset),
+        Depth::Float,
+    );
+    match frame {
+        Some(f) => {
+            p.anchor = Some(f.key);
+            p.side = PopoverSide::Top;
+            p.match_width = true;
+        }
+        None => {
+            p.anchor = Some(field.to_string());
+            p.panel = p.panel.w(288.0);
+            p.offset = 4.0;
+        }
+    }
+    popover(p, |_| el(), || {
+        // about 9 rows, then it scrolls
         col()
-            .key(format!("{}/mention", field.trim_end_matches("#field")))
-            .w(if wide { 480.0 } else { 288.0 })
-            .radius(8.0)
-            .border(1.0, th.line)
-            .fill(th.surface)
-            .padding(4.0)
-            // about 9 rows, then it scrolls; shorter where the window has less room above or below the field
-            .child(
-                col()
-                    .key("mention/list")
-                    .max_h(240.0)
-                    .shrink()
-                    .min_h(0.0)
-                    .scroll(ScrollSpec { stick_bottom: false })
-                    .children(rows),
-            )
-            // an agent's field has its pickers under the text, and sits at the window's bottom
-            .anchored_fit(
-                field.to_string(),
-                if wide { Side::Top } else { Side::Bottom },
-                Align::Start,
-                4.0,
-            ),
-        th.shadow(Depth::Float),
-    )
+            .key("mention/list")
+            .w_full()
+            .max_h(240.0)
+            .shrink()
+            .min_h(0.0)
+            .scroll(ScrollSpec { stick_bottom: false })
+            .children(rows)
+    })
 }
 
 /// Props of the old `ChatField.svelte` (50 §7.6).
@@ -413,10 +462,12 @@ pub struct ChatFieldOpts {
     pub action: Option<String>,
     pub people: bool,
     /// as `EditorOpts::commands`
-    pub commands: bool,
+    pub commands: Commands,
     pub autofocus: bool,
     /// no frame (transparent border)
     pub bare: bool,
+    /// bare, the box it sits in (a composer's card, `composer::frame`), for its menu to open over
+    pub frame: Option<Frame>,
     /// in the row, after the context chip
     pub trailing: Option<El>,
     /// at the row's start: the pickers of how it's answered
@@ -454,6 +505,16 @@ pub fn chat_field(
         })
     });
     let l = lens.clone();
+    // framed, the field's own box
+    let own = format!("{}/box", field_key(&o.key));
+    let radius = (th.radius(Radius::Xxl) - 8.0).max(0.0);
+    let frame = match o.bare {
+        true => o.frame,
+        false => Some(Frame {
+            key: own.clone(),
+            radius,
+        }),
+    };
     let field = editor(
         st,
         move |s| l(s),
@@ -465,6 +526,7 @@ pub fn chat_field(
             language: o.language,
             people: o.people,
             commands: o.commands,
+            frame,
             autofocus: o.autofocus,
             on_send: send.clone(),
             on_tab: o.on_tab,
@@ -577,11 +639,12 @@ pub fn chat_field(
             .child(bar);
     }
     col()
+        .key(own)
         .w_full()
         .gap(8.0)
         .child(field)
         .child(bar)
-        .radius((th.radius(Radius::Xxl) - 8.0).max(0.0))
+        .radius(radius)
         .pt(10.0)
         .pr(8.0)
         .pb(8.0)

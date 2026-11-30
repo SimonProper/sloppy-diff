@@ -324,6 +324,7 @@ impl Stub {
             resume: None,
             schema: None,
             thinking: false,
+            user_settings: false,
             cancel: CancellationToken::new(),
             on_spawn_error: Box::new(|_| {}),
         }

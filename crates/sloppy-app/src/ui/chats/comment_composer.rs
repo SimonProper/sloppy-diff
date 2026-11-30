@@ -14,7 +14,7 @@ use super::rows;
 use super::threads::{Draft, sync};
 use crate::AppState;
 use crate::bridge::Bridge;
-use crate::ui::chat::editor::field::{ChatFieldOpts, chat_field};
+use crate::ui::chat::editor::field::{ChatFieldOpts, Frame, chat_field};
 use crate::ui::chat::extension_of;
 use crate::ui::diff::Rect;
 use crate::ui::visual::primitives::button::disabled;
@@ -198,6 +198,11 @@ pub fn comment_composer(s: &AppState, b: &Bridge<AppState>) -> El {
             people: true,
             autofocus: true,
             bare: true,
+            // the card below, keyed as the field
+            frame: Some(Frame {
+                key: "chat-composer".into(),
+                radius: 16.0,
+            }),
             trailing: Some(trailing),
             on_send: Some(Rc::new(move |s: &mut AppState, _: &mut Tx, text: String| {
                 send(s, &text, !pending)

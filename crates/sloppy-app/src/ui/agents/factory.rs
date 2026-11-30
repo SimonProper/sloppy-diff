@@ -19,7 +19,7 @@ use crate::AppState;
 use crate::bridge::LiveQuery;
 use crate::nav::{Location, Route};
 use crate::ui::chat::composer;
-use crate::ui::chat::editor::field::{ChatFieldOpts, EditorState, chat_field};
+use crate::ui::chat::editor::field::{ChatFieldOpts, EditorState, Frame, chat_field};
 use crate::ui::shell::Nav;
 use crate::ui::visual::primitives::depth;
 use crate::ui::visual::{Depth, Look, Radius, Size, Spinner, Variant, alpha, button, spinner, t, ty};
@@ -502,6 +502,10 @@ pub fn overview(s: &AppState, _: &mut Cx<AppState>, p: &Page) -> El {
             action: Some("Start".into()),
             autofocus: true,
             bare: true,
+            frame: Some(Frame {
+                key: "factory/card".into(),
+                radius: composer::RADIUS,
+            }),
             below: Some(from),
             on_send: Some(Rc::new(move |s: &mut AppState, _: &mut Tx, text: String| {
                 s.agents.factory.starting = true;

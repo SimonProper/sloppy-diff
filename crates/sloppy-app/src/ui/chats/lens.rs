@@ -19,7 +19,7 @@ use super::rows::reveal_anchor;
 use super::threads::{ChatOpts, sync};
 use crate::AppState;
 use crate::bridge::Bridge;
-use crate::ui::chat::editor::field::{ChatFieldOpts, EditorState, chat_field};
+use crate::ui::chat::editor::field::{ChatFieldOpts, Commands, EditorState, chat_field};
 use crate::ui::chat::extension_of;
 use crate::ui::chat::lines_chip::{On, OnAnchor};
 use crate::ui::chat::stream_text::StreamTextState;
@@ -290,6 +290,8 @@ fn new_chat(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, on_jump: 
             }
             .into(),
             hints: [String::new(), "⌘↵ to ask".into()],
+            commands: Commands::Skills,
+            frame: Some(composer::frame("chat-dock/new")),
             language: adding.first().map(|a| extension_of(&a.anchor.path)),
             busy: starting.is_some(),
             autofocus: true,

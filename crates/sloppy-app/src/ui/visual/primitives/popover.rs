@@ -38,6 +38,8 @@ pub enum PopoverSide {
     #[default]
     Bottom,
     Left,
+    /// over the trigger, under it when there's no room above (a field's menu, its row under the text)
+    Top,
 }
 
 /// 20 §7.4. `panel` is the body's container (e.g. `popover_panel().w(160.0)`); the body goes inside it.
@@ -53,6 +55,12 @@ pub struct PopoverProps<S> {
     /// a trigger drawn elsewhere, found by this key (a ReviewCard's bubble, in a virtual row that doesn't build
     /// again to place a body): the popover builds no trigger of its own and places its body against that one
     pub anchor: Option<String>,
+    /// the body as wide as its trigger (a field's menu, as wide as the box around the field)
+    pub match_width: bool,
+    /// for a popover that opens from a field and leaves it focused (its `@` menu): the page under the body isn't
+    /// made inert while the pointer's on it ([`covers_hover`]), as inert drops the focus inside it. What's under
+    /// it may light on hover through it
+    pub keeps_focus: bool,
 }
 
 impl<S> PopoverProps<S> {
@@ -67,6 +75,8 @@ impl<S> PopoverProps<S> {
             side: PopoverSide::Bottom,
             panel: popover_panel(),
             anchor: None,
+            match_width: false,
+            keeps_focus: false,
         }
     }
 }
@@ -96,11 +106,14 @@ pub fn place(
     let m = MARGIN;
     match side {
         PopoverSide::Left => (m.max(left - offset - w), m.max(top.min(win.1 - h - m))),
-        PopoverSide::Bottom => {
-            let mut y = bottom + offset;
-            if y + h > win.1 - m && top - offset - h > m {
-                y = top - offset - h;
-            }
+        PopoverSide::Bottom | PopoverSide::Top => {
+            let (below, above) = (bottom + offset, top - offset - h);
+            let y = match side {
+                PopoverSide::Bottom if below + h > win.1 - m && above > m => above,
+                PopoverSide::Top if above < m && below + h <= win.1 - m => below,
+                PopoverSide::Top => m.max(above),
+                _ => below,
+            };
             let x = if align == PopoverAlign::End { right - w } else { left };
             (m.max(x.min(win.0 - w - m)), y)
         }
@@ -178,7 +191,15 @@ pub fn popover<S: 'static>(
     });
 
     let (x, y) = at.unwrap_or_default();
-    let panel = covers_hover::<S>(p.panel, &body_key)
+    let panel = match btn.filter(|_| p.match_width) {
+        Some(b) => p.panel.w(b[2]),
+        None => p.panel,
+    };
+    let panel = match p.keeps_focus {
+        true => panel,
+        false => covers_hover::<S>(panel, &body_key),
+    };
+    let panel = panel
         .key(body_key)
         .role("dialog")
         .focus_return(trigger_id.clone())

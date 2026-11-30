@@ -17,7 +17,7 @@ use super::trail::{Trail, trail};
 use crate::AppState;
 use crate::bridge::Bridge;
 use crate::ui::agents::{PickersProps, agent_pickers};
-use crate::ui::chat::editor::field::{ChatFieldOpts, chat_field};
+use crate::ui::chat::editor::field::{ChatFieldOpts, Commands, chat_field};
 use crate::ui::chat::extension_of;
 use crate::ui::chat::lines_chip::{On, OnAnchor};
 use crate::ui::chat::refs::AnswerRefs;
@@ -497,6 +497,8 @@ pub fn conversation(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, p
             key: p.key.clone(),
             placeholder: "Follow up".into(),
             hints: [String::new(), "⌘↵ to send".into()],
+            commands: Commands::Skills,
+            frame: Some(composer::frame(&p.key)),
             language: Some(extension_of(&thread.anchor.path)),
             busy: sending.is_some() || live.is_some(),
             bare: true,

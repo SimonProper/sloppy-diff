@@ -7,6 +7,7 @@ use std::rc::Rc;
 use rune::{El, KeyEvent, Tx, col, row, text};
 
 use crate::AppState;
+use crate::ui::chat::editor::field::Frame;
 use crate::ui::visual::primitives::depth;
 use crate::ui::visual::theme::Depth;
 use crate::ui::visual::type_ as ty;
@@ -22,6 +23,14 @@ pub const TEXT_INDENT: f32 = 4.0;
 pub const ROWS: usize = 3;
 /// Concentric with the 24 px pills `INSET` inside it.
 pub const RADIUS: f32 = INSET + 12.0;
+
+/// The card of the composer keyed `key`, for a bare `chat_field` in it: its menu opens over the card.
+pub fn frame(key: &str) -> Frame {
+    Frame {
+        key: format!("{key}/composer/card"),
+        radius: RADIUS,
+    }
+}
 
 pub struct Composer {
     /// prefix of every element key (default `chat`); unique per mounted composer

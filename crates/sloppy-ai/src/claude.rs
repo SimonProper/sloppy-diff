@@ -40,11 +40,11 @@ fn args(o: &AgentOptions) -> Vec<String> {
             "--disallowedTools",
             "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch",
             "--strict-mcp-config",
-            "--setting-sources",
-            "project",
         ]
         .map(String::from),
     );
+    let sources = if o.user_settings { "user,project,local" } else { "project" };
+    args.extend(["--setting-sources".to_string(), sources.to_string()]);
     let mut flag = |name: &str, value: Option<&str>| {
         if let Some(v) = value.filter(|v| !v.is_empty()) {
             args.extend([name.to_string(), v.to_string()]);

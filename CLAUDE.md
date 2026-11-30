@@ -15,6 +15,11 @@ Rune's layout is flexbox (Taffy), and most web habits carry over. These don't, a
 - **A scroll viewport needs a bounded height all the way down.** Flex items don't shrink below their content: put
   `.shrink().min_h(0.0)` on every column between the element with the height cap and the `.scroll(..)` one. To pin
   a header or an input, scroll the part between them, not the whole panel (`ui/pr/review_card.rs`).
+- **There's no z-index: Rune paints in tree order.** An overlay drawn where it's built is painted over by what
+  follows it and cut by its ancestors' clips. A menu, dropdown or popover goes through `popover()`
+  (`ui/visual/primitives/popover.rs`, `anchor` for a trigger drawn elsewhere): its body is drawn in the root's
+  overlay layer, above everything, modals included, and Esc and a press outside close it. Don't hand-roll
+  `.anchored(..)`; extend the primitive (the field's `@` and `/` menu, `ui/chat/editor/field.rs`).
 - **Moving an element to another parent rebuilds it**, which flickers. Keep one tree for both states of a toggle
   and change only styles on it (`clamped` in `ui/pr/comments.rs`).
 

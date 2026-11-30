@@ -138,6 +138,7 @@ async fn run(
             GUIDE_SCHEMA
         }),
         thinking: false,
+        user_settings: false,
         cancel: job.stop.clone(),
         on_spawn_error: Box::new(move |e| {
             GUIDES.emit(

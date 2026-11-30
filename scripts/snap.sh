@@ -37,6 +37,8 @@ still guide-dialog --scene pr --script scripts/snap/guide-dialog.json "$@"
 still pr-diff-card --scene pr-diff --script scripts/snap/open-card.json "$@"
 # a new comment being written on a line of the diff (the fixture viewer's avatar is no real image: a blank disc)
 still pr-diff-composer --scene pr-diff --script scripts/snap/comment-composer.json "$@"
+# `@` in it: the menu over the card, as wide and as round, in the overlay layer over its chips
+still pr-diff-mention --scene pr-diff --script scripts/snap/comment-mention.json "$@"
 # ⌘F: the search button in the view toolbar widened into the find field, and its matches marked
 still pr-diff-find --scene pr-diff --script scripts/snap/find.json "$@"
 # ⌘F in the guide beside the chats panel, scrolled: the field in the toolbar, clear of the stuck step title
@@ -60,6 +62,8 @@ still agents-slash --scene agents-session --script scripts/snap/slash-commands.j
 still agents-slash-scrolled --scene agents-session --script scripts/snap/slash-scrolled.json "$@"
 # further into a message: only the skills, which the model loads from there
 still agents-slash-skills --scene agents-session --script scripts/snap/slash-skills.json "$@"
+# `/` in the chats panel's new chat: skills only
+still pr-guide-chat-slash --scene pr-guide --script scripts/snap/chat-slash.json "$@"
 # the worktree's terminal in the right-hand panel (⌘J), beside a session and beside a diff
 still agents-terminal --scene agents-session --script scripts/snap/terminal.json "$@"
 still pr-diff-terminal --scene pr-diff --script scripts/snap/terminal.json "$@"

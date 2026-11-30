@@ -35,7 +35,7 @@ use super::subagent::subagent;
 use crate::AppState;
 use crate::bridge::{Bridge, LiveHandle, LiveQuery};
 use crate::nav::Location;
-use crate::ui::chat::editor::field::{ChatFieldOpts, EditorState, chat_field};
+use crate::ui::chat::editor::field::{ChatFieldOpts, Commands, EditorState, chat_field};
 use crate::ui::chat::{AnswerRefs, StreamText, StreamTextState, Transcript, stream_text, transcript};
 use crate::ui::chat::{
     Composer, MarkdownOpts, StepKind, StepProps, Steps, TurnMeta, UserMessage, Working, composer, markdown,

@@ -468,6 +468,8 @@ impl Answering {
             resume: resume.clone(),
             schema: None,
             thinking,
+            // the user's skills and plugins, for the field's `/` menu
+            user_settings: true,
             cancel: job.stop.clone(),
             on_spawn_error: Box::new(move |e| {
                 let message = format!("Couldn't start {label}: {e}");
