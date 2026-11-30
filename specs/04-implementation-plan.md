@@ -305,7 +305,7 @@ Each spike is a standalone cargo project in `spikes/<id>/` on the pinned rev. It
 | **SP-MD** | 0.5 d | R3 (moved from WP9a, §10 G7): kit Markdown `&lt;` vs `\<`. R4: strikethrough, task items without `on_task`, image placeholder reflow. R5: GIF/WebP in `ImageCache`. | D5-WP5, D7-WP5 | Switch the escape in the pre-pass; accept kit behaviour; GIF/WebP show as failed |
 | **SP-POP** | 0.5 d | R6: does a scroll alone re-run the view? Does `anchor_rect` + `.absolute` follow sticky or scrolled triggers? | D2-WP3 (popovers), D7-WP8 | The scroll handler requests a re-run while a card or popover is open |
 | **SP-ROWS** | 0.5 d | R7: `sticky_left` with a non-zero inset. R8: rounded `bg` on `rich` spans. R9: `Pixels` repeat. R11: does `on_visible_rows` fire on a height change without a scroll? | D3b-WP2, D1-WP9, D4-WP7a | Column-wide frame + `sticky_left(0)`; square corners; clipped diagonal canvas; the host recomputes in the handler that changed the height |
-| **SP-VIS** | 0.5 d | R12: text skew. R13: `Kit::from_palette` field names. R14: more than 4 shadows. R15 (macOS part only, U2): `Family::Named("System Font")`, greyscale AA. R16: rotation `LoopSpec` on non-icons. | D2-WP3 (→ D4-WP6) | Unskewed; per-field overrides; overlay children; Inter / default AA; icon quads |
+| **SP-VIS** | 0.5 d | R12: text skew. ~~R13: `Kit::from_palette` field names~~ (cancelled, 20 §10). R14: more than 4 shadows. R15 (macOS part only, U2): `Family::Named("System Font")`, greyscale AA. R16: rotation `LoopSpec` on non-icons. | D2-WP3 (→ D4-WP6) | Unskewed; per-field overrides; overlay children; Inter / default AA; icon quads |
 | **SP-TERM** | 0.5 d | R19: `KeyEvent` text and IME commit field names (read the Rune source first). R18: does `group_opacity` react to focus? | D8-WP7, D8-WP10 | (R19 has no fallback, so this spike must answer it); hover-only buttons always shown at low opacity |
 
 The rest of 03 §F needs no spike:
@@ -624,7 +624,7 @@ No open user decisions remain. Here is how each decision applies:
 | PV3 | Windows title bar (Rune caption buttons) and drag regions | 10 §7.2, 90 §2 | D1-WP4, D1-WP5 |
 | PV4 | Linux folder dialog via the XDG portal or zenity/kdialog (R20) | 10 D1-R31, §10 | D1-WP7 |
 | PV5 | UI font off macOS: Inter, or an embedded system-like font (R15, G7) | 20 §10, G7 | D2-WP3 |
-| PV6 | Native-select fallback (rune-kit `Menu`) and context-menu fallback on Linux | 20 §7.4/§10; 90 §7 | D2-WP3 |
+| PV6 | Native-select fallback (~~rune-kit `Menu`~~ our own; kit cancelled, 20 §10) and context-menu fallback on Linux | 20 §7.4/§10; 90 §7 | D2-WP3 |
 | PV7 | `Killer` / SIGTERM equivalent on Windows (R22); login PATH (C-R1) off macOS | 40 §10; 02 C-R1, §11 | C-WP5, D4-WP1 |
 | PV8 | Linux watcher branch (non-recursive inotify, focus-refresh reliance) and its "except on Linux" goldens | 80 D8-R68–R72, §9.2 | D8-WP4 |
 | PV9 | Packaging and CI for Windows and Linux | 02 §8.1 | X-PKG |

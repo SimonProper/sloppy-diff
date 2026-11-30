@@ -93,7 +93,7 @@ pub fn pill_select<T: Clone + Eq + 'static, S: 'static>(p: PillSelect<T, S>) -> 
             );
         })
     };
-    // POST-V1(PV6): off macOS/Windows popup_menu answers None at once; draw a rune-kit Menu in a Popover there.
+    // POST-V1(PV6): off macOS/Windows popup_menu answers None at once; draw a menu of our own in a `popover()` there (no kit Menu: 20 §10).
     let on_key = menu.clone();
     pill.focusable(true)
         .hover_group()

@@ -1122,7 +1122,7 @@ This is a native select drawn as a pill. `PillSelect<T,S> { options: [{value, la
 - The pill shows the label of the option whose value equals `value`, not "the first option", because options can arrive later.
 - Opening:
   - On macOS and Windows: `tx.popup_menu` with one item per option, the current one checked.
-  - Elsewhere: a rune-kit `Menu` in a Popover. Option `title`s are not shown in the native menu.
+  - Elsewhere: ~~a rune-kit `Menu` in a Popover~~ **Cancelled (2026-11-29, §10):** no kit `Menu`; the fallback is our own. Option `title`s are not shown in the native menu.
 
 ### 7.4 Popover
 
@@ -1961,26 +1961,34 @@ console.log(createHash('sha256').update(svg.toSVG()).digest('hex'));
 
 ## 10. Rune mapping and gaps
 
+**Cancelled (2026-11-29): adopting rune-kit components.** rune-kit isn't headless: its components draw themselves from
+`Kit` tokens and keep their logic private, and the app takes only logic from a UI kit, never a kit's look through
+theming. So the UI is our own primitives (`ui/visual/primitives/`), and rune-kit is a reference: read its source when
+solving a specific problem, and borrow its implementation into ours. The `Kit` adapter, kit `Menu`, `Combobox` and
+`scroll_bar` below are cancelled, and so is every other plan in these specs to build on a rune-kit widget (`Dialog`,
+`Select`, `SegmentedControl`, `Popover`, `TextArea`, `Collapsible`, `Spinner`, `shell::SplitView`, …). Kept: `Markdown`
+and `syntax`, which the app uses.
+
 | Need | Rune / rune-kit | Plan |
 |---|---|---|
-| Colours, tokens | `Color`, `oklch` helpers; `rune::tok` | Own `Theme` (§5.1); a thin `kit(&Theme) -> rune_kit::Kit` adapter (via `Kit::from_palette` plus field overrides; field names UNVERIFIED) so kit widgets (DiffView, Markdown, Menu, Dialog) use our colours |
+| Colours, tokens | `Color`, `oklch` helpers; `rune::tok` | Own `Theme` (§5.1). ~~A thin `kit(&Theme) -> rune_kit::Kit` adapter (via `Kit::from_palette` plus field overrides; field names UNVERIFIED) so kit widgets (DiffView, Markdown, Menu, Dialog) use our colours~~ **Cancelled** |
 | Instant theme switch | springs animate colour by default | `tx.instant()` on the theme-change commit |
 | Shadows | `.box_shadow(Shadow)` (CSS semantics), appends | Multiple and inset shadows work (Rune answer 23). Only "more than four shadows render" is UNVERIFIED; fallback: stack a child overlay for the extras. `.fill()` for `fill: true`. |
 | Popover | `El::anchored`, `.raise()`, overlay layer | Our `PopoverStack` + placement (§7.4) |
-| Native select | `tx.popup_menu` (macOS/Windows) | Fallback: rune-kit `Menu` |
+| Native select | `tx.popup_menu` (macOS/Windows) | ~~Fallback: rune-kit `Menu`~~ **Cancelled**: our own fallback |
 | Tooltips | `.help()` | — |
 | Colour picker, range slider | none | Build (§7.8.1, §7.8.2) |
-| Font combobox | rune-kit `Combobox` | suggestions from FONTS |
+| Font combobox | ~~rune-kit `Combobox`~~ **Cancelled** | suggestions from FONTS |
 | Icons | `svg` feature (default) | `icon()` with currentColor substitution and a raster cache; if the API is unknown, resvg → `Pixels` |
 | Canvas animation | `Pixels` (set from any thread) | anim thread + own disc fill (RainOrb) / resvg (hairline; the version Rune's `svg` feature already links) |
 | Reduced motion | `cx.system_reduced_motion()` / `is_reduced_motion()` (answer 26) | — |
 | Window drag regions / traffic lights | `Chrome { traffic_lights: (16, 17) }`, `.window_drag()` | D1 applies the §6.9 desktop rules |
 | Text selection colour | `El::selection_color(Color)`, `MarkdownStyle::selection` (answer 25) | apply at each selectable root via a helper |
-| Scrollbars | rune-kit `scroll_bar` (answer 24: thumb colours, width, hover width, `native` gutter preset) | Style from `Theme::scrollbar`/`page_scrollbar`; thumb radius, track inset and track colour are fixed (G2) |
+| Scrollbars | ~~rune-kit `scroll_bar` (answer 24: thumb colours, width, hover width, `native` gutter preset)~~ **Cancelled** | Style from `Theme::scrollbar`/`page_scrollbar` ~~; thumb radius, track inset and track colour are fixed (G2)~~ |
 
 **Gaps (G):**
 - **G1** Resolved: Rune has `Curve::tween` with exact cubic-bezier easing (§7.12).
-- **G2** Scrollbar styling: rune-kit `scroll_bar` styles thumb colours and widths only. Thumb radius (always a pill), track inset and track colour are fixed, so NeXT/CDE bevels and square thumbs are lost (accepted minor deviation, I12).
+- ~~**G2** Scrollbar styling: rune-kit `scroll_bar` styles thumb colours and widths only. Thumb radius (always a pill), track inset and track colour are fixed, so NeXT/CDE bevels and square thumbs are lost (accepted minor deviation, I12).~~ **Cancelled** with kit `scroll_bar`.
 - **G3** Arbitrary user CSS rules can't apply natively. Only the §6.8 subset applies. Rules are still stored, copied and edited verbatim, and one extra help line says so.
 - **G4** Tweaks with non-custom properties (e.g. `color: red`) used to style `<html>` directly. They are dropped from `DeclList`, so they vanish from the textarea after blur.
 - **G5** `--spacing` tweaks are not supported.

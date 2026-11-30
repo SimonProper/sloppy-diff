@@ -233,7 +233,7 @@ The workspace pins one version of each. "core" means `sloppy-core`, and others r
 | R10 | Per-hunk horizontal scroll (option B) | none (option A chosen, S6) | Option A |
 | R11 | `on_visible_rows` firing on a height change without scroll | D4-WP7a, D1 files host | The host recomputes in the handler that changed the height |
 | R12 | Rune text skew (GuideRunning) | D4-WP6 | Draw unskewed |
-| R13 | `Kit::from_palette` field names | D2-WP1/3 | Per-field overrides |
+| ~~R13~~ | ~~`Kit::from_palette` field names~~ **Cancelled** (20 §10: no `Kit` adapter) | ~~D2-WP1/3~~ | ~~Per-field overrides~~ |
 | R14 | More than 4 shadows render | D2-WP3 | Overlay children for the extras |
 | R15 | `Family::Named("System Font")` outside macOS; greyscale AA | D2-WP3 | Inter; default AA |
 | R16 | Rotation `LoopSpec` on non-icon elements (90 answer 22) | D2-WP3 spinners | Icon quads or a `Sequence` |
