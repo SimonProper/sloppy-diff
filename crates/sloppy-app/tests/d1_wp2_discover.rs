@@ -58,7 +58,7 @@ fn fixture() -> PathBuf {
     repo(&root, ".cargo/registry/src/crate", "main", "", None);
     repo(&root, "code/tool/target/generated", "main", "", None);
     repo(&root, "a/b/c/d/too-deep", "main", "", None);
-    // a worktree has a .git file pointing at the real git folder
+    // a linked worktree has a .git file pointing at the real git folder: its main checkout is the project
     repo(&root, "gitdirs/wt-target", "feature", "", None);
     fs::create_dir_all(root.join("code/worktree")).unwrap();
     let pointer = format!("gitdir: {}\n", root.join("gitdirs/wt-target/.git").display());
@@ -83,7 +83,7 @@ async fn discover_goldens() {
         .map(|r| r.path.strip_prefix(&prefix).unwrap())
         .collect();
     found.sort();
-    assert_eq!(found, ["code/app", "code/old", "code/worktree", "gitdirs/wt-target"]);
+    assert_eq!(found, ["code/app", "code/old", "gitdirs/wt-target"]);
     assert!(!scan.truncated);
     assert_eq!(scan.roots, [root.display().to_string()]);
 
@@ -93,7 +93,6 @@ async fn discover_goldens() {
     assert_eq!(by_name("app").remote.as_deref(), Some("git@github.com:me/app.git"));
     assert_eq!(by_name("old").branch.as_deref(), Some("legacy"));
     assert_eq!(by_name("old").active.as_deref(), Some("2024-01-01T00:00:00.000Z"));
-    assert_eq!(by_name("worktree").branch.as_deref(), Some("feature"));
 
     // lists the most recently active repositories first
     let names: Vec<&str> = scan.repos.iter().map(|r| r.name.as_str()).collect();

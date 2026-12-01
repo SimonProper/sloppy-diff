@@ -227,6 +227,11 @@ mod real {
             let name = entry.file_name();
             let name = name.to_string_lossy();
             if name == ".git" {
+                // a .git file is a linked worktree's (or a submodule's): not a project of its own, nor walked into;
+                // nor is a .git folder without a HEAD (a checkout left half made)
+                if !entry.file_type().is_ok_and(|t| t.is_dir()) || !entry.path().join("HEAD").is_file() {
+                    return Folder::Children(Vec::new());
+                }
                 is_repo = true;
                 continue;
             }
@@ -257,11 +262,7 @@ mod real {
 
     /// D1-R53: name, branch, last activity and remote, read straight from the .git folder.
     fn describe(path: &Path) -> FoundRepo {
-        let mut git_dir = path.join(".git");
-        // worktrees and submodule checkouts have a .git file pointing elsewhere
-        if let Some(target) = read(&git_dir).as_deref().and_then(|p| line_after(p, "gitdir: ")) {
-            git_dir = resolve(path, Path::new(js_trim(target)));
-        }
+        let git_dir = path.join(".git");
         let head = read(&git_dir.join("HEAD")).unwrap_or_default();
         let branch = line_after(&head, "ref: refs/heads/").map(|b| js_trim(b).to_string());
         let newest = ["logs/HEAD", "index", "HEAD", "FETCH_HEAD"]
@@ -346,6 +347,21 @@ mod real {
             };
             assert_eq!(names(home.clone()), ["code"]);
             assert_eq!(names(home.join("code")), ["Documents"]);
+            std::fs::remove_dir_all(&home).unwrap();
+        }
+
+        /// A checkout with a .git folder is a project; a linked worktree, whose .git is a file, isn't, nor a HEADless .git.
+        #[test]
+        fn worktrees_are_not_projects() {
+            let home = std::env::temp_dir().join(format!("sloppy-scan-wt-{}", std::process::id()));
+            std::fs::create_dir_all(home.join("app/.git")).unwrap();
+            std::fs::write(home.join("app/.git/HEAD"), "ref: refs/heads/main\n").unwrap();
+            std::fs::create_dir_all(home.join("broken/.git/info")).unwrap();
+            std::fs::create_dir_all(home.join("app-wt/src")).unwrap();
+            std::fs::write(home.join("app-wt/.git"), "gitdir: ../app/.git/worktrees/app-wt\n").unwrap();
+            assert!(matches!(read_folder(home.join("app"), 1, 6.0, &home), Folder::Repo(_)));
+            assert!(matches!(read_folder(home.join("app-wt"), 1, 6.0, &home), Folder::Children(c) if c.is_empty()));
+            assert!(matches!(read_folder(home.join("broken"), 1, 6.0, &home), Folder::Children(c) if c.is_empty()));
             std::fs::remove_dir_all(&home).unwrap();
         }
 
