@@ -124,6 +124,8 @@ pub(super) fn field(
     let sv = &s.agents.session_view;
     let id = p.id.clone();
     let blank = draft(s, &id).trim().is_empty();
+    let bag = Bag::Agent(id.clone());
+    let attached = !s.images.of(&bag).is_empty();
     let spent = v.session.and_then(|x| {
         let parts: Vec<String> = [
             x.context_tokens
@@ -204,24 +206,33 @@ pub(super) fn field(
                 }
             })),
             on_shift_tab: Some(Rc::new(|s: &mut AppState, _: &mut Tx| cycle_mode(s))),
+            on_paste: Some(images::on_paste(bag.clone())),
+            attached,
+            trailing: Some(images::add_button(prefix, bag.clone())),
             below,
             spent,
             ..ChatFieldOpts::default()
         },
     );
-    // a stream error shows in `failure` too
+    // a stream error shows in `failure` too, and why an image couldn't be added
     let failure = if sv.failure.is_empty() {
-        sv.live.q.error.clone()
+        sv.live.q.error.clone().or_else(|| s.images.failure(&bag))
     } else {
         Some(sv.failure.clone())
+    };
+    // the lines it's sent with, then its images, over the field
+    let above = match (p.attached.take(), images::strip(s, prefix, &bag)) {
+        (Some(lines), Some(images)) => Some(col().child(lines).child(images)),
+        (lines, images) => lines.or(images),
     };
     composer(Composer {
         key: chrome.to_string(),
         children: vec![input],
-        above: p.attached.take(),
+        above,
         error: failure,
         notices: notices(s, prefix, v, &p.on_fork),
         column: p.docked,
+        drop: Some((bag.clone(), s.images.over.as_ref() == Some(&bag))),
         // ⇧⇥ outside the field's text; inside it the field's `on_shift_tab` does it
         on_key: Some(Rc::new(|s: &mut AppState, ev: &KeyEvent, tx: &mut Tx| {
             let in_field = tx.focused().is_some_and(|k| k.ends_with("#field"));

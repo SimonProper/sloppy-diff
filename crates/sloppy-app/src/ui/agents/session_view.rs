@@ -36,6 +36,7 @@ use crate::AppState;
 use crate::bridge::{Bridge, LiveHandle, LiveQuery};
 use crate::nav::Location;
 use crate::ui::chat::editor::field::{ChatFieldOpts, Commands, EditorState, chat_field};
+use crate::ui::chat::images::{self, Bag};
 use crate::ui::chat::{AnswerRefs, StreamText, StreamTextState, Transcript, stream_text, transcript};
 use crate::ui::chat::{
     Composer, MarkdownOpts, StepKind, StepProps, Steps, TurnMeta, UserMessage, Working, composer, markdown,
@@ -88,6 +89,8 @@ pub struct SessionViewState {
     pub busy: Option<u64>,
     /// a message sent, shown at once rather than when the server has it
     pub outgoing: Option<String>,
+    /// the images sent with `outgoing`
+    pub outgoing_images: Vec<String>,
     /// ms
     pub sent_at: f64,
     /// ms; ticks every 1 s while working (`poll`)

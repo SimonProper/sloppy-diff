@@ -5,6 +5,7 @@ pub mod diagram;
 pub mod diagram_view;
 pub mod editor;
 pub mod header;
+pub mod images;
 pub mod lines_chip;
 pub mod markdown;
 pub mod refs;

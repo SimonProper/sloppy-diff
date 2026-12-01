@@ -34,6 +34,7 @@ fn items() -> Vec<Item> {
             text: "Explain the change".into(),
             at: AT.into(),
             queued: false,
+            images: vec![],
         },
         Item::Thinking {
             text: "Reading the cart first.".into(),
@@ -237,11 +238,11 @@ pub fn follow_subagent(
     })
 }
 
-pub async fn send_message(repo: &str, id: &str, text: &str, force: bool) -> Result<SendResult> {
+pub async fn send_message(repo: &str, id: &str, text: &str, images: &[String], force: bool) -> Result<SendResult> {
     Ok(SendResult { busy: None })
 }
 
-pub async fn fork_and_send_message(repo: &str, id: &str, text: &str) -> Result<String> {
+pub async fn fork_and_send_message(repo: &str, id: &str, text: &str, images: &[String]) -> Result<String> {
     Ok(FORK.into())
 }
 

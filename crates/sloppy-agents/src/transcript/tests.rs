@@ -345,3 +345,27 @@ async fn sessions_on_disk() {
     assert_eq!(subagent_file(&dir, "t8").await, None);
     assert!(matches!(&subagent_items(&file, &fx.repo).await[..], [Item::User { text, .. }] if text == "go"));
 }
+
+// an image pasted in the terminal shows over its message, kept as a file; one alone is a message too
+#[test]
+fn a_pasted_image_is_kept_with_its_message() {
+    sloppy_core::init_for_tests();
+    let image = json!({"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "cG5n"}});
+    let messages = [
+        msg(Kind::User, json!([image.clone(), {"type": "text", "text": "[Image #1] what's this"}]), None),
+        msg(Kind::User, json!([image]), None),
+    ];
+    let items = from_transcript(&messages, "/w");
+    let shown: Vec<(&str, &[String])> = items
+        .iter()
+        .map(|i| match i {
+            Item::User { text, images, .. } => (text.as_str(), images.as_slice()),
+            _ => panic!("{i:?}"),
+        })
+        .collect();
+    assert_eq!(shown.len(), 2);
+    assert_eq!(shown[0].0, "[Image #1] what's this");
+    assert_eq!(shown[1].0, "");
+    assert_eq!(shown[0].1, shown[1].1, "one file for the same image");
+    assert_eq!(std::fs::read(&shown[0].1[0]).unwrap(), b"png");
+}

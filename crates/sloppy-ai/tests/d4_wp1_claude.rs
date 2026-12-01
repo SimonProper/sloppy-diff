@@ -54,6 +54,7 @@ impl Case {
             root: self.root(),
             dirs: vec![],
             input: "Explain the change.".into(),
+            images: Vec::new(),
             system: None,
             model: None,
             effort: None,
@@ -306,6 +307,7 @@ fn early_quit_with_a_large_input_reports_the_exit() {
     let (events, code) = with_claude_bin(&case.stub.bin, async {
         let run = run_agent(AgentOptions {
             input: "x".repeat(1024 * 1024),
+            images: Vec::new(),
             ..case.options()
         })
         .await

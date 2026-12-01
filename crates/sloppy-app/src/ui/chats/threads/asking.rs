@@ -1,15 +1,31 @@
 use super::*;
+use crate::ui::chat::images::Bag;
 
 impl Threads {
-    /// D5-R59. Returns the request id; the result arrives as `ChatMsg::Asked { req, .. }`.
-    pub fn ask(&mut self, b: &Bridge<AppState>, text: &str, thread: Option<&str>, o: ChatOpts) -> u64 {
-        let request = self.chat_request(text, thread, o);
+    /// D5-R59, with the field's `images` (a retry asks with the question's own). Returns the request id; the result
+    /// arrives as `ChatMsg::Asked { req, .. }`. Once the question is saved its field's images are its own.
+    pub fn ask(
+        &mut self,
+        b: &Bridge<AppState>,
+        text: &str,
+        images: Vec<String>,
+        thread: Option<&str>,
+        o: ChatOpts,
+    ) -> u64 {
+        let mut request = self.chat_request(text, thread, o);
+        if !o.retry {
+            request.question.images = images;
+        }
         self.next_req += 1;
         let req = self.next_req;
         self.requests.insert(req, (thread.map(str::to_string), o.retry));
         let b2 = b.clone();
+        let bag = Bag::Chat(thread.unwrap_or_default().to_string());
         // GAP(D5-WP3-3): the real backend is D5-WP2's
         b.command(sloppy_chat::ask_claude(request), move |s, tx, r| {
+            if r.is_ok() && !o.retry {
+                s.images.take(&bag);
+            }
             let result = r.map_err(|e| e.to_string());
             s.threads.update(&b2, ChatMsg::Asked { req, result }, tx);
             sync(s, &b2, tx);
@@ -20,6 +36,7 @@ impl Threads {
     pub(super) fn chat_request(&self, text: &str, thread: Option<&str>, o: ChatOpts) -> ChatRequest {
         let added = self.attached.get(thread.unwrap_or("")).cloned().unwrap_or_default();
         let mut question = Question {
+            images: Vec::new(),
             text: text.to_string(),
             span: None,
             path: None,
@@ -81,7 +98,7 @@ impl Threads {
 
     /// `ask("", id, {retry: true})`.
     pub fn retry(&mut self, b: &Bridge<AppState>, id: &str) -> u64 {
-        self.ask(b, "", Some(id), ChatOpts { retry: true })
+        self.ask(b, "", Vec::new(), Some(id), ChatOpts { retry: true })
     }
 
     /// D5-R60; `scope` None = `config.scope`.
@@ -185,6 +202,7 @@ impl Threads {
         }
         let mut thread = thread.clone();
         thread.messages.push(Message {
+            images: Vec::new(),
             role: Role::Assistant,
             text: String::new(),
             refs: None,

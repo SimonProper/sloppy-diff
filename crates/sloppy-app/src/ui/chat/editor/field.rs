@@ -95,7 +95,12 @@ pub struct EditorOpts {
     pub on_escape: Option<Rc<dyn Fn(&mut AppState, &mut Tx)>>,
     /// after each typed change, with `value()` (D5-R121: the old bound `value`); never for `set_value`
     pub on_change: Option<Rc<dyn Fn(&mut AppState, &mut Tx, String)>>,
+    /// a paste, before it's text; true = taken (an image)
+    pub on_paste: Option<Paste>,
 }
+
+/// A field's `on_paste`.
+pub type Paste = Rc<dyn Fn(&mut AppState, &rune::ClipboardContent, &mut Tx) -> bool>;
 
 /// The box around a field (a composer's card, a comment's box): its `@` and `/` menu opens over it, as wide and as
 /// round.
@@ -148,6 +153,7 @@ struct Keys {
     on_shift_tab: Option<Rc<dyn Fn(&mut AppState, &mut Tx) -> bool>>,
     on_escape: Option<Rc<dyn Fn(&mut AppState, &mut Tx)>>,
     on_change: Notify,
+    on_paste: Option<Paste>,
 }
 
 impl Keys {
@@ -260,6 +266,9 @@ impl Keys {
 
     /// D5-R116; ⇧ makes it a plain paste.
     fn paste(&self, s: &mut AppState, content: &rune::ClipboardContent, tx: &mut Tx) -> bool {
+        if self.on_paste.as_ref().is_some_and(|f| f(s, content, tx)) {
+            return true;
+        }
         let copy = s.diff.last_copy().map(|c| (c.text.clone(), c.path.clone()));
         let st = (self.lens)(s);
         let before = st.edit.text.clone();
@@ -297,6 +306,7 @@ pub fn editor(
         on_shift_tab: o.on_shift_tab,
         on_escape: o.on_escape,
         on_change: o.on_change,
+        on_paste: o.on_paste,
     });
     let (k1, k2, k3) = (keys.clone(), keys.clone(), keys.clone());
     let mut input = text_input(&st.edit, TextStyle::new(13.5, 400.0).lh(22.0))
@@ -484,6 +494,10 @@ pub struct ChatFieldOpts {
     pub on_stop: Option<Rc<dyn Fn(&mut AppState, &mut Tx)>>,
     /// as `EditorOpts::on_change`
     pub on_change: Option<Rc<dyn Fn(&mut AppState, &mut Tx, String)>>,
+    /// as `EditorOpts::on_paste`
+    pub on_paste: Option<Paste>,
+    /// images wait in it: it sends with nothing typed too
+    pub attached: bool,
 }
 
 /// The framed field with its hint row and send button (50 §7.6).
@@ -494,12 +508,13 @@ pub fn chat_field(
 ) -> El {
     let th = t();
     let lens: Lens = Rc::new(lens);
-    let typed = !st.value().trim().is_empty();
+    let attached = o.attached;
+    let typed = attached || !st.value().trim().is_empty();
     let busy = o.busy;
-    // ⌘↵ and the button send only something typed, trimmed, and not while a question is on its way
+    // ⌘↵ and the button send only something typed (or images), trimmed, and not while a question is on its way
     let send = o.on_send.map(|f| -> Rc<dyn Fn(&mut AppState, &mut Tx, String)> {
         Rc::new(move |s, tx, v: String| {
-            if !v.trim().is_empty() && !busy {
+            if (attached || !v.trim().is_empty()) && !busy {
                 f(s, tx, v.trim().to_string());
             }
         })
@@ -533,6 +548,7 @@ pub fn chat_field(
             on_shift_tab: o.on_shift_tab,
             on_escape: o.on_escape,
             on_change: o.on_change,
+            on_paste: o.on_paste,
         },
     );
     let stop = o.on_stop;

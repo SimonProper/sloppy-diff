@@ -88,6 +88,7 @@ indexmap = { version = "2", features = ["serde"] }
 chrono = { version = "0.4", features = ["serde"] }
 dirs = "6"
 uuid = { version = "1", features = ["v4"] }
+base64 = "0.22"
 rand = "0.9"
 libc = "0.2"
 form_urlencoded = "1"
@@ -104,5 +105,6 @@ portable-pty = "0.9"
 csscolorparser = "0.7"
 # exactly what rune links via its `svg` feature (Rune's Cargo.lock)
 resvg = "=0.45.1"
-# never called: enabling these features turns on Rune's own GIF/WebP decoding in ImageCache (SP-MD, updates S16)
-image = { version = "0.25", default-features = false, features = ["gif", "webp"] }
+# the GIF/WebP features turn on Rune's own decoding of them in ImageCache (SP-MD, updates S16); PNG and JPEG
+# (Rune's own already) scale a pasted image too large to send to an agent
+image = { version = "0.25", default-features = false, features = ["gif", "webp", "png", "jpeg"] }

@@ -318,6 +318,7 @@ impl Stub {
             root: self.root(),
             dirs: vec![],
             input: "Explain the change.".into(),
+            images: Vec::new(),
             system: None,
             model: None,
             effort: None,
@@ -597,4 +598,21 @@ fn preamble_and_argv() {
          -c web_search=\"disabled\" -c mcp_servers={} --disable apps --disable hooks --disable plugins --model m \
          --output-schema /t/output-schema.json -"
     );
+}
+
+// images: one `--image` value before the next flag on a new conversation; named in the prompt on a resume, which
+// has no such option
+#[test]
+fn images_on_a_new_conversation_and_a_resumed_one() {
+    let stub = Stub::new(Spec::default());
+    let mut o = stub.opts();
+    o.images = vec!["/i/a.png".into(), "/i/b.jpg".into()];
+    let args = |o: &AgentOptions| -> Vec<String> {
+        argv(o, None).into_iter().map(|a| a.into_string().unwrap()).collect()
+    };
+    assert_eq!(args(&o)[..4], ["--no-daemon", "exec", "--image=/i/a.png,/i/b.jpg", "--json"]);
+    assert!(!stdin_of(&o).contains("/i/a.png"));
+    o.resume = Some("s1".into());
+    assert!(!args(&o).iter().any(|a| a.starts_with("--image")));
+    assert!(stdin_of(&o).ends_with("The user attached these images; view them: \"/i/a.png\", \"/i/b.jpg\""));
 }

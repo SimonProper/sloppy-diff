@@ -841,3 +841,30 @@ fn the_first_added_lines_grow_the_composer_in_place() {
     smooth(&ys[1], "the pickers", false);
     smooth(&ys[2], "the send button", false);
 }
+
+fixture_only! {
+    /// A screenshot pasted into the new chat goes with its question, nothing typed: once asked it shows over the
+    /// question, and the field's images are gone.
+    #[test]
+    fn a_new_chat_asks_with_its_images() {
+        let mut h = setup(vec![], |_| {});
+        h.click("chat-dock/new#field");
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::ImageRgba8(image::RgbaImage::new(40, 30))
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
+        let shot = rune::clipboard::ClipboardImage::from_png(png.into_inner()).unwrap();
+        h.rt.paste_content(rune::ClipboardContent::new("").with_image(shot));
+        h.frame();
+        h.settle();
+        frames(&mut h, 10);
+        let bag = sloppy_app::ui::chat::images::Bag::Chat(String::new());
+        assert_eq!(h.state().images.of(&bag).len(), 1);
+        assert!(h.find_key("chat-dock/new/images").is_some(), "over the field");
+        h.key("cmd+enter");
+        h.settle();
+        frames(&mut h, 10);
+        assert!(h.state().images.of(&bag).is_empty(), "asked with it");
+        assert!(h.find_key("user-message/images").is_some(), "over the question");
+    }
+}

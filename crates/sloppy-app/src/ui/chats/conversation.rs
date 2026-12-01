@@ -19,6 +19,7 @@ use crate::bridge::Bridge;
 use crate::ui::agents::{PickersProps, agent_pickers};
 use crate::ui::chat::editor::field::{ChatFieldOpts, Commands, chat_field};
 use crate::ui::chat::extension_of;
+use crate::ui::chat::images::{self, Bag};
 use crate::ui::chat::lines_chip::{On, OnAnchor};
 use crate::ui::chat::refs::AnswerRefs;
 use crate::ui::chat::stream_text::{StreamText, stream_text};
@@ -246,6 +247,7 @@ pub fn conversation(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, p
     let pending;
     if let Some(l) = live.filter(|_| ends_on_question) {
         pending = Message {
+            images: Vec::new(),
             role: Role::Assistant,
             text: l.answer.text.clone(),
             refs: None,
@@ -323,6 +325,7 @@ pub fn conversation(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, p
                     context: m.context.clone().unwrap_or_default(),
                     on_jump: Some(p.on_jump.clone()),
                     first: i == 0,
+                    images: images::sent(s, &m.images),
                 }));
                 continue;
             }
@@ -484,11 +487,13 @@ pub fn conversation(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, p
         let (b, id) = (b.clone(), id.clone());
         move |s: &mut AppState, _: &mut Tx, text: String| {
             LOCAL.with_borrow_mut(|l| l.failure.remove(&id));
-            let req = s.threads.ask(&b, &text, Some(&id), ChatOpts::default());
+            let images = s.images.of(&Bag::Chat(id.clone())).to_vec();
+            let req = s.threads.ask(&b, &text, images, Some(&id), ChatOpts::default());
             LOCAL.with_borrow_mut(|l| l.sending.insert(id.clone(), req));
         }
     };
     let field_id = id.clone();
+    let bag = Bag::Chat(id.clone());
     let (st, sync_field) = field(s, &id, reply);
     let field = chat_field(
         st,
@@ -511,15 +516,23 @@ pub fn conversation(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, p
             })),
             below: Some(chat_pickers(s, cx, Some(&id))),
             spent: (!spent.is_empty()).then_some(spent),
+            on_paste: Some(images::on_paste(bag.clone())),
+            attached: !s.images.of(&bag).is_empty(),
+            trailing: Some(images::add_button(&p.key, bag.clone())),
             ..Default::default()
         },
     );
     let adding = threads.attached.get(&id).is_some_and(|a| !a.is_empty());
+    let lines = adding.then(|| added_lines(threads, &id, p.on_jump.clone()));
     let foot = composer(Composer {
         key: p.key.clone(),
         children: vec![field],
-        above: adding.then(|| added_lines(threads, &id, p.on_jump.clone())),
-        error: failure,
+        above: match (lines, images::strip(s, &p.key, &bag)) {
+            (Some(lines), Some(images)) => Some(col().child(lines).child(images)),
+            (lines, images) => lines.or(images),
+        },
+        error: failure.or_else(|| s.images.failure(&bag)),
+        drop: Some((bag.clone(), s.images.over.as_ref() == Some(&bag))),
         ..Default::default()
     });
 

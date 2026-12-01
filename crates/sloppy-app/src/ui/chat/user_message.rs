@@ -20,6 +20,8 @@ pub struct UserMessage {
     pub on_jump: Option<Rc<dyn Fn(&mut AppState, &mut Tx, &Anchor)>>,
     /// no top margin
     pub first: bool,
+    /// over the bubble: what was sent with it (an agent's images)
+    pub images: Option<El>,
 }
 
 pub fn user_message(p: UserMessage) -> El {
@@ -40,6 +42,7 @@ pub fn user_message(p: UserMessage) -> El {
     for (i, a) in p.context.iter().enumerate() {
         out = out.child(lines_chip(format!("user-message/chip{i}"), a, p.on_jump.clone(), None));
     }
+    out = out.children(p.images);
     if !p.text.trim().is_empty() {
         let bubble = if blocks { col().w_full() } else { col() };
         out = out.child(

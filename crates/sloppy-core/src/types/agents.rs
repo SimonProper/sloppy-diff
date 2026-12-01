@@ -149,6 +149,9 @@ pub enum Item {
         at: String,
         #[serde(default, skip_serializing_if = "is_false")]
         queued: bool,
+        /// the images sent with it: files under `paths::images_dir()`
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        images: Vec<String>,
     },
     Thinking {
         text: String,

@@ -128,6 +128,7 @@ fn user(id: &str) -> Item {
         text: "do it".into(),
         at: "2026-01-01T00:00:00.000Z".into(),
         queued: false,
+        images: vec![],
     }
 }
 
@@ -348,6 +349,7 @@ async fn a_process_runs_a_turn_and_stopping_ends_it() {
         text: "go on".into(),
         at: "2026-01-01T00:00:00.000Z".into(),
         queued: true,
+        images: vec![],
     };
     let e = stored(
         "00000000-0000-4000-8000-0000000000b2",

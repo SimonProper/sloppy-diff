@@ -89,13 +89,20 @@ pub(crate) async fn save_thread(root: &str, scope: &Scope, thread: Thread) -> Re
     .await
 }
 
-/// D5-R9: the file goes once its last thread does.
+/// A thread's images: by its id alone, so they stay put when `adopt_threads` moves its scope's file (Codex was
+/// given their paths).
+pub(crate) fn images_dir(root: &str, thread: &str) -> PathBuf {
+    repo_dir(root).join("threads").join("images").join(thread)
+}
+
+/// D5-R9: the file goes once its last thread does, and a thread's images with it.
 pub(crate) async fn delete_thread(root: &str, scope: &Scope, id: &str) -> Result<()> {
     check_thread_id(id)?;
     let left = update_threads(root, scope, |threads| {
         Some(threads.iter().filter(|t| t.id != id).cloned().collect())
     })
     .await?;
+    let _ = tokio::fs::remove_dir_all(images_dir(root, id)).await;
     if left.is_empty() {
         match tokio::fs::remove_file(threads_path(root, scope)).await {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),

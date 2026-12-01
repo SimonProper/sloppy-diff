@@ -1,0 +1,1 @@
+[{"t": 0.2, "paste": {"png": "crates/sloppy-app/assets/icon/icon.png"}},{"t": 0.3, "paste": {"png": "crates/sloppy-app/assets/icon/icon.png"}},{"t": 0.4, "type": "type", "every": 0.01, "text": "Why is the cart total off here?"},{"t": 0.8, "type": "key", "name": "Enter", "cmd": true}]

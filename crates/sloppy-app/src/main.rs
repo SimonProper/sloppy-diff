@@ -95,6 +95,10 @@ fn main() {
         })));
         let visible = handle.clone();
         s.shell.connect(Bridge::new(handle), move || visible.is_visible());
+        // images pasted and never sent: what waits in a field isn't kept across a restart
+        if !sloppy_core::fixtures::enabled() {
+            std::thread::spawn(|| std::fs::remove_dir_all(sloppy_ai::images::pending_dir()));
+        }
         // it opens where it was last, unless it's told where (REPO) or runs on the fixtures
         if !sloppy_core::fixtures::enabled() && sloppy_core::env::var("REPO").is_none() {
             restore_location(&mut s);

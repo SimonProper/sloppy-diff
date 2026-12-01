@@ -53,6 +53,7 @@ mod tests {
 
     fn thread(id: &str, at: &[&str], outdated: bool) -> Thread {
         let message = |created_at: &str| Message {
+            images: Vec::new(),
             role: Role::User,
             text: String::new(),
             refs: None,

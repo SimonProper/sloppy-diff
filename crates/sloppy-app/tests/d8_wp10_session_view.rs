@@ -9,6 +9,7 @@ use rune::{Cx, El, Tx, col, el};
 use sloppy_app::AppState;
 use sloppy_app::bridge::Bridge;
 use sloppy_app::testing::Headless;
+use sloppy_app::ui::chat::images::Bag;
 use sloppy_app::ui::agents::session_view::{self, SessionViewProps, session_view};
 use sloppy_app::ui::agents::{PickersProps, agent_pickers};
 use sloppy_core::types::{AgentProvider, Decision, Effort, Item, Mode, ModelOption, Session, SessionStatus, Task};
@@ -136,6 +137,7 @@ fn user(text: &str) -> Item {
         text: text.into(),
         at: sloppy_core::json::now_iso(),
         queued: false,
+        images: vec![],
     }
 }
 
@@ -567,6 +569,7 @@ fn queued_messages() {
         text: "and the tests".into(),
         at: String::new(),
         queued: true,
+        images: vec![],
     };
     let h = mount(seeded(session(SessionStatus::Running, vec![user("go"), queued])), false);
     assert!(shown(&h, &format!("{P}/queued")));
@@ -897,4 +900,128 @@ fn a_run_pressed_while_working_leaves_the_end_followed() {
         top(&h, &key).unwrap() < run - 20.0,
         "the run's line moved up by what it opened"
     );
+}
+
+fn rect(h: &Headless<AppState>, key: &str) -> [f32; 4] {
+    let r = &h.find_key(key).unwrap_or_else(|| panic!("no {key}"))["rect"];
+    std::array::from_fn(|i| r[i].as_f64().unwrap() as f32)
+}
+
+/// A screenshot on the clipboard, `w`×`h`.
+fn screenshot(w: u32, h: u32) -> rune::ClipboardContent {
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgba8(image::RgbaImage::new(w, h))
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+    let image = rune::clipboard::ClipboardImage::from_png(png.into_inner()).unwrap();
+    rune::ClipboardContent::new("").with_image(image)
+}
+
+/// A pasted image waits over the field, kept as a file, until sent with the message; enough of them wrap, and the
+/// field stays under them, in the card.
+#[test]
+fn pasted_images_wait_over_the_field_and_go_with_the_message() {
+    let mut h = mount(seeded(session(SessionStatus::Idle, vec![user("hello")])), false);
+    let field = format!("{P}#field");
+    // a press doesn't reach the field here (GAP(D8-WP10-2)): it's focused as its state asks
+    let focus = |h: &mut Headless<AppState>| {
+        h.rt.update(|s: &mut AppState, _: &mut Tx| s.agents.session_view.field.focus());
+        frames(h);
+    };
+    focus(&mut h);
+    for _ in 0..20 {
+        h.rt.paste_content(screenshot(40, 30));
+        h.frame();
+    }
+    // kept off the UI thread; the room over the field opens as they come
+    h.settle();
+    frames(&mut h);
+    let bag = Bag::Agent(ID.into());
+    let images = h.state().images.of(&bag).to_vec();
+    assert_eq!(images.len(), 20);
+    assert!(images.iter().all(|p| std::path::Path::new(p).is_file()));
+    assert!(!h.state().agents.drafts.contains_key(ID), "nothing pasted as text");
+
+    let name = |p: &str| std::path::Path::new(p).file_name().unwrap().to_string_lossy().into_owned();
+    let (first, last) = (&images[0], &images[19]);
+    let card = rect(&h, "agents/composer/card");
+    let [_, top, _, _] = rect(&h, &format!("{P}/images/{}", name(first)));
+    let [_, low, _, low_h] = rect(&h, &format!("{P}/images/{}", name(last)));
+    let [_, f_y, _, f_h] = rect(&h, &field);
+    assert!(low > top, "twenty wrap onto another row");
+    assert!(f_y >= low + low_h, "the field under the images");
+    assert!(card[1] <= top && f_y + f_h <= card[1] + card[3], "all in the card");
+
+    // its × takes one away, file and all
+    h.click(&format!("{P}/images/{}/remove", name(first)));
+    let left = h.state().images.of(&bag).to_vec();
+    assert_eq!(left.len(), 19);
+    assert!(!left.contains(first) && !std::path::Path::new(first).exists());
+    assert!(!shown(&h, &format!("{P}/images/{}", name(first))));
+
+    focus(&mut h);
+    h.type_text("what's this");
+    h.key("cmd+enter");
+    let sv = &h.state().agents.session_view;
+    assert_eq!(sv.outgoing.as_deref(), Some("what's this"));
+    assert_eq!(sv.outgoing_images, left);
+    assert!(h.state().images.of(&bag).is_empty(), "the field's images went with it");
+    assert!(shown(&h, "user-message/images"), "over the message sent");
+    assert!(!shown(&h, &format!("{P}/images")));
+}
+
+/// A message sent with images shows them over it.
+#[test]
+fn a_message_shows_its_images() {
+    let mut with = user("look");
+    if let Item::User { images, .. } = &mut with {
+        *images = vec!["/nowhere/a.png".into()];
+    }
+    let h = mount(seeded(session(SessionStatus::Idle, vec![with])), false);
+    assert!(shown(&h, "user-message/images"));
+    assert!(has(&h, "look"));
+}
+
+/// A PNG file to drop or pick.
+fn png_file(name: &str) -> std::path::PathBuf {
+    let path = std::env::temp_dir().join(format!("sloppy-drop-{}-{name}", std::process::id()));
+    image::DynamicImage::ImageRgba8(image::RgbaImage::new(30, 20)).save(&path).unwrap();
+    path
+}
+
+/// Image files dropped on the card, or picked with its button, wait over the field; a file of another kind isn't
+/// taken. Images alone send, and a press on one opens it.
+#[test]
+fn images_dropped_or_picked_send_alone() {
+    let mut h = mount(seeded(session(SessionStatus::Idle, vec![user("hello")])), false);
+    let bag = Bag::Agent(ID.into());
+    let [x, y, w, hh] = rect(&h, "agents/composer/card");
+    let notes = std::env::temp_dir().join("notes.pdf");
+    h.rt.drop_files(vec![png_file("a.png"), notes], Some((x + w / 2.0, y + hh / 2.0)));
+    h.frame();
+    h.settle();
+    assert_eq!(h.state().images.of(&bag).len(), 1, "the PDF isn't taken");
+
+    h.click(&format!("{P}/add-image"));
+    let (kind, options) = h.rt.file_dialog().expect("the picker");
+    assert_eq!(kind, rune::FileDialogKind::Open);
+    assert!(options.filters.iter().any(|(_, ext)| ext.contains(&"png".to_string())));
+    h.rt.resolve_file_dialog(Some(png_file("b.png"))).unwrap();
+    h.frame();
+    h.settle();
+    frames(&mut h);
+    let images = h.state().images.of(&bag).to_vec();
+    assert_eq!(images.len(), 2);
+
+    let name = std::path::Path::new(&images[0]).file_name().unwrap().to_string_lossy().into_owned();
+    h.click(&format!("{P}/images/{name}/open"));
+    assert_eq!(h.state().images.opened.as_deref(), Some(images[0].as_str()));
+
+    // nothing typed: ⌘↵ sends them
+    h.rt.update(|s: &mut AppState, _: &mut Tx| s.agents.session_view.field.focus());
+    frames(&mut h);
+    h.key("cmd+enter");
+    let sv = &h.state().agents.session_view;
+    assert_eq!(sv.outgoing.as_deref(), Some(""));
+    assert_eq!(sv.outgoing_images, images);
 }

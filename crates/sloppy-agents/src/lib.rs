@@ -44,13 +44,13 @@ sloppy_core::io_fns! { api, fake;
     pub stream fn follow_session(repo: String, id: String) -> impl Stream<Item = Result<Session>> + Send + 'static;
     pub stream fn follow_subagent(repo: String, id: String, tool_use_id: String)
         -> impl Stream<Item = Result<Option<Vec<Item>>>> + Send + 'static;
-    pub async fn fork_and_send_message(repo: &str, id: &str, text: &str) -> Result<String>;
+    pub async fn fork_and_send_message(repo: &str, id: &str, text: &str, images: &[String]) -> Result<String>;
     pub async fn get_agent_settings() -> AgentSettings;
     pub async fn get_commands(repo: &str) -> Result<Vec<SlashCommand>>;
     pub async fn get_models(repo: &str) -> Result<Vec<ModelOption>>;
     pub async fn open_claude_code_session(repo: &str, cwd: &str, claude: String) -> Result<String>;
     pub async fn see_session(repo: &str, id: &str) -> Result<()>;
-    pub async fn send_message(repo: &str, id: &str, text: &str, force: bool) -> Result<SendResult>;
+    pub async fn send_message(repo: &str, id: &str, text: &str, images: &[String], force: bool) -> Result<SendResult>;
     pub async fn set_agent_settings(settings: AgentSettings) -> Result<AgentSettings>;
     pub async fn set_session_open(repo: &str, id: &str, open: bool) -> Result<()>;
     pub async fn start_session(start: StartSession) -> Result<Started>;

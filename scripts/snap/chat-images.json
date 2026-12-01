@@ -1,0 +1,1 @@
+[{"t": 0.3, "type": "key", "name": "q"},{"t": 0.5, "paste": {"png": "crates/sloppy-app/assets/icon/icon.png"}},{"t": 0.6, "type": "type", "every": 0.01, "text": "Is this the icon the change means?"}]

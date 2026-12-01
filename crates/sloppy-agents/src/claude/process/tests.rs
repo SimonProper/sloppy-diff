@@ -188,7 +188,7 @@ async fn the_cli_gets_the_r3_argv_in_cwd() {
 async fn initialize_is_written_before_the_first_user_line() {
     let fake = Fake::new();
     let (p, _rx) = fake.spawn();
-    p.send_user("u1", "hello").unwrap();
+    p.send_user("u1", "hello", &[]).unwrap();
     let input = until("two lines", || Some(fake.input()).filter(|i| i.len() >= 2)).await;
     let init: Value = serde_json::from_str(&input[0]).unwrap();
     assert_eq!(init["type"], "control_request");
@@ -346,7 +346,7 @@ async fn control_requests_round_trip() {
     );
     p.close();
     assert_eq!(p.interrupt().await.unwrap_err().to_string(), NOT_RUNNING);
-    assert_eq!(p.send_user("u", "x").unwrap_err().to_string(), NOT_RUNNING);
+    assert_eq!(p.send_user("u", "x", &[]).unwrap_err().to_string(), NOT_RUNNING);
 }
 
 // R10
@@ -396,7 +396,7 @@ async fn a_spawn_failure_is_the_only_event() {
     let all = drain(&mut rx).await;
     assert!(matches!(&all[..], [Event::Failed(m)] if m == failed), "{all:?}");
     assert_eq!(p.initialize().await.unwrap_err().to_string(), failed);
-    assert_eq!(p.send_user("u", "x").unwrap_err().to_string(), NOT_RUNNING);
+    assert_eq!(p.send_user("u", "x", &[]).unwrap_err().to_string(), NOT_RUNNING);
     p.close();
 }
 
@@ -444,7 +444,7 @@ async fn clones_share_one_process() {
     let other = Fake::new();
     assert!(!p.same(&other.spawn().0));
     drop(p);
-    q.send_user("u1", "still open").unwrap();
+    q.send_user("u1", "still open", &[]).unwrap();
     until("the user line", || Some(fake.input()).filter(|i| i.len() >= 2)).await;
     drop(q);
     assert!(drain(&mut rx).await.is_empty());

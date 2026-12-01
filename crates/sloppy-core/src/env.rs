@@ -118,6 +118,11 @@ fn parse_env(out: &str) -> Option<Vec<(String, String)>> {
     )
 }
 
+/// `init_for_tests` ran: what would reach outside the app (opening a file in another one) doesn't.
+pub fn testing() -> bool {
+    TEST_GUIDES_DIR.get().is_some()
+}
+
 /// Once per test binary: `guides_dir()` becomes a fresh temp dir (through a `GUIDES_DIR` override)
 /// and the runtime handle exists.
 pub fn init_for_tests() {

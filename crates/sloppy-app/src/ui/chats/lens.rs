@@ -21,6 +21,7 @@ use crate::AppState;
 use crate::bridge::Bridge;
 use crate::ui::chat::editor::field::{ChatFieldOpts, Commands, EditorState, chat_field};
 use crate::ui::chat::extension_of;
+use crate::ui::chat::images::{self, Bag};
 use crate::ui::chat::lines_chip::{On, OnAnchor};
 use crate::ui::chat::stream_text::StreamTextState;
 use crate::ui::chat::{Composer, Expand, composer};
@@ -273,10 +274,12 @@ fn new_chat(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, on_jump: 
         let b = b.clone();
         Rc::new(move |s: &mut AppState, text: &str| {
             FAILURE.take();
-            STARTING.set(Some(s.threads.ask(&b, text, None, ChatOpts { retry: false })));
+            let images = s.images.of(&Bag::Chat(String::new())).to_vec();
+            STARTING.set(Some(s.threads.ask(&b, text, images, None, ChatOpts { retry: false })));
         })
     };
     let send = start.clone();
+    let bag = Bag::Chat(String::new());
     let (st, sync_field) = field(s, "", &th.new_chat);
     let field = chat_field(
         st,
@@ -305,6 +308,9 @@ fn new_chat(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, on_jump: 
                 s.threads.settle();
             })),
             below: Some(chat_pickers(s, cx, None)),
+            on_paste: Some(images::on_paste(bag.clone())),
+            attached: !s.images.of(&bag).is_empty(),
+            trailing: Some(images::add_button("chat-dock/new", bag.clone())),
             ..Default::default()
         },
     );
@@ -331,8 +337,15 @@ fn new_chat(s: &AppState, b: &Bridge<AppState>, cx: &mut Cx<AppState>, on_jump: 
         .child(composer(Composer {
             key: "chat-dock/new".into(),
             children: vec![field],
-            above: (!adding.is_empty()).then(|| added_lines(th, "", on_jump)),
-            error,
+            above: match (
+                (!adding.is_empty()).then(|| added_lines(th, "", on_jump)),
+                images::strip(s, "chat-dock/new", &bag),
+            ) {
+                (Some(lines), Some(images)) => Some(col().child(lines).child(images)),
+                (lines, images) => lines.or(images),
+            },
+            error: error.or_else(|| s.images.failure(&bag)),
+            drop: Some((bag.clone(), s.images.over.as_ref() == Some(&bag))),
             ..Default::default()
         }))
 }

@@ -60,11 +60,12 @@ pub(crate) fn initialize(kind: &Kind) -> Value {
 }
 
 /// R8
-pub(crate) fn user_message(id: &str, text: &str) -> String {
+pub(crate) fn user_message(id: &str, text: &str, images: &[String]) -> String {
+    let content = sloppy_ai::images::content(text, images);
     json!({
         "type": "user",
         "uuid": id,
-        "message": {"role": "user", "content": text},
+        "message": {"role": "user", "content": content},
         "parent_tool_use_id": null,
         "origin": {"kind": "human"}
     })

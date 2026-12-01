@@ -27,6 +27,8 @@ pub struct StartSession {
     pub base: Option<String>,
     /// the new worktree is on `base` itself, a branch there already is, with no branch of its own
     pub checkout: bool,
+    /// image files sent with `text` (`paths::images_dir()`)
+    pub images: Vec<String>,
 }
 
 /// `badRequestOnError`
@@ -57,7 +59,8 @@ async fn setup_terminal(main: &str, cwd: &str) -> Result<()> {
 pub async fn start_session(start: StartSession) -> Result<Started> {
     bad(async {
         let main = main_checkout(&start.repo).await?;
-        if js_trim(&start.text).is_empty() {
+        // images alone do, but a new worktree's branch is named after what it's told
+        if js_trim(&start.text).is_empty() && (start.images.is_empty() || start.base.is_some()) {
             return Err(Error::bad("Say what to do first"));
         }
         let cwd = match &start.base {
@@ -70,7 +73,16 @@ pub async fn start_session(start: StartSession) -> Result<Started> {
             setup_terminal(&main, &cwd).await?;
         }
         check_model(&start.model)?;
-        let id = sessions::create_session(&main, &cwd, &start.text, start.mode, start.model, start.effort).await?;
+        let id = sessions::create_session(
+            &main,
+            &cwd,
+            &start.text,
+            start.mode,
+            start.model,
+            start.effort,
+            &start.images,
+        )
+        .await?;
         notify(&main);
         Ok(Started { id, cwd })
     })
@@ -154,28 +166,29 @@ pub fn follow_subagent(
     })
 }
 
-fn said(text: &str) -> Result<()> {
-    if js_trim(text).is_empty() {
+fn said(text: &str, images: &[String]) -> Result<()> {
+    if js_trim(text).is_empty() && images.is_empty() {
         return Err(Error::bad("Say something first"));
     }
     Ok(())
 }
 
-/// R29, R66: blank text is "Say something first". `busy`: ms since another Claude Code wrote.
-pub async fn send_message(repo: &str, id: &str, text: &str, force: bool) -> Result<SendResult> {
+/// R29, R66: blank text is "Say something first". `busy`: ms since another Claude Code wrote. `images`: files
+/// sent with it (`paths::images_dir()`).
+pub async fn send_message(repo: &str, id: &str, text: &str, images: &[String], force: bool) -> Result<SendResult> {
     bad(async {
-        said(text)?;
-        sessions::send(&session(repo, id).await?, id, text, force).await
+        said(text, images)?;
+        sessions::send(&session(repo, id).await?, id, text, images, force).await
     })
     .await
 }
 
 /// R33, R66: the fork's app session id.
-pub async fn fork_and_send_message(repo: &str, id: &str, text: &str) -> Result<String> {
+pub async fn fork_and_send_message(repo: &str, id: &str, text: &str, images: &[String]) -> Result<String> {
     bad(async {
-        said(text)?;
+        said(text, images)?;
         let main = session(repo, id).await?;
-        let fork = sessions::fork_and_send(&main, id, text).await?;
+        let fork = sessions::fork_and_send(&main, id, text, images).await?;
         notify(&main);
         Ok(fork)
     })

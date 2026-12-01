@@ -6,6 +6,7 @@ mod agent;
 mod claude;
 mod codex;
 pub mod guide;
+pub mod images;
 mod jobs;
 mod provider;
 

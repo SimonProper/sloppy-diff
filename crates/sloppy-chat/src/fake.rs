@@ -43,6 +43,7 @@ Nothing else calls it, see `src/main.ts:10`."##;
 
 fn message(role: Role, text: &str) -> Message {
     Message {
+        images: Vec::new(),
         role,
         text: text.into(),
         refs: None,
@@ -90,7 +91,7 @@ pub async fn ask_claude(req: ChatRequest) -> Result<ChatResponse> {
     let id = req.question.thread.clone().unwrap_or_else(|| ID.into());
     Ok(ChatResponse {
         scope: Scope::worktree(),
-        thread: thread(&id, vec![message(Role::User, &req.question.text)]),
+        thread: thread(&id, vec![Message { images: req.question.images.clone(), ..message(Role::User, &req.question.text) }]),
     })
 }
 

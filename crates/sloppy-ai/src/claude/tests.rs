@@ -135,3 +135,33 @@ fn empty_deltas_and_other_stream_events_are_dropped() {
         vec![AgentEvent::ThinkingTokens { tokens: 0 }]
     );
 }
+
+// images: the question goes as one stream-json message, the images first
+#[test]
+fn a_question_with_images_goes_as_stream_json() {
+    let mut o = AgentOptions {
+        provider: sloppy_core::types::AgentProvider::Claude,
+        cwd: "/c".into(),
+        root: "/r".into(),
+        dirs: vec![],
+        input: "what's this?".into(),
+        images: Vec::new(),
+        system: None,
+        model: None,
+        effort: None,
+        resume: None,
+        schema: None,
+        thinking: false,
+        user_settings: false,
+        cancel: tokio_util::sync::CancellationToken::new(),
+        on_spawn_error: Box::new(|_| {}),
+    };
+    assert!(!args(&o).contains(&"--input-format".to_string()));
+    assert_eq!(stdin_of(&o), "what's this?");
+    o.images = vec!["/nowhere/gone.png".into()];
+    let a = args(&o);
+    assert_eq!(a[a.len() - 2..], ["--input-format", "stream-json"]);
+    let line: serde_json::Value = serde_json::from_str(stdin_of(&o).trim_end()).unwrap();
+    assert_eq!(line["type"], "user");
+    assert_eq!(line["message"]["content"], json!([{"type": "text", "text": "what's this?"}]), "a gone file left out");
+}

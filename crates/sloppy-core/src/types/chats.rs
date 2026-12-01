@@ -96,6 +96,9 @@ pub struct Message {
     pub refs: Option<SavedRefs>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context: Option<Vec<Anchor>>,
+    /// user: the images asked about, files under `paths::images_dir()`
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<String>,
     pub created_at: String,
     /// derived on load (old `html`): the answer's display markdown, placed suggestion blocks cut out
     #[serde(default, skip_serializing)]
@@ -338,6 +341,9 @@ pub enum ContextRef {
 #[serde(rename_all = "camelCase")]
 pub struct Question {
     pub text: String,
+    /// image files asked about with it (`paths::images_dir()`)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub span: Option<LineSpan>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

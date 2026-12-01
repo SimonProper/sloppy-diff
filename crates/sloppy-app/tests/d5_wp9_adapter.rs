@@ -124,6 +124,7 @@ fn view(_: &AppState, _: &mut Cx<AppState>) -> El {
                 on_shift_tab: shift_tab,
                 on_escape: escape,
                 on_change: Some(change),
+                on_paste: None,
             },
         )
     };

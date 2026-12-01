@@ -18,6 +18,7 @@ fn opts(d: &std::path::Path, cancel: CancellationToken) -> AgentOptions {
         root: d.join("reviewed-project"),
         dirs: vec![],
         input: "Explain the change.".into(),
+        images: Vec::new(),
         system: None,
         model: None,
         effort: None,

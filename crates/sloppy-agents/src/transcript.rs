@@ -239,15 +239,22 @@ pub(crate) fn from_transcript(messages: &[TranscriptMessage], cwd: &str) -> Vec<
                     .collect::<Vec<_>>()
                     .join("\n\n");
                 let text = js_trim(&text);
+                // a pasted image is a block of its own, kept as a file to show
+                let images: Vec<String> = blocks
+                    .iter()
+                    .filter(|b| of(b).as_deref() == Some("image"))
+                    .filter_map(sloppy_ai::images::keep)
+                    .collect();
                 // what the terminal adds itself: /commands, their output, reminders; and a stop pressed there
                 if text.starts_with("[Request interrupted by user") {
                     items.push(Item::Notice { text: "Stopped".into() });
-                } else if !text.is_empty() && !opens_tag(text) && !text.starts_with("Caveat: ") {
+                } else if (!text.is_empty() && !opens_tag(text) && !text.starts_with("Caveat: ")) || !images.is_empty() {
                     items.push(Item::User {
                         id: uuid::Uuid::new_v4().to_string(),
                         text: text.into(),
                         at: String::new(),
                         queued: false,
+                        images,
                     });
                 }
             }

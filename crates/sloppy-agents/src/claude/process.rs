@@ -189,12 +189,12 @@ impl ClaudeProcess {
     }
 
     /// R8
-    pub(crate) fn send_user(&self, id: &str, text: &str) -> Result<()> {
+    pub(crate) fn send_user(&self, id: &str, text: &str, images: &[String]) -> Result<()> {
         let inner = self.inner();
         if inner.closing.is_cancelled() || lock(&inner.state).ended {
             return Err(Error::msg(NOT_RUNNING));
         }
-        inner.write(control::user_message(id, text));
+        inner.write(control::user_message(id, text, images));
         Ok(())
     }
 

@@ -72,6 +72,8 @@ pub struct AgentOptions {
     pub root: PathBuf,
     pub dirs: Vec<PathBuf>,
     pub input: String,
+    /// image files sent with `input` (`paths::images_dir()`)
+    pub images: Vec<PathBuf>,
     pub system: Option<String>,
     pub model: Option<String>,
     /// Claude only

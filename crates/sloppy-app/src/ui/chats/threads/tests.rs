@@ -213,6 +213,7 @@ fn pr_comment_drafts() {
 
 fn msg(role: Role, error: Option<&str>) -> Message {
     Message {
+        images: Vec::new(),
         role,
         text: String::new(),
         refs: None,

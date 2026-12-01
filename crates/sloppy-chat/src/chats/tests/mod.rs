@@ -216,6 +216,7 @@ async fn until(mut ready: impl FnMut() -> bool) {
 
 fn q(text: &str) -> Question {
     Question {
+        images: Vec::new(),
         text: text.into(),
         span: None,
         path: None,

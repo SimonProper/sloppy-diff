@@ -14,7 +14,6 @@ every upstream commit. Feature specs live in `specs/`.
   (`terminal_look.rs`); no Run/Stop for the
   run script; open isn't remembered across launches; no button for it on the diff, guide and PR pages (the agents
   page has one).
-- Pasted/dropped images in chat messages (upstream 50557b6).
 - Branch name suggestion (D1-R81).
 - Windows and Linux builds (macOS only for v1).
 
@@ -57,6 +56,19 @@ every upstream commit. Feature specs live in `specs/`.
 - A chat offers only the skills, even at a message's start: its first message goes after the diff's context, where
   a command never runs. It runs in its own folder, so a repo's own skills may be offered and missing there. For the
   user's skills and plugins, chats load the user's settings, their hooks and CLAUDE.md with them.
+
+## Images for agents and chats
+- Codex takes images with `--image` on a new conversation only: a follow-up names their files in the prompt for
+  it to view, as `codex exec resume` has no such option. Not run against a real Codex (none installed here);
+  Claude Code's stream-json with images was, for both a session and a chat.
+- A new session in a new worktree needs text, its branch is named after it; images alone start one elsewhere.
+- A transcript's image is kept under a 64-bit hash of its data: two images colliding would show one for the other.
+- An image waits in `images/pending/` (cleared at launch) and moves on sending: a session's to `images/`, kept as
+  long as sessions are (never removed), a chat's to `threads/images/<thread>/`, removed with its thread. When a
+  session's transcript replaces the messages the app sent, their files stay, and the transcript's copies are
+  written beside them. A send whose saving fails after the move gives the field back paths that are gone.
+- Seen in stills on fixtures (`agents-images`, `agents-images-sent`, `pr-guide-chat-images` in `scripts/snap.sh`),
+  not in the running app: drop, the picker and Preview are tested headless only.
 
 ## Rune limitations worked around
 - Hover ignores what covers the pointer; layers mark what's under them inert while the pointer is on them.

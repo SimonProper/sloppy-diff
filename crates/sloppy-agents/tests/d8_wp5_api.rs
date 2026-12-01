@@ -36,6 +36,7 @@ fn start(repo: &str, cwd: &str, text: &str) -> StartSession {
         effort: Effort::Default,
         base: None,
         checkout: false,
+        images: vec![],
     }
 }
 
@@ -62,11 +63,11 @@ async fn session_calls_check_the_id_and_the_text() {
     let r = repo();
     let (root, id) = (r.root(), "00000000-0000-4000-8000-0000000000d1");
     assert_eq!(
-        message(send_message(root, id, "  ", false)).await,
+        message(send_message(root, id, "  ", &[], false)).await,
         "Say something first"
     );
     assert_eq!(
-        message(fork_and_send_message(root, id, "")).await,
+        message(fork_and_send_message(root, id, "", &[])).await,
         "Say something first"
     );
     assert_eq!(message(set_session_open(root, "nope", true)).await, "Not a session id");

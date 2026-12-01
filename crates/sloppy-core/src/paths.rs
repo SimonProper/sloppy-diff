@@ -23,6 +23,11 @@ pub fn repo_dir(root: &str) -> PathBuf {
     guides_dir().join(path_slug(root))
 }
 
+/// Images pasted into an agent's field, kept for the messages they're sent with.
+pub fn images_dir() -> PathBuf {
+    guides_dir().join("images")
+}
+
 pub fn settings_dir() -> PathBuf {
     home().join(".sloppy-code")
 }

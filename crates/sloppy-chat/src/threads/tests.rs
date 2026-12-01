@@ -13,6 +13,7 @@ fn files() -> Vec<DiffFile> {
 
 fn message(role: Role, text: &str, at: &str) -> Message {
     Message {
+        images: Vec::new(),
         role,
         text: text.into(),
         refs: None,
@@ -179,8 +180,11 @@ async fn save_replaces_by_id_delete_removes_the_file_when_empty() {
 
     let err = delete_thread(&root, &scope, "nope").await.unwrap_err();
     assert_eq!(err.to_string(), "Invalid thread: nope");
+    let images = images_dir(&root, "aaaaaaaaaaaa");
+    std::fs::create_dir_all(&images).unwrap();
     delete_thread(&root, &scope, "aaaaaaaaaaaa").await.unwrap();
     assert!(!path.exists());
+    assert!(!images.exists(), "its images go with it");
 }
 
 #[tokio::test]

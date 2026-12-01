@@ -22,6 +22,8 @@ pub struct AppState {
     pub threads: Threads,
     pub pr: PrUi,
     pub agents: AgentsUi,
+    /// the images waiting in the agents' and chats' fields
+    pub images: crate::ui::chat::images::Pending,
     /// the `vim` pref, read at start (02 §4.4)
     pub vim_keys: bool,
 }

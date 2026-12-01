@@ -62,6 +62,12 @@ still agents-slash --scene agents-session --script scripts/snap/slash-commands.j
 still agents-slash-scrolled --scene agents-session --script scripts/snap/slash-scrolled.json "$@"
 # further into a message: only the skills, which the model loads from there
 still agents-slash-skills --scene agents-session --script scripts/snap/slash-skills.json "$@"
+# two images pasted into the reply (the app's icon stands in for a screenshot), waiting over the field
+still agents-images --scene agents-session --script scripts/snap/paste-images.json "$@"
+# and sent: over the message, at the right
+still agents-images-sent --scene agents-session --script scripts/snap/send-images.json "$@"
+# an image pasted into the chats panel's new chat, its button beside the pickers
+still pr-guide-chat-images --scene pr-guide --script scripts/snap/chat-images.json "$@"
 # `/` in the chats panel's new chat: skills only
 still pr-guide-chat-slash --scene pr-guide --script scripts/snap/chat-slash.json "$@"
 # the worktree's terminal in the right-hand panel (⌘J), beside a session and beside a diff

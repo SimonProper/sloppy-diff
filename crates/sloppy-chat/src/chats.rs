@@ -86,6 +86,7 @@ fn message(role: Role, text: String) -> Message {
         text,
         refs: None,
         context: None,
+        images: Vec::new(),
         created_at: now_iso(),
         display: None,
         suggestions: Vec::new(),
@@ -106,7 +107,8 @@ pub(crate) async fn ask(source: Source, question: Question, provider: AgentProvi
     let (root, scope) = (source.root.as_str(), &source.scope);
     let retry = question.retry == Some(true);
     let mut text = js_trim(&question.text).to_string();
-    if text.is_empty() && !retry {
+    let mut images = question.images.clone();
+    if text.is_empty() && images.is_empty() && !retry {
         return Err(Error::bad("Ask a question first"));
     }
 
@@ -137,6 +139,7 @@ pub(crate) async fn ask(source: Source, question: Question, provider: AgentProvi
                 Some(last) if last.role == Role::User => {
                     text = last.text;
                     context = last.context;
+                    images = last.images;
                 }
                 _ => return Err(Error::bad("There is no question to ask again")),
             }
@@ -192,6 +195,7 @@ pub(crate) async fn ask(source: Source, question: Question, provider: AgentProvi
     }
     let asked = Message {
         context,
+        images: sloppy_ai::images::claim(&images, &crate::threads::images_dir(root, &thread.id)),
         ..message(Role::User, text)
     };
     let before = thread.clone();
@@ -259,6 +263,8 @@ struct Answering {
     provider: AgentProvider,
     /// the question with its context, as the agent reads it
     question: String,
+    /// the images asked about with it
+    images: Vec<PathBuf>,
     /// sessions are kept apart from the repo's own, so they don't crowd its /resume list
     cwd: PathBuf,
     /// the whole change, for the agent to read and search; written for each answer, gone once it's in
@@ -272,6 +278,7 @@ impl Answering {
         Answering {
             provider: thread.provider.unwrap_or(AgentProvider::Claude),
             question: thread.messages.last().map(with_context).unwrap_or_default(),
+            images: thread.messages.last().map_or_else(Vec::new, |m| m.images.iter().map(PathBuf::from).collect()),
             diff_path: cwd.join(format!("{}.diff", thread.id)),
             cwd,
             source,
@@ -459,6 +466,7 @@ impl Answering {
             root: PathBuf::from(&self.source.root),
             dirs: Vec::new(),
             input: prompt.into(),
+            images: self.images.clone(),
             system: Some(system(&self.cwd)),
             // picked in the chat, "default" or none for what's set up
             model: (self.thread.model.clone())

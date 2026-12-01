@@ -37,9 +37,18 @@ fn outgoing_lines() {
             .starts_with("Code references render")
     );
     assert_eq!(
-        user_message("u1", "hi \"you\""),
+        user_message("u1", "hi \"you\"", &[]),
         r#"{"type":"user","uuid":"u1","message":{"role":"user","content":"hi \"you\""},"parent_tool_use_id":null,"origin":{"kind":"human"}}"#
     );
+}
+
+#[test]
+fn a_message_with_images() {
+    let gone = "/nowhere/gone.png".to_string();
+    let line = user_message("u1", "look", &[gone]);
+    let v: Value = serde_json::from_str(&line).unwrap();
+    // blocks, the one that's gone left out (`sloppy_ai::images::content`)
+    assert_eq!(v["message"]["content"], json!([{"type": "text", "text": "look"}]));
 }
 
 #[test]

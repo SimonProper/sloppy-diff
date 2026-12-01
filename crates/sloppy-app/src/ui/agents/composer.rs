@@ -13,6 +13,7 @@ use super::pickers::{PickersProps, agent_pickers};
 use crate::AppState;
 use crate::ui::chat::composer;
 use crate::ui::chat::editor::field::{ChatFieldOpts, Commands, Frame, chat_field};
+use crate::ui::chat::images::{self, Bag};
 use crate::ui::shell::{RefPickerProps, RefTab, ref_pill_picker};
 use crate::ui::visual::primitives::depth;
 use crate::ui::visual::{Depth, Opt, PillSelect, Spinner, pill_select, spinner, t, ty};
@@ -41,10 +42,11 @@ fn picked(s: &AppState) -> (Mode, String, Effort) {
     )
 }
 
-/// `start(text)` (R93).
+/// `start(text)` (R93), with the field's images.
 fn start(s: &mut AppState, repo: String, target: String, base: String, text: String) {
     s.agents.starting = true;
     let (mode, model, effort) = picked(s);
+    let sent = s.images.take(&Bag::Agent(String::new()));
     let checkout = target == "checkout";
     let fresh = checkout || target == "new";
     let start = StartSession {
@@ -56,12 +58,16 @@ fn start(s: &mut AppState, repo: String, target: String, base: String, text: Str
         effort,
         base: fresh.then_some(base),
         checkout,
+        images: sent.clone(),
     };
     act(
         s,
         async move { sloppy_agents::start_session(start).await },
         move |s, tx, started| {
             s.agents.starting = false;
+            if started.is_none() {
+                s.images.put_back(&Bag::Agent(String::new()), sent);
+            }
             if let Some(x) = started {
                 super::page::set_task(s, "");
                 s.agents.where_ = None;
@@ -182,6 +188,7 @@ pub fn new_session(s: &AppState, cx: &mut Cx<AppState>, p: &Page) -> El {
     );
     let repo = p.repo.clone();
     let tgt = target.clone();
+    let bag = Bag::Agent(String::new());
     let field = chat_field(
         &a.field,
         |s: &mut AppState| &mut s.agents.field,
@@ -214,6 +221,9 @@ pub fn new_session(s: &AppState, cx: &mut Cx<AppState>, p: &Page) -> El {
                 true
             })),
             below: Some(pickers),
+            on_paste: Some(images::on_paste(bag.clone())),
+            attached: !s.images.of(&bag).is_empty(),
+            trailing: Some(images::add_button("agents-page/composer", bag.clone())),
             ..ChatFieldOpts::default()
         },
     );
@@ -235,9 +245,12 @@ pub fn new_session(s: &AppState, cx: &mut Cx<AppState>, p: &Page) -> El {
                 s.agents.mode = Some(next_mode(picked(s).0));
                 true
             })
+            .children(images::strip(s, "agents-page/composer", &bag))
             .child(field),
         Depth::Float,
     );
+    let card = images::drop_target(card, bag.clone(), s.images.over.as_ref() == Some(&bag));
+    let failed = s.images.failure(&bag).map(|e| text(e).font(ty::UI).color(t.del).wrap());
 
     let mut column = col()
         .w_full()
@@ -253,7 +266,8 @@ pub fn new_session(s: &AppState, cx: &mut Cx<AppState>, p: &Page) -> El {
                 .color(t.fg),
         )
         .child(place)
-        .child(card);
+        .child(card)
+        .children(failed);
     if a.starting {
         let said = if fresh {
             format!(

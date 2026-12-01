@@ -612,6 +612,7 @@ fn user_message_bubble_and_chips() {
                     j.borrow_mut().push(a.label.clone())
                 })),
                 first: false,
+                images: None,
             }))
     });
     assert!(texts(&h).iter().any(|t| t.contains("this")), "{:?}", texts(&h));

@@ -19,7 +19,7 @@ Partial skips recorded under other classes: 4413cdb (vitest + happy-dom test inf
 | commit | subject | picked up by |
 |---|---|---|
 | a044250 | Terminal gone said above the panel; XTerm cleanup | D8-WP7 terminal widget (on hold) |
-| 50557b6 | Images pasted/dropped into messages, sent as image blocks | new-feature pass after first build (D5 editor, D4 runner, D8 sessions; runner input format change) |
+| ~~50557b6~~ | Images pasted/dropped into messages, sent as image blocks | done 2026-12-01: agents and chats, pasted, dropped or picked (`ui/chat/images.rs`, `sloppy-ai/src/images.rs`) |
 | 35eaee8 | Answers that draw: inline SVG; agent rule skills | new-feature pass after first build (needs an SVG render decision in Rune) |
 
 ## Structural (port soon)

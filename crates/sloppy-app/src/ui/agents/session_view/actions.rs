@@ -47,23 +47,25 @@ pub(super) fn is_running(s: &AppState) -> bool {
         .is_some_and(|x| matches!(x.status, SessionStatus::Running | SessionStatus::Starting))
 }
 
-/// R97 `send(text, force)`
+/// R97 `send(text, force)`, with the field's images
 pub fn send(s: &mut AppState, text: String, force: bool) {
     let Some((repo, id)) = following(s) else { return };
     let running = is_running(s);
+    let images = s.images.take(&Bag::Agent(id.clone()));
     let sv = &mut s.agents.session_view;
     sv.sending = true;
     // a new turn's message shows straight away, one queued mid-turn goes above the field
     if !running {
         sv.outgoing = Some(text.clone());
+        sv.outgoing_images = images.clone();
         sv.now = now_ms();
         sv.sent_at = sv.now;
     }
     sv.failure.clear();
     set_draft(s, &id, "");
-    let (r, i, t) = (repo, id.clone(), text.clone());
+    let (r, i, t, im) = (repo, id.clone(), text.clone(), images.clone());
     bridge(s).command(
-        async move { sloppy_agents::send_message(&r, &i, &t, force).await },
+        async move { sloppy_agents::send_message(&r, &i, &t, &im, force).await },
         move |s, _, r| {
             let failed = match r {
                 Ok(sent) => {
@@ -77,6 +79,7 @@ pub fn send(s: &mut AppState, text: String, force: bool) {
             };
             if failed {
                 set_draft(s, &id, &text);
+                s.images.put_back(&Bag::Agent(id.clone()), images);
                 s.agents.session_view.outgoing = None;
             }
             s.agents.session_view.sending = false;
@@ -88,18 +91,20 @@ pub fn send(s: &mut AppState, text: String, force: bool) {
 pub(super) fn fork(s: &mut AppState, on_fork: On<String>) {
     let Some((repo, id)) = following(s) else { return };
     let text = draft(s, &id).trim().to_string();
+    let images = s.images.of(&Bag::Agent(id.clone())).to_vec();
     let sv = &mut s.agents.session_view;
     sv.sending = true;
     sv.failure.clear();
     sv.on_fork = Some(on_fork);
     let i = id.clone();
     bridge(s).command(
-        async move { sloppy_agents::fork_and_send_message(&repo, &i, &text).await },
+        async move { sloppy_agents::fork_and_send_message(&repo, &i, &text, &images).await },
         move |s, tx, r| {
             match r {
                 Ok(copy) => {
                     s.agents.session_view.busy = None;
                     set_draft(s, &id, "");
+                    s.images.take(&Bag::Agent(id.clone()));
                     if let Some(on_fork) = s.agents.session_view.on_fork.take() {
                         on_fork(s, tx, copy);
                     }

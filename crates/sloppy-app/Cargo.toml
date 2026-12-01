@@ -40,6 +40,7 @@ pulldown-cmark.workspace = true
 csscolorparser.workspace = true
 resvg.workspace = true
 image.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 sloppy-app = { path = ".", features = ["testing"] }

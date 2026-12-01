@@ -56,7 +56,24 @@ fn args(o: &AgentOptions) -> Vec<String> {
     flag("--effort", o.effort.as_deref());
     flag("--resume", o.resume.as_deref());
     flag("--json-schema", o.schema);
+    // plain text can't carry an image: the question goes as one stream-json message
+    if !o.images.is_empty() {
+        args.extend(["--input-format".to_string(), "stream-json".to_string()]);
+    }
     args
+}
+
+/// What's written to stdin: the question, or with images the one message holding both.
+fn stdin_of(o: &AgentOptions) -> String {
+    if o.images.is_empty() {
+        return o.input.clone();
+    }
+    let message = serde_json::json!({
+        "type": "user",
+        "message": {"role": "user", "content": crate::images::content(&o.input, &o.images)},
+        "parent_tool_use_id": null,
+    });
+    format!("{message}\n")
 }
 
 /// D4-R14/R73: spawn `CLAUDE_BIN` (else `claude`) in `cwd` with the whole env plus the CLAUDE.md flag.
@@ -71,7 +88,7 @@ pub(crate) fn run(o: AgentOptions) -> Started {
         killer,
         stderr,
         exited,
-    } = launch(cmd, o.input, &o.cancel, o.on_spawn_error);
+    } = launch(cmd, stdin_of(&o), &o.cancel, o.on_spawn_error);
     let mut parser = ClaudeParser::new(o.root);
     Started {
         events: lines(stdout)

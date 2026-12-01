@@ -339,8 +339,8 @@ pub(super) fn turns(items: &[Item]) -> Vec<(Option<&Item>, Vec<usize>)> {
     out
 }
 
-/// A message sent, with the lines it was sent with from the diff.
-pub(super) fn sent(text: &str, first: bool, on_jump: &On<Anchor>) -> El {
+/// A message sent, with the lines it was sent with from the diff and its images.
+pub(super) fn sent(s: &AppState, text: &str, images: &[String], first: bool, on_jump: &On<Anchor>) -> El {
     let (picked, text) = sloppy_chat::split_picked(text);
     let on_jump = on_jump.clone();
     user_message(UserMessage {
@@ -350,6 +350,7 @@ pub(super) fn sent(text: &str, first: bool, on_jump: &On<Anchor>) -> El {
             on_jump(s, tx, a.clone())
         })),
         first,
+        images: images::sent(s, images),
     })
 }
 
@@ -381,8 +382,8 @@ pub(super) fn turns_shown(
     let texts = sv.texts.borrow();
     for (n, (user, indices)) in turns.iter().enumerate() {
         let mut out = Vec::new();
-        if let Some(Item::User { text, .. }) = user {
-            out.push(sent(text, n == 0, &p.on_jump));
+        if let Some(Item::User { text, images, .. }) = user {
+            out.push(sent(s, text, images, n == 0, &p.on_jump));
         }
         let raw: Vec<Item> = indices.iter().map(|&i| items[i].clone()).collect();
         // fold_steps keeps the other items in order: the k-th shown item is the k-th non-step index
@@ -473,7 +474,7 @@ pub(super) fn turns_shown(
         all.push(out);
     }
     if let Some(o) = sv.outgoing.as_deref().filter(|_| !v.running) {
-        all.push(vec![sent(o, turns.is_empty(), &p.on_jump)]);
+        all.push(vec![sent(s, o, &sv.outgoing_images, turns.is_empty(), &p.on_jump)]);
     }
     if v.working {
         if all.is_empty() {

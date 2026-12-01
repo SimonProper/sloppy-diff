@@ -112,6 +112,23 @@ impl Images {
         None
     }
 
+    /// An image file on this machine (a pasted one), as `get`: None until decoded or when it can't be.
+    pub fn file(&self, path: &str) -> Option<Image> {
+        let key = format!("file:{path}");
+        let mut slots = self.slots.lock().unwrap_or_else(|e| e.into_inner());
+        slots.settle(&key);
+        match slots.map.get(&key) {
+            Some(Slot::Ready(img)) => Some(img.clone()),
+            Some(_) => None,
+            None => {
+                // the cache wakes the app itself when it has decoded; the size is an SVG's only
+                let img = self.cache.file(path, 0.0, 1.0);
+                slots.map.insert(key, Slot::Decoding(img));
+                None
+            }
+        }
+    }
+
     /// From the app's `AppSpec::poll` (D1): true once an image it handed out finished decoding (or failed), so the
     /// view re-runs and the placeholder reflows (SP-MD R4).
     pub fn poll(&mut self) -> bool {

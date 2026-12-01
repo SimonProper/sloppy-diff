@@ -7,6 +7,7 @@ use std::rc::Rc;
 use rune::{El, KeyEvent, Tx, col, row, text};
 
 use crate::AppState;
+use crate::ui::chat::images::{Bag, drop_target};
 use crate::ui::chat::editor::field::Frame;
 use crate::ui::visual::primitives::depth;
 use crate::ui::visual::theme::Depth;
@@ -44,6 +45,8 @@ pub struct Composer {
     pub column: bool,
     /// true = consumed
     pub on_key: Option<Rc<dyn Fn(&mut AppState, &KeyEvent, &mut Tx) -> bool>>,
+    /// image files dropped on the card go to this field's; true = a drag of them is over it
+    pub drop: Option<(Bag, bool)>,
 }
 
 impl Default for Composer {
@@ -56,6 +59,7 @@ impl Default for Composer {
             notices: Vec::new(),
             column: true,
             on_key: None,
+            drop: None,
         }
     }
 }
@@ -86,6 +90,9 @@ pub fn composer(p: Composer) -> El {
     );
     if let Some(on_key) = p.on_key {
         card = card.on_key(move |s: &mut AppState, ev: &KeyEvent, tx: &mut Tx| on_key(s, ev, tx));
+    }
+    if let Some((bag, over)) = p.drop {
+        card = drop_target(card, bag, over);
     }
 
     let mut out = col().w_full().children(p.notices).child(card);

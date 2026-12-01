@@ -128,6 +128,7 @@ async fn run(
         root: root.clone().into(),
         dirs: vec![],
         input,
+        images: Vec::new(),
         system: None,
         model: selected.clone(),
         effort: None,

@@ -225,6 +225,7 @@ async fn ask(
         root: cwd.into(),
         dirs: Vec::new(),
         input,
+        images: Vec::new(),
         system: Some(system.into()),
         model: sloppy_core::env::var(model).filter(|m| !m.is_empty()),
         effort: None,
@@ -320,6 +321,7 @@ async fn build(mut flow: Flow) -> Result<Flow> {
                 effort: settings.effort,
                 base: Some(flow.base.clone()),
                 checkout: false,
+                images: vec![],
             })
             .await?;
             flow.session = Some(started.id.clone());
@@ -346,7 +348,7 @@ async fn back(mut flow: Flow, text: String) -> Result<Flow> {
         return flow.to(Stage::Ready);
     }
     let id = flow.session.clone().ok_or_else(|| Error::msg("The flow has no session"))?;
-    sessions::send(&flow.repo, &id, &text, true).await?;
+    sessions::send(&flow.repo, &id, &text, &[], true).await?;
     flow.round += 1;
     flow.to(Stage::Build)
 }

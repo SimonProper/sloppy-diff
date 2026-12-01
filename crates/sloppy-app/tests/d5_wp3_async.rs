@@ -43,7 +43,7 @@ fn chat_follows_the_answer_until_saved() {
     let (mut h, b) = setup(config());
     let t = &mut h.state_mut().threads;
     t.new_chat = "why?".into();
-    let req = t.ask(&b, "why?", None, ChatOpts::default());
+    let req = t.ask(&b, "why?", Vec::new(), None, ChatOpts::default());
     h.settle();
     let t = &h.state().threads;
     let id = t.asked[&req].clone().unwrap();

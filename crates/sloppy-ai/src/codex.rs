@@ -101,6 +101,11 @@ fn argv(o: &AgentOptions, schema: Option<&Path>) -> Vec<OsString> {
     let mut args: Vec<OsString> = vec!["--no-daemon".into(), "exec".into()];
     if o.resume.is_some() {
         args.push("resume".into());
+    } else if !o.images.is_empty() {
+        // one value, before a flag: `--image` takes several, and would take `resume` or `-` too. Not on a resume,
+        // which has no such option: `stdin_of` names the files there
+        let list: Vec<String> = o.images.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+        args.push(format!("--image={}", list.join(",")).into());
     }
     args.extend(
         [
@@ -159,7 +164,14 @@ fn stdin_of(o: &AgentOptions) -> String {
         j(&root),
         dirs.join(", ")
     );
-    [o.system.as_deref().unwrap_or(""), &preamble, &o.input]
+    let images = match &o.resume {
+        Some(_) if !o.images.is_empty() => {
+            let list: Vec<String> = o.images.iter().map(|p| j(&p.to_string_lossy())).collect();
+            format!("The user attached these images; view them: {}", list.join(", "))
+        }
+        _ => String::new(),
+    };
+    [o.system.as_deref().unwrap_or(""), &preamble, &o.input, &images]
         .into_iter()
         .filter(|s| !s.is_empty())
         .collect::<Vec<_>>()

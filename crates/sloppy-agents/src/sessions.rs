@@ -403,6 +403,7 @@ pub(crate) async fn create_session(
     mode: Mode,
     model: String,
     effort: Effort,
+    images: &[String],
 ) -> Result<String> {
     let title = slice_utf16(&sloppy_chat::first_line(text), 0, 80).to_string();
     let session = Session {
@@ -429,7 +430,7 @@ pub(crate) async fn create_session(
     };
     let id = session.id.clone();
     insert(session);
-    send(main, &id, text, false).await?;
+    send(main, &id, text, images, false).await?;
     Ok(id)
 }
 
@@ -498,7 +499,7 @@ async fn open_once(main: String, cwd: String, claude: String) -> Result<String> 
 }
 
 /// R33: carries on in a copy (`--resume <parent> --fork-session`), leaving the parent alone.
-pub(crate) async fn fork_and_send(main: &str, id: &str, text: &str) -> Result<String> {
+pub(crate) async fn fork_and_send(main: &str, id: &str, text: &str, images: &[String]) -> Result<String> {
     let parent = live(main, id).await?.lock().session.clone();
     let Some(claude) = parent.claude_session.clone() else {
         return Err(Error::msg("This session has nothing to fork yet"));
@@ -523,14 +524,14 @@ pub(crate) async fn fork_and_send(main: &str, id: &str, text: &str) -> Result<St
     // the app's alone: no elsewhere_at, the parent may be open in a terminal
     let entry = insert(session);
     save(&entry).await?;
-    send(main, &fork, text, true).await?;
+    send(main, &fork, text, images, true).await?;
     Ok(fork)
 }
 
 // ---- sending (R29, R31)
 
 /// R29
-pub(crate) async fn send(main: &str, id: &str, text: &str, force: bool) -> Result<SendResult> {
+pub(crate) async fn send(main: &str, id: &str, text: &str, images: &[String], force: bool) -> Result<SendResult> {
     let entry = live(main, id).await?;
     catch_up(&entry).await?;
     let settings = load_settings().await;
@@ -544,6 +545,8 @@ pub(crate) async fn send(main: &str, id: &str, text: &str, force: bool) -> Resul
         }
         l.elsewhere_at = None;
         cancel_idle(&mut l);
+        // kept as long as the session, which is never removed
+        let images = &sloppy_ai::images::claim(images, &sloppy_core::paths::images_dir());
         let item = uuid();
         // mid-turn it waits for the turn to end, queued until Claude Code takes it up
         let queued = l.process.is_some() && l.session.status == SessionStatus::Running;
@@ -552,13 +555,14 @@ pub(crate) async fn send(main: &str, id: &str, text: &str, force: bool) -> Resul
             text: text.into(),
             at: now_iso(),
             queued,
+            images: images.to_vec(),
         });
         if l.process.is_none() {
             start(&entry, &mut l, &settings);
         } else {
             l.session.status = SessionStatus::Running;
         }
-        deliver(&mut l, &item, text);
+        deliver(&mut l, &item, text, images);
         changed(&entry, &mut l);
     }
     save(&entry).await?;
@@ -566,10 +570,10 @@ pub(crate) async fn send(main: &str, id: &str, text: &str, force: bool) -> Resul
 }
 
 /// R29 step 6: to the process by its id, so the turn that takes it up says so.
-fn deliver(l: &mut Live, id: &str, text: &str) {
+fn deliver(l: &mut Live, id: &str, text: &str, images: &[String]) {
     if let Some(p) = &l.process {
         l.pending.insert(id.to_string());
-        let _ = p.send_user(id, text);
+        let _ = p.send_user(id, text, images);
     }
 }
 
@@ -593,19 +597,23 @@ pub(crate) fn start(entry: &Arc<Entry>, l: &mut Live, settings: &AgentSettings) 
     l.session.status = SessionStatus::Starting;
     l.session.tasks = Some(vec![]);
     // what was queued for a process that ended before taking it up
-    let queued: Vec<(String, String)> = l
+    let queued: Vec<(String, String, Vec<String>)> = l
         .session
         .items
         .iter()
         .filter_map(|i| match i {
             Item::User {
-                id, text, queued: true, ..
-            } => Some((id.clone(), text.clone())),
+                id,
+                text,
+                queued: true,
+                images,
+                ..
+            } => Some((id.clone(), text.clone(), images.clone())),
             _ => None,
         })
         .collect();
-    for (id, text) in queued {
-        deliver(l, &id, &text);
+    for (id, text, images) in queued {
+        deliver(l, &id, &text, &images);
     }
     sloppy_core::spawn(pump(entry.clone(), l.generation, events));
 }
