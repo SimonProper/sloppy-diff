@@ -98,6 +98,8 @@ pub struct SidebarProps {
     pub layout: Layout,
     pub chars: u32,
     pub aside: Option<El>,
+    /// the aside header's left end, before Fold / Keep open; not while folded into the rail
+    pub header: Option<El>,
     /// the old `asideClass="overflow-y-auto"` (GuideView)
     pub aside_scrolls: bool,
     pub size_key: String,
@@ -124,6 +126,7 @@ impl SidebarProps {
             layout,
             chars: 100,
             aside: None,
+            header: None,
             aside_scrolls: false,
             size_key: "sidebar-width".into(),
             default_width: 272.0,
@@ -545,9 +548,10 @@ pub fn sidebar_layout(s: &AppState, p: SidebarProps) -> El {
             .w_full()
             .items_center()
             .justify_between()
+            .gap(8.0)
             .pl(4.0)
             .pr(8.0)
-            .child(el());
+            .child(p.header.filter(|_| !g.collapsed).unwrap_or_else(el));
         if g.rail {
             header = header.pb(5.0);
         }

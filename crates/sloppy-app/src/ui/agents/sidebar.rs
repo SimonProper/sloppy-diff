@@ -129,7 +129,7 @@ fn round(key: String, px: f32) -> El {
         .radius(px / 2.0)
 }
 
-/// R85–R87: the worktrees, their sessions, sync buttons, conflict boxes and the footer.
+/// R85–R87: the worktree picked in the strip (`cwd`), its sessions, sync buttons, conflict box and the footer.
 pub fn sidebar(s: &AppState, _cx: &mut Cx<AppState>, p: &Page) -> El {
     let t = t();
     let mut list = col()
@@ -154,7 +154,7 @@ pub fn sidebar(s: &AppState, _cx: &mut Cx<AppState>, p: &Page) -> El {
         });
     }
     let now = now_ms();
-    for tree in &p.trees {
+    if let Some(tree) = p.tree() {
         list = list.child(group(s, p, tree, now));
     }
     col()
@@ -172,91 +172,50 @@ pub fn sidebar(s: &AppState, _cx: &mut Cx<AppState>, p: &Page) -> El {
         .child(footer(p, now))
 }
 
-fn group(s: &AppState, p: &Page, tr: &WorktreeStatus, now: f64) -> El {
+/// The panel header beside Fold / Keep open: the worktree's counts and sync buttons, its trash at the far end. The
+/// worktree's name is in the title bar's tab.
+pub fn header(s: &AppState, p: &Page) -> Option<El> {
     let t = t();
+    let tr = p.tree()?;
     let path = tr.tree.path.clone();
     let name = label(tr);
     let x = &tr.sync;
-    let here = path == p.cwd && p.session.is_none() && s.agents.editing.is_none();
-
-    let tip = std::iter::once(path.clone())
-        .chain(standing(tr))
-        .filter(|l| !l.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n");
-    let mut main = col().key(keyed("open", &path)).grow(1.0).min_w(0.0).child(
-        text(name.clone())
-            .font(TextStyle::new(12.5, 400.0).mono().lh(20.0))
-            .color(if tr.tree.main { t.fg } else { t.muted })
-            .truncate(),
-    );
-    let counts = [x.ahead, x.behind, x.behind_base].iter().any(|n| n.unwrap_or(0) > 0) || x.added > 0 || x.removed > 0;
-    if counts {
-        let mono = TextStyle::new(11.0, 400.0).mono().lh(16.0);
-        let mut line = row().gap(6.0).min_w(0.0);
-        if let Some(a) = x.ahead.filter(|n| *n > 0) {
-            line = line.child(text(format!("↑{a}")).font(mono).color(t.muted));
-        }
-        if let Some(b) = x.behind.filter(|n| *n > 0) {
-            line = line.child(text(format!("↓{b}")).font(mono).color(t.muted));
-        }
-        if let Some(n) = x.behind_base.filter(|n| *n > 0) {
-            let base = x.base.clone().unwrap_or_default();
-            let short = base.split_once('/').map_or(base.as_str(), |(_, b)| b).to_string();
-            line = line.child(
-                text(format!("↓{n} {short}"))
-                    .font(mono)
-                    .color(t.r#mod)
-                    .truncate()
-                    .min_w(0.0)
-                    .help(format!("{n} behind {base}")),
-            );
-        }
-        if x.added > 0 || x.removed > 0 {
-            line = line.child(
-                text(format!("+{} \u{2212}{}", x.added, x.removed))
-                    .font(mono.features(ty::TNUM))
-                    .color(t.muted),
-            );
-        }
-        main = main.child(line);
+    let tip = standing(tr).into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n");
+    let mono = TextStyle::new(11.0, 400.0).mono().lh(16.0);
+    let mut out = row().key("agents-page/header").pl(8.0).gap(6.0).items_center().min_w(0.0).grow(1.0);
+    let mut counts = row().gap(6.0).min_w(0.0).shrink();
+    if !tip.is_empty() {
+        counts = counts.help(tip);
     }
-    let (repo, p_) = (p.repo.clone(), path.clone());
-    let pick = move |s: &mut AppState, tx: &mut Tx| new_session(s, tx, &repo, &p_);
+    if let Some(a) = x.ahead.filter(|n| *n > 0) {
+        counts = counts.child(text(format!("↑{a}")).font(mono).color(t.muted));
+    }
+    if let Some(b) = x.behind.filter(|n| *n > 0) {
+        counts = counts.child(text(format!("↓{b}")).font(mono).color(t.muted));
+    }
+    if let Some(n) = x.behind_base.filter(|n| *n > 0) {
+        let base = x.base.clone().unwrap_or_default();
+        let short = base.split_once('/').map_or(base.as_str(), |(_, b)| b).to_string();
+        counts = counts.child(
+            text(format!("↓{n} {short}"))
+                .font(mono)
+                .color(t.r#mod)
+                .truncate()
+                .min_w(0.0)
+                .help(format!("{n} behind {base}")),
+        );
+    }
+    if x.added > 0 || x.removed > 0 {
+        counts = counts.child(
+            text(format!("+{} \u{2212}{}", x.added, x.removed))
+                .font(mono.features(ty::TNUM))
+                .color(t.muted),
+        );
+    }
+    out = out.child(counts);
 
-    // its actions, shown on its own row's hover, for the worktree you're in, and while one runs
-    let mut top = row();
-    let (repo, p_) = (p.repo.clone(), path.clone());
-    top = top.child(
-        round(keyed("new", &path), 20.0)
-            .help(if path == p.cwd {
-                format!("New session in {name}  ⌘N")
-            } else {
-                format!("New session in {name}")
-            })
-            .label(format!("New session in {name}"))
-            .hover(t.canvas)
-            .hover_group()
-            .child(icon(Icon::Plus, 14.0, t.muted).group_color(t.fg))
-            .on_press_tx(move |s: &mut AppState, tx: &mut Tx| new_session(s, tx, &repo, &p_)),
-    );
     let working = busy(tr);
-    if !tr.tree.main {
-        let gone = tr.clone();
-        let remove = round(keyed("remove", &path), 20.0)
-            .help(if working {
-                BUSY.to_string()
-            } else {
-                format!("Remove {name}")
-            })
-            .label(format!("Remove {name}"))
-            .hover(t.canvas)
-            .hover_group()
-            .child(icon(Icon::Close, 12.0, t.muted).group_color(t.del));
-        top = top.child(press(remove, working, move |s| s.agents.removing = Some(gone.clone())));
-    }
     let syncing = s.agents.syncing.contains(&path);
-    let mut kinds = row().gap(4.0);
     for k in actions(tr) {
         let (repo, p_) = (p.repo.clone(), path.clone());
         let mut b = row()
@@ -281,35 +240,34 @@ fn group(s: &AppState, p: &Page, tr: &WorktreeStatus, now: f64) -> El {
                 .color(t.muted)
                 .group_color(t.fg),
         );
-        kinds = kinds.child(press(b, working || syncing, move |s| sync(s, &repo, &p_, k)));
+        out = out.child(press(b, working || syncing, move |s| sync(s, &repo, &p_, k)));
     }
-    // mounted only while shown, so nothing invisible can be pressed (no grow-and-fade, 7ab64f4)
-    let head_key = keyed("tree", &path);
-    let shown = syncing || path == p.cwd || hovered(s, &head_key);
-    let acts = shown.then(|| col().items_end().child(top).child(kinds));
+    if !tr.tree.main {
+        let gone = tr.clone();
+        let remove = round(keyed("remove", &path), 20.0)
+            .help(if working {
+                BUSY.to_string()
+            } else {
+                format!("Remove {name}")
+            })
+            .label(format!("Remove {name}"))
+            .hover(alpha(t.del, 12.0))
+            .child(icon(Icon::Trash, 14.0, t.del));
+        // away from the sync buttons, next to Fold
+        out = out
+            .child(el().grow(1.0))
+            .child(press(remove, working, move |s| s.agents.removing = Some(gone.clone())));
+    }
+    Some(out)
+}
 
-    // the whole card is the button, padding included: where it shows the press, a release picks it (its own
-    // buttons take theirs first)
-    let mut head = track(row(), head_key)
-        .role("button")
-        .focusable(true)
-        .label(name.clone())
-        .help(tip)
-        .on_press_tx(pick)
-        .w_full()
-        .gap(4.0)
-        .radius(t.radius(Radius::Lg))
-        .py(4.0)
-        .pr(4.0)
-        .pl(8.0)
-        .hover(t.subtle)
-        .hover_group()
-        .child(main)
-        .children(acts);
-    if here {
-        head = head.fill(t.subtle);
-    }
-    let mut out = col().w_full().mb(6.0).child(head);
+/// The worktree's conflict box, then its open sessions, or what starts one.
+fn group(s: &AppState, p: &Page, tr: &WorktreeStatus, now: f64) -> El {
+    let t = t();
+    let path = tr.tree.path.clone();
+    let x = &tr.sync;
+    let working = busy(tr);
+    let mut out = col().w_full();
 
     if let Some(conflicts) = &x.conflicts {
         let op = x.operation;
@@ -377,7 +335,33 @@ fn group(s: &AppState, p: &Page, tr: &WorktreeStatus, now: f64) -> El {
         );
     }
 
-    for x in tr.tree.sessions.iter().filter(|x| x.open) {
+    let open: Vec<&SessionSummary> = tr.tree.sessions.iter().filter(|x| x.open).collect();
+    if open.is_empty() {
+        let (repo, p_) = (p.repo.clone(), path.clone());
+        let look = Look {
+            size: Size::Sm,
+            ..Look::default()
+        };
+        return out.child(
+            col()
+                .key("agents-page/empty")
+                .w_full()
+                .items_center()
+                .gap(10.0)
+                .px(8.0)
+                .py(24.0)
+                .child(text("No sessions here yet").font(ty::UI).color(t.muted))
+                .child(
+                    button(look)
+                        .key(keyed("new", &path))
+                        .help("New session  ⌘N")
+                        .child(look.icon(Icon::Plus, 14.0))
+                        .child(look.label("New session"))
+                        .on_press_tx(move |s: &mut AppState, tx: &mut Tx| new_session(s, tx, &repo, &p_)),
+                ),
+        );
+    }
+    for x in open {
         out = out.child(session_row(s, p, x, now));
     }
     out
@@ -532,18 +516,9 @@ fn footer_row(key: &str) -> El {
 pub fn rail(_s: &AppState, _cx: &mut Cx<AppState>, p: &Page) -> El {
     let t = t();
     let mut out = col().key("agents-page/rail").items_center().gap(4.0);
-    let mut first = true;
-    for tr in &p.trees {
-        let opened: Vec<&SessionSummary> = tr.tree.sessions.iter().filter(|x| x.open).collect();
-        if opened.is_empty() {
-            continue;
-        }
-        if !first {
-            out = out.child(el().w(20.0).h(1.0).fill(t.line).a11y_hidden());
-        }
-        first = false;
+    if let Some(tr) = p.tree() {
         let name = label(tr);
-        for x in opened {
+        for x in tr.tree.sessions.iter().filter(|x| x.open) {
             let sig = signal(x);
             let current = p.session.as_deref() == Some(x.id.as_str());
             let (repo, y) = (p.repo.clone(), x.clone());

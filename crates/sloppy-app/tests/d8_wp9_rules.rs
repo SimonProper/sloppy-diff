@@ -10,7 +10,7 @@ use sloppy_app::testing::Headless;
 use sloppy_app::ui::agents::page::{Page, branch_switch, window_title};
 use sloppy_app::ui::agents::palette::{Entry, found};
 use sloppy_app::ui::agents::sidebar::{
-    Kind, action_label, action_title, actions, age, conflicted, rail, remove_dialog, resolution, sidebar, standing,
+    Kind, action_label, action_title, actions, age, conflicted, header, rail, remove_dialog, resolution, sidebar, standing,
 };
 use sloppy_app::ui::visual::begin_frame;
 use sloppy_core::types::{
@@ -220,12 +220,14 @@ fn the_palette_matches_by_score_then_order() {
 thread_local! {
     static SNAP: RefCell<Option<WorktreeSnapshot>> = const { RefCell::new(None) };
     static REMOVING: RefCell<bool> = const { RefCell::new(false) };
+    /// the worktree the page is on, where the route names none
+    static HERE: RefCell<&'static str> = const { RefCell::new(MAIN) };
 }
 
 fn here() -> AgentsPage {
     AgentsPage {
         repo: MAIN.into(),
-        here: MAIN.into(),
+        here: HERE.with_borrow(|h| h.to_string()),
     }
 }
 
@@ -238,6 +240,7 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     let mut out = col()
         .w_full()
         .h_full()
+        .children(header(s, &p))
         .child(col().w(300.0).h(700.0).child(sidebar(s, cx, &p)))
         .child(rail(s, cx, &p));
     if let Some(t) = &s.agents.removing {
@@ -284,12 +287,6 @@ fn shown(h: &Headless<AppState>, key: &str) -> bool {
         .any(|e| !e.exiting && e.key.as_deref() == Some(key))
 }
 
-/// Puts the pointer on the worktree row at `path`: its actions mount on hover.
-fn hover_tree(h: &mut Headless<AppState>, path: &str) {
-    let (x, y) = h.rt.find(&keyed("tree", path)).expect("the worktree row");
-    h.rt.pointer_move(x, y);
-    h.frame();
-}
 
 fn keyed(kind: &str, path: &str) -> String {
     format!("agents-page/{kind}:{}", path.replace('/', "\\"))
@@ -320,9 +317,10 @@ fn sidebar_states() {
         },
         vec![waiting, closed],
     );
+    HERE.set(WT);
     let mut h = mount(vec![main, fix.clone()]);
-    // R85: label lines, counts, the base without its remote
-    assert!(has(&h, "main") && has(&h, "fix"));
+    // R85: counts, the base without its remote; the worktree's name is in the title bar, not here
+    assert!(!has(&h, "fix"));
     assert!(has(&h, "↑1"));
     assert!(has(&h, "↓2 main"));
     assert!(has(&h, "+4 \u{2212}2"));
@@ -339,7 +337,6 @@ fn sidebar_states() {
     assert!(has(&h, "Fetched 3m ago"));
     // R90: a non-main tree has ×; busy (running), so it's disabled
     assert!(!shown(&h, &keyed("remove", MAIN)));
-    hover_tree(&mut h, WT);
     assert!(shown(&h, &keyed("remove", WT)));
     h.click(&keyed("remove", WT));
     assert!(
@@ -352,7 +349,6 @@ fn sidebar_states() {
     calm.tree.sessions.clear();
     calm.sync.ahead = Some(2);
     let mut h = mount(vec![calm]);
-    hover_tree(&mut h, WT);
     h.click(&keyed("remove", WT));
     assert!(h.state().agents.removing.is_some());
     h.frame();
@@ -365,38 +361,52 @@ fn sidebar_states() {
     assert!(h.state().agents.removing.is_none());
 }
 
+/// Only the worktree the page is on is listed, with its sessions and actions; the others are picked in the strip.
 #[test]
-fn hidden_actions_are_not_there_to_hit() {
-    let mut calm = wt(Sync {
+fn only_the_picked_worktree_is_listed() {
+    let ours = session("ours", "On main", SessionStatus::Idle, 0.0);
+    let theirs = session("theirs", "On fix", SessionStatus::Idle, 0.0);
+    let ahead = Sync {
         ahead: Some(1),
         behind: Some(0),
         ..Sync::default()
-    });
-    calm.tree
-        .sessions
-        .push(session("s", "Idle one", SessionStatus::Idle, 0.0));
-    let mut h = mount(vec![calm]);
-    let head = keyed("tree", WT);
-    // not the cwd, not hovered, not syncing: no actions mounted, and the row's empty right end presses nothing
-    assert!(!shown(&h, &keyed("remove", WT)));
-    assert!(!shown(&h, &keyed("sync-push", WT)));
-    assert!(!shown(&h, "agents-page/row/s/close"));
-    let e =
-        h.rt.elements()
-            .into_iter()
-            .find(|e| e.key.as_deref() == Some(head.as_str()))
-            .unwrap();
-    let [x, y, w, hh] = e.rect;
-    let (rx, ry) = (x + w - 10.0, y + hh / 2.0);
-    h.rt.pointer_down(rx, ry);
-    h.rt.pointer_up(rx, ry);
-    h.frame();
-    assert!(h.state().agents.removing.is_none());
-    assert!(h.state().agents.syncing.is_empty());
-    // it went to the worktree's own button: a new session there (6e88700), whose actions then stay
+    };
+    let trees = || {
+        vec![
+            tree(MAIN, Some("main"), true, Sync::default(), vec![ours.clone()]),
+            tree(WT, Some("fix"), false, ahead.clone(), vec![theirs.clone()]),
+        ]
+    };
+    let h = mount(trees());
+    assert!(shown(&h, "agents-page/row/ours") && shown(&h, "agents-page/rail/ours"));
+    assert!(!shown(&h, "agents-page/row/theirs") && !shown(&h, "agents-page/rail/theirs"));
+    assert!(!shown(&h, &keyed("sync-push", WT)) && !shown(&h, &keyed("remove", WT)));
+    HERE.set(WT);
+    let h = mount(trees());
+    assert!(shown(&h, "agents-page/row/theirs") && !shown(&h, "agents-page/row/ours"));
+    assert!(shown(&h, &keyed("sync-push", WT)) && shown(&h, &keyed("remove", WT)));
+    // a worktree that's gone falls back to the first
+    HERE.set("/wt/gone");
+    let h = mount(trees());
+    assert!(shown(&h, "agents-page/row/ours") && !shown(&h, &keyed("remove", WT)));
+}
+
+/// A worktree with no open session says so and starts one there; a session row's × shows under the pointer.
+#[test]
+fn an_empty_worktree_starts_a_session() {
+    HERE.set(WT);
+    let mut h = mount(vec![wt(Sync::default())]);
+    assert!(has(&h, "No sessions here yet"));
+    let asked = h.state().agents.asked;
+    h.click(&keyed("new", WT));
+    // the composer for the worktree, focused
     assert_eq!(h.state().shell.location().get("cwd"), Some(WT));
-    assert!(shown(&h, &keyed("sync-push", WT)));
-    // a session row's × is mounted only under the pointer
+    assert_eq!(h.state().agents.asked, asked + 1);
+
+    let mut busy = wt(Sync::default());
+    busy.tree.sessions.push(session("s", "Idle one", SessionStatus::Idle, 0.0));
+    let mut h = mount(vec![busy]);
+    assert!(!has(&h, "No sessions here yet"));
     assert!(!shown(&h, "agents-page/row/s/close"));
     let (sx, sy) = h.rt.find("agents-page/row/s/hover").unwrap();
     h.rt.pointer_move(sx, sy);
@@ -423,8 +433,7 @@ fn sync_buttons_and_title() {
     let mut x = session("x", "X", SessionStatus::Idle, 0.0);
     x.waiting = true;
     pulled.tree.sessions.push(x);
-    let mut h = mount(vec![pulled]);
-    hover_tree(&mut h, WT);
+    let h = mount(vec![pulled]);
     assert!(shown(&h, &keyed("sync-pull", WT)));
     assert!(has(&h, "Pull"));
     let snap = SNAP.with_borrow(|x| x.clone()).unwrap();
@@ -432,46 +441,25 @@ fn sync_buttons_and_title() {
     assert_eq!(window_title(&p), "(1) repo · agents · sloppy code");
 }
 
-/// User nit: a press in a worktree card's padding, below its stats line, showed the press but picked nothing (the
-/// handler sat on the inner column). The whole card is the button now; a session row likewise up to its edge.
+/// User nit: a press on a session row past its text picked nothing. The whole row is the button.
 #[test]
-fn a_press_anywhere_on_a_card_picks_it() {
-    let stats = Sync {
-        added: 396,
-        removed: 12,
-        ..Sync::default()
-    };
+fn a_press_anywhere_on_a_row_picks_it() {
     let s = session("s", "Fix it", SessionStatus::Idle, 0.0);
+    HERE.set(WT);
     let mut h = mount(vec![
         tree(MAIN, Some("main"), true, Sync::default(), vec![]),
-        tree(WT, Some("fix"), false, stats, vec![s]),
+        tree(WT, Some("fix"), false, Sync::default(), vec![s]),
     ]);
-    assert!(has(&h, "+396"));
-    let rect = |h: &Headless<AppState>, key: &str| {
-        h.rt.elements()
-            .into_iter()
-            .find(|e| e.key.as_deref() == Some(key))
-            .unwrap()
-            .rect
-    };
-    let press = |h: &mut Headless<AppState>, x: f32, y: f32| {
-        h.rt.pointer_down(x, y);
-        h.rt.pointer_up(x, y);
-        h.frame();
-    };
-    // the card's bottom 2 pt: under the stats line, inside its 4 pt padding
-    let [x, y, _, hh] = rect(&h, &keyed("tree", WT));
-    let line = rect(&h, &keyed("open", WT));
-    assert!(y + hh - 2.0 > line[1] + line[3], "below the text");
-    press(&mut h, x + 40.0, y + hh - 2.0);
-    assert_eq!(
-        h.state().shell.location().get("cwd"),
-        Some(WT),
-        "the worktree is picked"
-    );
-    // a session row's right edge, past its text
-    let [x, y, w, hh] = rect(&h, "agents-page/row/s/hover");
-    press(&mut h, x + w - 2.0, y + hh / 2.0);
+    let [x, y, w, hh] = h
+        .rt
+        .elements()
+        .into_iter()
+        .find(|e| e.key.as_deref() == Some("agents-page/row/s/hover"))
+        .unwrap()
+        .rect;
+    h.rt.pointer_down(x + w - 2.0, y + hh / 2.0);
+    h.rt.pointer_up(x + w - 2.0, y + hh / 2.0);
+    h.frame();
     assert_eq!(
         h.state().shell.location().get("session"),
         Some("s"),

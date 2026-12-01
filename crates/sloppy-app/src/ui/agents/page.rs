@@ -131,9 +131,10 @@ impl<'a> Page<'a> {
         }
     }
 
-    /// The tree whose path is `cwd`.
+    /// The tree whose path is `cwd`, else the first (a `cwd` whose worktree was removed).
     pub fn tree(&self) -> Option<&'a WorktreeStatus> {
-        self.trees.iter().find(|t| t.tree.path == self.cwd).copied()
+        let here = self.trees.iter().find(|t| t.tree.path == self.cwd);
+        here.or(self.trees.first()).copied()
     }
 
     /// The main tree's branch, else `HEAD`.
@@ -472,6 +473,7 @@ pub fn agents_page(s: &AppState, cx: &mut Cx<AppState>) -> El {
     // the session springs to its new place itself (`.motion` above), but for the terminal panel's coming or going
     props.slide = terminal_panel::flipped(s);
     props.aside = Some(sidebar::sidebar(s, cx, &p));
+    props.header = sidebar::header(s, &p);
     props.rail = Some(sidebar::rail(s, cx, &p));
     props.size_key = keys::AGENTS_SIDEBAR_WIDTH.into();
     props.default_width = 300.0;
@@ -536,12 +538,12 @@ pub fn agents_page(s: &AppState, cx: &mut Cx<AppState>) -> El {
     root
 }
 
-/// ⌃⌘J / ⌃⌘K: the session below or above in the sidebar, every worktree's in its order, wrapping.
+/// ⌃⌘J / ⌃⌘K: the session below or above in the sidebar (the picked worktree's), wrapping.
 fn session_steps(p: &Page) -> [Action; 2] {
     use crate::actions::go;
     let list: Vec<SessionSummary> = p
-        .trees
-        .iter()
+        .tree()
+        .into_iter()
         .flat_map(|t| t.tree.sessions.iter().filter(|x| x.open))
         .cloned()
         .collect();
